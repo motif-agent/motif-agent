@@ -1,9 +1,9 @@
 from types import MappingProxyType
 
-from motif.agent._internal.runtime.authorization import Decision
 from motif.agent.kernel.audit import AuditEvent, AuditEventType
 from motif.agent.kernel.receipts import Verdict
 from motif.agent.kernel.release import ReleaseDecision
+from motif.agent.platform.authorization import Decision
 from motif.agent.sdk.audit.emitter import RUN_END_EVENTS, RUN_IDENTITY_ATTRIBUTE, Outcome
 
 INSTRUMENTATION_NAME = "motif-agent"

@@ -12,18 +12,18 @@ from forking_support import FORKING, in_forked_child
 from motif.agent._internal.runtime.effects.managed import ManagedEffect
 from motif.agent._internal.runtime.effects.registry import InFlightCalls
 from motif.agent._internal.runtime.mediation import Kernel
-from motif.agent._internal.runtime.runs import forking
-from motif.agent._internal.runtime.runs.offload import (
-    SerialThread,
-    WorkAbandoned,
-    serial_thread_for,
-)
 from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
 from motif.agent.adapters.journal.memory import InMemoryJournal
 from motif.agent.kernel.digest import snapshot_of
 from motif.agent.kernel.effects.errors import IllegalTransition, JournalUnavailable
 from motif.agent.kernel.effects.state import EffectState, LookupResult, RecoveryMode
 from motif.agent.kernel.operation import Operation, OperationKind
+from motif.agent.platform import forking
+from motif.agent.platform.offload import (
+    SerialThread,
+    WorkAbandoned,
+    serial_thread_for,
+)
 from motif.agent.ports.journal import EffectMeta
 from motif.agent.sdk.execution.development import VirtualClock
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
@@ -267,9 +267,7 @@ async def test_the_writer_thread_stops_when_idle_and_starts_again() -> None:
         await asyncio.sleep(0.005)
     assert await thread.call(lambda: 7) == 7
     assert thread.pending == 0
-    with pytest.raises(
-        ValueError, match="_internal/runtime/runs/offload.py: idle_seconds: must be positive"
-    ):
+    with pytest.raises(ValueError, match="platform/offload.py: idle_seconds: must be positive"):
         SerialThread(idle_seconds=0)
 
 
@@ -326,7 +324,7 @@ async def test_a_write_queued_before_a_fork_is_not_run_in_the_child(
 async def test_an_abandoned_write_is_reported_as_journal_unavailable() -> None:
     class Abandoning(SerialThread):
         async def call[R](self, work: Callable[[], R]) -> R:
-            raise WorkAbandoned("_internal/runtime/runs/offload.py: call: queued before a fork")
+            raise WorkAbandoned("platform/offload.py: call: queued before a fork")
 
     journal = BlockingJournal()
     effects, key = managed(journal, echo)
@@ -360,10 +358,7 @@ def test_a_journal_without_weak_references_is_refused_rather_than_given_its_own_
         managed(UnreferencedJournal(), echo)  # type: ignore[arg-type]
     with pytest.raises(
         TypeError,
-        match=(
-            "^_internal/runtime/runs/offload.py: serial_thread_for: "
-            "owner must support weak references$"
-        ),
+        match=("^platform/offload.py: serial_thread_for: owner must support weak references$"),
     ):
         managed(UnreferencedBlockingJournal(), echo)  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="owner must support weak references"):
@@ -372,9 +367,7 @@ def test_a_journal_without_weak_references_is_refused_rather_than_given_its_own_
 
 @pytest.mark.parametrize("idle", [-1, True, float("nan"), float("inf"), "2"])
 def test_the_idle_time_must_be_a_positive_finite_number(idle: Any) -> None:
-    with pytest.raises(
-        ValueError, match="_internal/runtime/runs/offload.py: idle_seconds: must be positive"
-    ):
+    with pytest.raises(ValueError, match="platform/offload.py: idle_seconds: must be positive"):
         SerialThread(idle_seconds=idle)
 
 

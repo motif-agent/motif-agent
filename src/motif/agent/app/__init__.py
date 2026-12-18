@@ -10,7 +10,6 @@ from motif.agent.sdk.profile import Profile
 
 if TYPE_CHECKING:
     from motif.agent._internal.runtime.policy.holder import PolicyHolder as PolicyHolder
-    from motif.agent._internal.runtime.state_log import StateMode as StateMode
     from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink as AsyncJsonlAuditSink
     from motif.agent.ext.audit.jsonl import JsonlAuditSink as JsonlAuditSink
     from motif.agent.ext.storage.journal import FileEffectJournal as FileEffectJournal
@@ -30,6 +29,7 @@ if TYPE_CHECKING:
     from motif.agent.kernel.policy.layers import PolicyLayer as PolicyLayer
     from motif.agent.kernel.principal import PrincipalContext as PrincipalContext
     from motif.agent.kernel.principal import PrincipalRef as PrincipalRef
+    from motif.agent.ports.state_log import StateMode as StateMode
     from motif.agent.sdk.security.config import require_secure_posture as require_secure_posture
 
 PRODUCTION_NAMES = MappingProxyType(
@@ -50,7 +50,7 @@ PRODUCTION_NAMES = MappingProxyType(
         "PrincipalRef": "motif.agent.kernel.principal",
         "RiskTier": "motif.agent.kernel.policy.bundle",
         "SHARED_TENANT": "motif.agent.kernel.permission",
-        "StateMode": "motif.agent._internal.runtime.state_log",
+        "StateMode": "motif.agent.ports.state_log",
         "StaticDirectory": "motif.agent.kernel.permission",
         "generate_private_key": "motif.agent.ext.trust.asymmetric",
         "private_key_from_pem": "motif.agent.ext.trust.asymmetric",

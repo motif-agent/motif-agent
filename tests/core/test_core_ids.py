@@ -1,6 +1,6 @@
 import asyncio
 
-from motif.agent._internal.runtime.runs.ids import CountingIds, ids_from, new_id, random_id
+from motif.agent.platform.ids import CountingIds, ids_from, new_id, random_id
 
 
 def test_identifiers_are_random_hex_by_default() -> None:

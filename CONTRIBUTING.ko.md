@@ -71,16 +71,17 @@ PR을 열기 전에 `make quality`를 실행합니다. 팩을 바꿨다면 `uv r
 |---|---|---|
 | 0 | `kernel` | 시각·IO·잠금·asyncio 없이 값과 판단만 담는 순수 핵심: 공통 검사(`kernel/checks.py`), 정규 JSON과 digest, 연산·principal·권한·정책 묶음·영수증·공개 정책의 값, 효과 상태와 합법 전이 |
 | 1 | `ports` | 바깥 구현이 맞추는 Protocol: 효과 저널(기본 계약과 선택 능력), 감사 sink, 검증기, 정책 버전 sink, 상태 로그 |
-| 2 | `adapters` | `ports`의 기본 구현(`adapters/journal/memory.py`의 `InMemoryJournal`) |
-| 3 | `_internal` | 상태를 가진 실행 엔진(`_internal/runtime/`): 중재 `Kernel`, 승인 원장, 영수증 권한, 공개 게이트, 정책 holder, 실행 식별과 생명주기, 효과 디스패치, 시각을 읽는 `wall_clock`(`_internal/runtime/clock.py`) |
-| 4 | `contracts`, `sdk` | 팩이 함께 쓰는 결과 계약 / `Runtime`, `Context`, `@agent`·`@block`, Profile, 감사 발행 |
-| 5 | `blocks`, `bridge`, `ext` | 표준 블록, 외부 Agent SDK 연결, 저장소·통합·재생 |
-| 6 | `devtools`, `recipes` | CLI·manifest·추적, 블록을 엮은 레시피 |
-| 7 | `app` | `App`, `Module`, `Pack` |
-| 8 | `cli` | `motif-agent` 명령(`python -m motif.agent.cli`) |
+| 2 | `platform` | 실행 엔진과 포트 구현이 함께 쓰는 프로세스 도구: 시각을 읽는 `wall_clock`(`platform/clock.py`), 식별자 `new_id`, fork 대비(`forking`), 이벤트 루프별 값(`loops`), 직렬 스레드(`offload`), 영속 상태 로그(`state_log`), 승인 원장(`authorization`) |
+| 3 | `adapters` | `ports`의 기본 구현(`adapters/journal/memory.py`의 `InMemoryJournal`) |
+| 4 | `_internal` | 상태를 가진 실행 엔진(`_internal/runtime/`): 중재 `Kernel`, 영수증 권한, 공개 게이트, 정책 holder, 실행 식별과 생명주기, 효과 디스패치 |
+| 5 | `contracts`, `sdk` | 팩이 함께 쓰는 결과 계약 / `Runtime`, `Context`, `@agent`·`@block`, Profile, 감사 발행 |
+| 6 | `blocks`, `bridge`, `ext` | 표준 블록, 외부 Agent SDK 연결, 저장소·통합·재생 |
+| 7 | `devtools`, `recipes` | CLI·manifest·추적, 블록을 엮은 레시피 |
+| 8 | `app` | `App`, `Module`, `Pack` |
+| 9 | `cli` | `motif-agent` 명령(`python -m motif.agent.cli`) |
 
 - 위층을 꼭 써야 하면 `scripts/check_boundary.py`의 `ALLOWED_UPWARD`에 사유와 함께 적습니다. 쓰이지 않게 된 예외는 검사가 실패로 보고합니다.
-- `kernel`·`ports`·`adapters`·`_internal`은 `sdk`를 import할 수 없으므로 자기 영역의 예외 기반 클래스를 둡니다. `ext`는 5층이라 `sdk`를 import할 수 있지만(`ext/storage/anchor.py`, `ext/integrations/*`), 저장소·통합의 오류는 실행 오류가 아니므로 역시 영역별 기반 클래스를 둡니다(5절).
+- `kernel`·`ports`·`platform`·`adapters`·`_internal`은 `sdk`를 import할 수 없으므로 자기 영역의 예외 기반 클래스를 둡니다. `ext`는 6층이라 `sdk`를 import할 수 있지만(`ext/storage/anchor.py`, `ext/integrations/*`), 저장소·통합의 오류는 실행 오류가 아니므로 역시 영역별 기반 클래스를 둡니다(5절).
 
 ### 1.1.1 간단한 에이전트 하나가 실행되는 길
 
@@ -127,7 +128,7 @@ Pack이 표준 블록과 이어지는 방법:
 - 하지 않는 것:
   - 표준 블록의 상태를 바꾸거나 몽키패치하기
   - `motif.agent`의 `_`로 시작하는 내부 경로나 `__all__`에 없는 이름을 import하기 [CI]
-  - 코어를 `contracts`, `sdk`, `blocks`, `bridge` 밖에서 import하기 [CI]. 예외는 `motif.agent.app.pack`의 `Pack` 하나입니다. `kernel`·`ports`·`adapters`·`_internal`은 코어 내부라 팩이 직접 쓰지 않습니다. 팩에 필요한 그 기능은 `sdk`가 다시 내보내고(`json_value`, `json_object`, `strict_json`), 짧은 인자 검사는 공용 코드 `motif.packs._shared.checks`에 둡니다. 팩 테스트는 여기에 더해 앱 API(`motif.agent`, `motif.agent.app.pack`)를 쓸 수 있습니다 [CI].
+  - 코어를 `contracts`, `sdk`, `blocks`, `bridge` 밖에서 import하기 [CI]. 예외는 `motif.agent.app.pack`의 `Pack` 하나입니다. `kernel`·`ports`·`platform`·`adapters`·`_internal`은 코어 내부라 팩이 직접 쓰지 않습니다. 팩에 필요한 그 기능은 `sdk`가 다시 내보내고(`json_value`, `json_object`, `strict_json`), 짧은 인자 검사는 공용 코드 `motif.packs._shared.checks`에 둡니다. 팩 테스트는 여기에 더해 앱 API(`motif.agent`, `motif.agent.app.pack`)를 쓸 수 있습니다 [CI].
   - `ctx`의 비공개 속성(`ctx._frame` 등)에 접근하기
   - 코어(`motif.agent` 전체)의 문자열에 한글·한자·가나나 국가 전화 코드(`+82` 등)를 두기 [CI]. 독스트링, 주석, 전각·CJK 문장 부호는 검사하지 않습니다. 예외 목록(`ALLOWED`)은 비어 있고, 언어 자료가 아닌데 검사에 걸릴 때만 사유를 적어 추가합니다.
 - 승격과 강등:
@@ -180,7 +181,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `provider.py`: Provider(선택)
   - `__init__.py`: 정렬된 `__all__`로 공개 이름을 다시 내보냄
   - 블록 경로와 이름 규칙은 2절에 있습니다.
-- **코어의 나머지 부분**(`kernel`, `ports`, `adapters`, `_internal`, `sdk`, `ext`, `bridge`, `devtools`)은 `__init__.py`를 비워 두고, 각 모듈이 자기 `__all__`을 가집니다. 공개 진입점은 `motif.agent`, `motif.agent.sdk`, `motif.agent.app`이 내보냅니다(그래서 `sdk/__init__.py`는 비어 있지 않습니다).
+- **코어의 나머지 부분**(`kernel`, `ports`, `platform`, `adapters`, `_internal`, `sdk`, `ext`, `bridge`, `devtools`)은 `__init__.py`를 비워 두고, 각 모듈이 자기 `__all__`을 가집니다. 공개 진입점은 `motif.agent`, `motif.agent.sdk`, `motif.agent.app`이 내보냅니다(그래서 `sdk/__init__.py`는 비어 있지 않습니다).
   - 예외: 한 모듈을 패키지로 나눴으면 그 패키지의 `__init__.py`가 사용자가 쓰는 공개 이름을 정렬된 `__all__`로 다시 내보내고, 문서는 패키지 경로로 import합니다(지금은 `core.effects`, `ext.integrations.otel`). `src` 안의 코드는 순환 import를 피하려고 이름을 정의한 하위 모듈에서 가져옵니다.
 - **팩**은 `packs/<그룹>/<팩>/`에 두고, 주제당 모듈 하나를 둡니다.
   - 모든 팩에 있는 것: `pyproject.toml`(저장소 도구가 읽는 pytest 설정과 `[tool.motif]`. 배포본이 아닙니다, 9.4절), `README.md`, `src/motif/packs/<팩>/__init__.py`(Pack 정의와 도구 등록), `py.typed`, `tests/`
@@ -361,7 +362,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 인자와 설정이 잘못됨 → `ValueError`. 팩은 타입이 틀린 입력에도 `TypeError` 대신 `ValueError`를 씁니다.
   - `sdk`와 그 위층의 실행 오류 → `SdkError`의 하위 클래스
   - 블록에서 모델·Provider의 응답이 계약에 맞지 않음 → `<명사>Invalid(BlockInvalid)`
-  - `kernel`·`ports`·`adapters`·`_internal`은 `sdk`를 import할 수 없으므로, `ext`는 저장소·통합의 오류가 `sdk`의 실행 오류가 아니므로 영역별 기반 클래스(`PersistenceError` 등)를 `Exception`에서 만듭니다.
+  - `kernel`·`ports`·`platform`·`adapters`·`_internal`은 `sdk`를 import할 수 없으므로, `ext`는 저장소·통합의 오류가 `sdk`의 실행 오류가 아니므로 영역별 기반 클래스(`PersistenceError` 등)를 `Exception`에서 만듭니다.
   - 보안 판정 거부(`MediationDenied`, `ApprovalError`, `*Refused`)의 메시지는 snake_case 사유 코드(`dispatch_deadline_passed`)이고, 예외의 `.reason`에도 같은 값을 둡니다. 감사 기록과 테스트는 이 코드로 판정합니다.
   - 팩의 외부 서비스 응답 오류는 팩의 `ResponseError`로 냅니다.
 - `except` 안에서 다시 raise할 때는 항상 `from`을 씁니다. 안쪽 오류에 비밀이나 내부 세부가 있으면 `from None`을 씁니다.
@@ -379,10 +380,10 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 ## 6. 부수 효과와 동시성
 
 - 외부 호출은 `ctx`를 통해서만 합니다. 팩의 HTTP 호출은 `http.client(ctx, provider)`(`from motif.agent.bridge import http`)로 하고, 자격 증명은 `CredentialTransport`로 붙입니다.
-- 현재 시각을 직접 읽지 않습니다 [CI]: `datetime.now`, `date.today`, `utcnow`, `time.time`, `time_ns`. `_internal/runtime/clock.py`의 `wall_clock` 하나만 시각을 읽고, 나머지는 `clock: Clock`을 받거나 `wall_clock`을 기본값으로 씁니다.
+- 현재 시각을 직접 읽지 않습니다 [CI]: `datetime.now`, `date.today`, `utcnow`, `time.time`, `time_ns`. `platform/clock.py`의 `wall_clock` 하나만 시각을 읽고, 나머지는 `clock: Clock`을 받거나 `wall_clock`을 기본값으로 씁니다.
   - 시각이 필요한 객체는 `clock: Clock`(`kernel/clock.py`)을 받습니다.
   - 마감 시간 측정에는 `time.monotonic`을 써도 됩니다.
-- 무작위 식별자를 직접 만들지 않습니다 [CI]: `uuid1`, `uuid4`, `uuid7`. 식별자(run·operation·event·요청)는 `_internal/runtime/runs/ids.py`의 `new_id`로 만들고, 테스트와 재현 실행은 `ids_from(...)`으로 바꿉니다.
+- 무작위 식별자를 직접 만들지 않습니다 [CI]: `uuid1`, `uuid4`, `uuid7`. 식별자(run·operation·event·요청)는 `platform/ids.py`의 `new_id`로 만들고, 테스트와 재현 실행은 `ids_from(...)`으로 바꿉니다.
   - 비밀 토큰(승인 요청, permit, 서명 키 ID)은 `secrets.token_hex(<이름>_BYTES)`로 만들고 바꿀 수 없게 둡니다.
 - 함께 해석하는 상태는 한 번의 조회로 얻습니다(B2). 정책 기준과 정책 버전처럼 짝을 이루는 값을 따로 읽지 않고, 그 상태를 가진 객체가 내주는 스냅샷 하나에서 읽습니다(예: `PolicyHolder.snapshot()`). 새 관리 서비스나 전역 락을 더하지 않고 기존 소유 객체의 책임을 넓힙니다.
 - 자원의 획득과 해제는 짝을 이룹니다(B3): `open`/`close`, `acquire`/`release`, `register`/수명 종료, `start`/`stop`, `create_task`/완료·취소·회수, `subscribe`/해제, `begin`/완료·실패·복구 가능 상태. 획득하는 모든 경로는 정상 완료, 입력 오류, 내부 예외, 취소, 시간 초과, 부분 초기화 실패, 두 번 닫기를 처리하고, 이 경로를 테스트합니다.
@@ -653,7 +654,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `RUF100` | 쓰이지 않는 `noqa` 금지 | ○ | ○ | ○ | ○ |
 
 - `PLR0913`(인자 6개)은 코어의 조립 함수(`Runtime.local` 등)가 키워드 인자를 많이 받는 설계라 팩에만 적용합니다.
-- `print`를 쓸 수 있는 코어 파일: `cli/commands.py`, `cli/dev.py`, `cli/inspection.py`, `cli/run.py`, `cli/trace.py`, `app/application.py`, `app/trace.py`, `_internal/runtime/runs/forking.py`.
+- `print`를 쓸 수 있는 코어 파일: `cli/commands.py`, `cli/dev.py`, `cli/inspection.py`, `cli/run.py`, `cli/trace.py`, `app/application.py`, `app/trace.py`, `platform/forking.py`.
 - `external = ["MOT"]`: `check_shape`의 `# noqa: MOTnnn`을 ruff가 모르는 코드로 보고하지 않습니다.
 
 ### 14.3 mypy, pytest, 커버리지
@@ -719,6 +720,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `BND117` | 모든 예외 목록 | 대상이 사라졌거나 더는 필요 없음 |
 | `BND118` | `kernel`, `ports` | 시각·I/O·잠금·스레드·asyncio를 쓰는 표준 라이브러리(`IMPURE_STDLIB`)를 import하거나 내장 `open`을 씀 |
 | `BND119` | `_internal/runtime` | `motif.agent.adapters`를 import함. 구체 구현은 조립 지점이 `ports`로 넘김 |
+| `BND120` | `adapters`, `bridge`, `ext` | `motif.agent._internal`(실행 엔진)을 import함. 포트 구현은 `kernel`, `ports`, `platform`, `sdk`의 공개 계약만 씀 |
 
 - 실행 중 import는 대상을 문자열, 모듈 수준 문자열 상수, 그 둘을 `+`나 f-string으로 이은 것, `import_module(".x", package=...)`까지 읽습니다.
 - `ALLOWED_RUN_TIME`에는 `app/__init__.py`(`PRODUCTION_NAMES`의 지연 로딩), `blocks/catalog.py`(`blocks/standard.py`가 적은 모듈에서 표준 블록 로딩), `blocks/document/provider.py`(선택 파서 라이브러리)가 사유와 함께 있습니다.
@@ -751,11 +753,11 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | `STY103` | 코어 `src`, 팩 소스 | `raise ValueError`·`TypeError`·`SdkError`의 첫 인자가 문자열 리터럴이나 f-string인데 실제 모듈 경로(`sdk/naming.py`, `packs/ko/text.py` 등) + `: `로 시작하지 않음. `{MODULE}:`, `{BLOCK}:`, `{module}:`, `{self.module}:`, `{policy.module}:`, `{source_file}:`, 경로 문자열 상수도 인정 |
 | `STY104` | 코어 `src`, 팩 소스 | 모듈이 자기 경로(`sdk/x.py: `)로 시작하는 문자열을 직접 쓰거나(`{MODULE}`로 씀), `MODULE` 상수의 값이 자기 경로가 아님 |
 | `STY105` | 코어 `src`, 팩 소스 | 모듈 경로(`kernel/x.py`, `kernel/x.py: ...`)를 문자열로 씀. 대문자 상수(`MODULE = "..."`)의 값만 예외이고, 다른 모듈의 경로는 그 모듈의 `MODULE`을 import해 씀 |
-| `STY106` | 코어 `src` | `kernel`·`ports`·`adapters`·`_internal`·`sdk`·`ext`·`bridge`·`devtools`의 모듈(이름이 `_`로 시작하지 않고 `__init__.py`가 아님)에 모듈 수준 `__all__`이 없음 |
+| `STY106` | 코어 `src` | `kernel`·`ports`·`platform`·`adapters`·`_internal`·`sdk`·`ext`·`bridge`·`devtools`의 모듈(이름이 `_`로 시작하지 않고 `__init__.py`가 아님)에 모듈 수준 `__all__`이 없음 |
 | `STY107` | 코어 `src`, 팩 소스 | `secrets.token_hex`·`token_urlsafe`·`token_bytes`에 크기를 숫자 리터럴로 주거나 생략함. `<이름>_BYTES` 상수로 줌 |
 | `STY108` | 코어 `src`, 팩 소스 | `RefusalReason`의 값과 같은 문자열을 그대로 씀(`kernel/reasons.py`만 예외). `RefusalReason.<이름>`으로 씀 |
-| `STY109` | 코어 `src`, 팩 소스 | `uuid1`·`uuid4`·`uuid7`을 부름(`_internal/runtime/runs/ids.py`만 예외) |
-| `STY110` | 코어 `src`, 팩 소스 | 현재 시각을 읽음: `date`/`datetime`의 `now`·`today`·`utcnow`, `time.time`·`time_ns`. 읽을 수 있는 모듈은 `_internal/runtime/clock.py` 하나이고 `time.monotonic`은 허용 |
+| `STY109` | 코어 `src`, 팩 소스 | `uuid1`·`uuid4`·`uuid7`을 부름(`platform/ids.py`만 예외) |
+| `STY110` | 코어 `src`, 팩 소스 | 현재 시각을 읽음: `date`/`datetime`의 `now`·`today`·`utcnow`, `time.time`·`time_ns`. 읽을 수 있는 모듈은 `platform/clock.py` 하나이고 `time.monotonic`은 허용 |
 | `STY111` | 팩 소스 | `float()`를 부름 |
 | `STY112` | 팩 소스 | 문자열 안에 `\d`를 씀. `[0-9]`를 씀 |
 | `STY113` | 코어 `src`, 팩 소스 | `json.loads`·`json.load`·`JSONDecoder`·`.json()`을 씀(`kernel/digest.py`만 예외) |

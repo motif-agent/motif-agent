@@ -4,7 +4,7 @@ import threading
 import weakref
 from typing import Protocol
 
-MODULE = "_internal/runtime/runs/forking.py"
+MODULE = "platform/forking.py"
 QUIESCE_SECONDS = 5.0
 
 

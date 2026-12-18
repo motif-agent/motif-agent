@@ -3,15 +3,6 @@ from collections.abc import Mapping, Sequence
 from functools import partial
 from typing import Any
 
-from motif.agent._internal.runtime.clock import wall_clock
-from motif.agent._internal.runtime.state_log import (
-    DurableStateHolder,
-    DurableStateLog,
-    StateAppendFailed,
-    StateMode,
-    StatePurpose,
-    check_state_arguments,
-)
 from motif.agent.kernel.checks import (
     declared_callable,
     is_count,
@@ -45,8 +36,15 @@ from motif.agent.kernel.policy.view import (
     RevocationNotDurable,
 )
 from motif.agent.kernel.signing import SignatureVerifier, payload_signature_holds, signature_holds
+from motif.agent.platform.clock import wall_clock
+from motif.agent.platform.state_log import (
+    DurableStateHolder,
+    DurableStateLog,
+    StateAppendFailed,
+    check_state_arguments,
+)
 from motif.agent.ports.policy import PolicyVersionSink
-from motif.agent.ports.state_log import StateLog
+from motif.agent.ports.state_log import StateLog, StateMode, StatePurpose
 
 MODULE = "_internal/runtime/policy/holder.py"
 

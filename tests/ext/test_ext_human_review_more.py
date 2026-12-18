@@ -4,13 +4,6 @@ from typing import Any
 
 import pytest
 
-from motif.agent._internal.runtime.authorization import (
-    ApprovalLedger,
-    ApprovalRequirement,
-    ApprovalRequirements,
-    Decision,
-    grant_payload,
-)
 from motif.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
 from motif.agent.ext.trust.human_review import (
     EVIDENCE_KEY,
@@ -23,6 +16,13 @@ from motif.agent.kernel.digest import Snapshot, digest_of_bytes, snapshot_of
 from motif.agent.kernel.operation import OperationKind
 from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
 from motif.agent.kernel.receipts import Diagnostic, Verdict, VerificationMethod
+from motif.agent.platform.authorization import (
+    ApprovalLedger,
+    ApprovalRequirement,
+    ApprovalRequirements,
+    Decision,
+    grant_payload,
+)
 
 T0 = datetime(2026, 3, 1, tzinfo=UTC)
 REQUESTER = PrincipalRef("user", "alice")

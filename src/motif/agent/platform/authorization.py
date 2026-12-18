@@ -8,13 +8,6 @@ from enum import StrEnum
 from functools import partial
 from typing import Any, assert_never
 
-from motif.agent._internal.runtime.state_log import (
-    DurableStateHolder,
-    DurableStateLog,
-    StateMode,
-    StatePurpose,
-    check_state_arguments,
-)
 from motif.agent.kernel.checks import require_count, require_text
 from motif.agent.kernel.clock import Clock
 from motif.agent.kernel.digest import canonical_bytes, digest_of_bytes
@@ -34,9 +27,14 @@ from motif.agent.kernel.principal import (
 )
 from motif.agent.kernel.reasons import RefusalReason
 from motif.agent.kernel.signing import SignatureVerifier, payload_signature_holds
-from motif.agent.ports.state_log import StateLog
+from motif.agent.platform.state_log import (
+    DurableStateHolder,
+    DurableStateLog,
+    check_state_arguments,
+)
+from motif.agent.ports.state_log import StateLog, StateMode, StatePurpose
 
-MODULE = "_internal/runtime/authorization.py"
+MODULE = "platform/authorization.py"
 
 REQUEST_ID_BYTES = 16
 MAX_CALLER_FIELD_BYTES = 256

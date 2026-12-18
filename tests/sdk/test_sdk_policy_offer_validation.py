@@ -6,7 +6,6 @@ import pytest
 from app_support import BUNDLE_KEY, TEST_PRINCIPAL, Recorded, secure_kwargs, security_for
 from motif.agent import App
 from motif.agent._internal.runtime.policy.holder import PolicyHolder
-from motif.agent._internal.runtime.state_log import StateMode
 from motif.agent.ext.storage.state_log import FileStateLog
 from motif.agent.ext.trust.authoring import seal
 from motif.agent.kernel.dimensions import AssuranceRegistry
@@ -15,6 +14,7 @@ from motif.agent.kernel.policy.layers import PolicyLayer
 from motif.agent.kernel.policy.view import BundlePhase
 from motif.agent.kernel.release import ReleaseDecision
 from motif.agent.kernel.signing import HmacVerifier
+from motif.agent.ports.state_log import StateMode
 from motif.agent.sdk import Context, Runtime, Verdict
 from motif.agent.sdk.security.release_basis import RELEASE_POLICY_INVALID, HolderRelease
 from motif.agent.sdk.security.signing import HmacSigner

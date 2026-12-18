@@ -2,14 +2,6 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from motif.agent._internal.runtime.authorization import (
-    ApprovalError,
-    ApprovalLedger,
-    ApprovalRequirement,
-    ApprovalRequirements,
-    Decision,
-    grant_payload,
-)
 from motif.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
 from motif.agent.ext.trust.authoring import (
     ApprovalIssuer,
@@ -25,6 +17,14 @@ from motif.agent.kernel.permission_value import Permission
 from motif.agent.kernel.policy.bundle import PolicyBundle, RelaxationApproval, RiskTier
 from motif.agent.kernel.policy.codec import relaxation_payload, signed_bytes
 from motif.agent.kernel.principal import PrincipalContext, PrincipalRef, delegation_payload
+from motif.agent.platform.authorization import (
+    ApprovalError,
+    ApprovalLedger,
+    ApprovalRequirement,
+    ApprovalRequirements,
+    Decision,
+    grant_payload,
+)
 
 T0 = datetime(2026, 2, 1, tzinfo=UTC)
 ALICE = PrincipalRef("user", "alice")

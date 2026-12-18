@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
-from motif.agent._internal.runtime.clock import wall_clock
 from motif.agent._internal.runtime.effects.managed import ManagedEffect
 from motif.agent._internal.runtime.labels import DisclosureRule, LabelAuthority, LabelTracker
 from motif.agent._internal.runtime.mediation import Kernel
@@ -21,6 +20,7 @@ from motif.agent.kernel.policy.codec import layer_to_json
 from motif.agent.kernel.policy.layers import PolicyLayer
 from motif.agent.kernel.receipts import declared_evidence_use
 from motif.agent.kernel.signing import HmacVerifier, SignatureVerifier, Signer
+from motif.agent.platform.clock import wall_clock
 from motif.agent.ports.verification import DiagnosticRecords, Verifier
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of, route_text
 from motif.agent.sdk.agents.policy_scope import (

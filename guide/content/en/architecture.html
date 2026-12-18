@@ -16,13 +16,14 @@
 <table><thead><tr><th scope="col">Layer</th><th scope="col">Packages</th><th scope="col">What it holds</th></tr></thead><tbody>
 <tr><th scope="row">0</th><td><code>kernel</code></td><td>Values and decisions only, with no clock, file or network I/O, locks or asyncio: operations and routes, principals and grants, policy bundles, receipt and release-policy values, effect states and legal transitions, audit events, signed bytes.</td></tr>
 <tr><th scope="row">1</th><td><code>ports</code></td><td>The Protocols an outside implementation meets: effect journal (base contract and optional capabilities), audit sinks, verifiers, policy version sinks, state logs.</td></tr>
-<tr><th scope="row">2</th><td><code>adapters</code></td><td>Default implementations of <code>ports</code>; today the in-memory journal <code>InMemoryJournal</code>.</td></tr>
-<tr><th scope="row">3</th><td><code>_internal</code></td><td>The stateful run engine: mediation kernel, approval ledger, receipt authority and release gate, policy holder, run identity and lifecycle, effect dispatch. It may change in any release.</td></tr>
-<tr><th scope="row">4</th><td><code>contracts</code>, <code>sdk</code></td><td>Value contracts shared by packs, and the runtime: <code>Runtime</code>, <code>Context</code>, decorators, <code>OutputGate</code>, streaming, backends.</td></tr>
-<tr><th scope="row">5</th><td><code>blocks</code>, <code>bridge</code>, <code>ext</code></td><td>Standard blocks, SDK and HTTP bridges, storage, audit sinks, trust tools and framework integrations.</td></tr>
-<tr><th scope="row">6</th><td><code>devtools</code>, <code>recipes</code></td><td>Manifests and development tooling; recipes that combine blocks.</td></tr>
-<tr><th scope="row">7</th><td><code>app</code></td><td><code>App</code>, <code>Module</code>, <code>Pack</code>: the composition API most applications use.</td></tr>
-<tr><th scope="row">8</th><td><code>cli</code></td><td>The <code>motif-agent</code> command.</td></tr>
+<tr><th scope="row">2</th><td><code>platform</code></td><td>Process tools the run engine and port implementations share: reading the clock, identifiers, fork safety, per-loop values, serial threads, the durable state log and the approval ledger.</td></tr>
+<tr><th scope="row">3</th><td><code>adapters</code></td><td>Default implementations of <code>ports</code>; today the in-memory journal <code>InMemoryJournal</code>.</td></tr>
+<tr><th scope="row">4</th><td><code>_internal</code></td><td>The stateful run engine: mediation kernel, receipt authority and release gate, policy holder, run identity and lifecycle, effect dispatch. It may change in any release.</td></tr>
+<tr><th scope="row">5</th><td><code>contracts</code>, <code>sdk</code></td><td>Value contracts shared by packs, and the runtime: <code>Runtime</code>, <code>Context</code>, decorators, <code>OutputGate</code>, streaming, backends.</td></tr>
+<tr><th scope="row">6</th><td><code>blocks</code>, <code>bridge</code>, <code>ext</code></td><td>Standard blocks, SDK and HTTP bridges, storage, audit sinks, trust tools and framework integrations.</td></tr>
+<tr><th scope="row">7</th><td><code>devtools</code>, <code>recipes</code></td><td>Manifests and development tooling; recipes that combine blocks.</td></tr>
+<tr><th scope="row">8</th><td><code>app</code></td><td><code>App</code>, <code>Module</code>, <code>Pack</code>: the composition API most applications use.</td></tr>
+<tr><th scope="row">9</th><td><code>cli</code></td><td>The <code>motif-agent</code> command.</td></tr>
 </tbody></table>
 <p>Packs under <code>motif.packs</code> sit above all of these and import the core only through <code>contracts</code>, <code>sdk</code>, <code>blocks</code>, <code>bridge</code> and <code>Pack</code>. The core never imports a pack. Which modules are a supported contract is a separate question, answered by the stability tiers in <a href="#stability">API stability</a>.</p>
 

@@ -6,14 +6,6 @@ from typing import Any
 
 import pytest
 
-from motif.agent._internal.runtime.authorization import (
-    ApprovalError,
-    ApprovalLedger,
-    ApprovalRequirement,
-    ApprovalRequirements,
-    Decision,
-    grant_payload,
-)
 from motif.agent._internal.runtime.effects.managed import ManagedEffect
 from motif.agent._internal.runtime.labels import LabelAuthority
 from motif.agent._internal.runtime.mediation import Kernel
@@ -26,7 +18,6 @@ from motif.agent._internal.runtime.runs.run_identity import (
     RunIdentity,
     RunSequence,
 )
-from motif.agent._internal.runtime.state_log import StateMode
 from motif.agent.adapters.journal.memory import InMemoryJournal
 from motif.agent.ext.storage.state_log import FileStateLog
 from motif.agent.kernel.digest import JsonRefused, exact_json, snapshot_of, strict_json
@@ -55,6 +46,15 @@ from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
 from motif.agent.kernel.reasons import RefusalReason
 from motif.agent.kernel.signing import HmacVerifier, hmac_tag
 from motif.agent.kernel.text import shortened
+from motif.agent.platform.authorization import (
+    ApprovalError,
+    ApprovalLedger,
+    ApprovalRequirement,
+    ApprovalRequirements,
+    Decision,
+    grant_payload,
+)
+from motif.agent.ports.state_log import StateMode
 
 KEY = b"k" * 32
 START = datetime(2026, 1, 1, tzinfo=UTC)

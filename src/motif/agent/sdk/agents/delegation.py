@@ -1,9 +1,9 @@
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from motif.agent._internal.runtime.runs.ids import new_id
 from motif.agent.kernel.audit import AuditEventType
 from motif.agent.kernel.principal import MAX_DELEGATION_DEPTH
+from motif.agent.platform.ids import new_id
 from motif.agent.sdk.agents.agent_calls import deny
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import RunIdActive, SdkError

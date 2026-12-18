@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from motif.agent._internal.runtime.policy.holder import PolicyHolder
-from motif.agent._internal.runtime.runs.ids import new_id
 from motif.agent.app.build import AppParts, build_runtime, check_settings
 from motif.agent.app.module import Module
 from motif.agent.app.posture import (
@@ -28,6 +27,7 @@ from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.kernel.permission import PrincipalDirectory
 from motif.agent.kernel.principal import PrincipalContext
 from motif.agent.kernel.release import ReleaseResult
+from motif.agent.platform.ids import new_id
 from motif.agent.ports.audit import AuditSink
 from motif.agent.ports.journal import EffectJournal
 from motif.agent.sdk.agents.nodes import node_spec_of

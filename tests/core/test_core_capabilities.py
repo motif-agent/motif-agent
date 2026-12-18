@@ -4,7 +4,6 @@ from typing import Any
 import pytest
 
 from motif.agent._internal.runtime.policy.holder import register_execution_guard
-from motif.agent._internal.runtime.state_log import is_anchored
 from motif.agent.adapters.journal.memory import InMemoryJournal
 from motif.agent.kernel.checks import DeclarationError
 from motif.agent.kernel.effects.ids import call_effect_prefix, generation_id
@@ -25,6 +24,7 @@ from motif.agent.kernel.receipts import (
     declared_method,
 )
 from motif.agent.kernel.signing import HmacVerifier, is_symmetric, key_state_of
+from motif.agent.platform.state_log import is_anchored
 from motif.agent.ports.journal import EffectMeta, JournalContractError, JournalWrite, journal_traits
 
 

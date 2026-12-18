@@ -2,13 +2,12 @@ import re
 import secrets
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import Any
 
 from motif.agent.kernel.checks import declared_member
-from motif.agent.ports.state_log import StateLog
+from motif.agent.ports.state_log import StateLog, StateMode, StatePurpose
 
-MODULE = "_internal/runtime/state_log.py"
+MODULE = "platform/state_log.py"
 
 
 GENESIS_RECORD = "genesis"
@@ -24,17 +23,6 @@ LOG_ID_PATTERN = re.compile(r"[0-9a-f]{32}")
 
 
 GENESIS_FIELDS = frozenset({"type", "format", "purpose", "log_id"})
-
-
-class StatePurpose(StrEnum):
-    POLICY = "policy"
-    APPROVALS = "approvals"
-    REPLAY = "replay"
-
-
-class StateMode(StrEnum):
-    BOOTSTRAP = "bootstrap"
-    RESTORE = "restore"
 
 
 class GenesisInvalid(Exception):
@@ -201,8 +189,6 @@ __all__ = [
     "DurableStateLog",
     "GenesisInvalid",
     "StateAppendFailed",
-    "StateMode",
-    "StatePurpose",
     "check_state_arguments",
     "is_anchored",
     "open_state_log",

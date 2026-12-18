@@ -2926,6 +2926,17 @@
    "kwargs:var_keyword",
    ".append:method(self:positional_or_keyword,record:positional_or_keyword)",
    ".records:method(self:positional_or_keyword)"
+  ],
+  "StateMode": [
+   "values:var_positional",
+   ".BOOTSTRAP:member",
+   ".RESTORE:member"
+  ],
+  "StatePurpose": [
+   "values:var_positional",
+   ".APPROVALS:member",
+   ".POLICY:member",
+   ".REPLAY:member"
   ]
  },
  "motif.agent.ports.verification": {

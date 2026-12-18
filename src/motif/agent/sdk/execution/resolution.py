@@ -3,10 +3,10 @@ from types import MappingProxyType
 from typing import Literal
 
 from motif.agent._internal.runtime.effects.managed import ManagedEffect
-from motif.agent._internal.runtime.runs.ids import new_id
 from motif.agent.kernel.audit import AuditEventType
 from motif.agent.kernel.effects.errors import IllegalTransition, RetryNotSafe
 from motif.agent.kernel.effects.state import EffectCertainty, EffectState
+from motif.agent.platform.ids import new_id
 from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.audit.emitter import RUNTIME_RUN_ID, AuditEmitter, OperationAudit
 from motif.agent.sdk.errors import EffectIdConflict, RuntimeClosed, SdkError

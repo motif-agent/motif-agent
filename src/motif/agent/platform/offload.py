@@ -7,10 +7,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from motif.agent._internal.runtime.runs import forking
 from motif.agent.kernel.checks import require_count
+from motif.agent.platform import forking
 
-MODULE = "_internal/runtime/runs/offload.py"
+MODULE = "platform/offload.py"
 IDLE_SECONDS = 2.0
 THREAD_NAME = "motif-journal-writer"
 DEFAULT_GROUP_LIMIT = 64

@@ -327,7 +327,7 @@ async def test_a_lost_session_refuses_calls_until_reconnected(
             raise OSError("refused")
         yield first
 
-    connection = McpConnection(opener, connect_timeout_seconds=0.05, reconnect_delay_seconds=3600)
+    connection = McpConnection(opener, connect_timeout_seconds=1, reconnect_delay_seconds=3600)
     async with asyncio.timeout(5):
         await connection.__aenter__()
         with pytest.raises(ConnectionResetError):

@@ -1,4 +1,3 @@
-import asyncio
 import bisect
 import dataclasses
 import inspect
@@ -23,7 +22,7 @@ from motif.agent.kernel.release import ReleaseDecision
 from motif.agent.kernel.signing import hmac_tag
 from motif.agent.platform.authorization import Decision
 from motif.agent.platform.ids import new_id
-from motif.agent.platform.loops import PerLoop
+from motif.agent.platform.loops import SharedSemaphore
 from motif.agent.ports.audit import (
     AsyncAuditSink,
     AuditSink,
@@ -179,7 +178,8 @@ class AuditEmitter:
         self._deferred_policy_changes: deque[_PolicyChange] = deque()
         self._policy_queue_lock = threading.Lock()
         self._policy_changes_queued = 0
-        self._policy_locks = PerLoop(asyncio.Lock)
+        self._policy_changes_unwritten = 0
+        self._policy_writer = SharedSemaphore(1)
         self._clock = clock
         self._fail_closed = fail_closed
         self._policy_version = policy_version
@@ -415,7 +415,7 @@ class AuditEmitter:
         return await self._arecord_operation(AuditEventType.OPERATION_AUTHORIZED, operation)
 
     async def _apolicy_recorded(self) -> bool:
-        return not self._deferred_policy_changes or await self._arecord_policy_changes()
+        return self._policy_changes_unwritten == 0 or await self._arecord_policy_changes()
 
     async def aapproval_consumed(self, operation: Operation) -> str | None:
         return await self._arecord_operation(
@@ -457,12 +457,13 @@ class AuditEmitter:
         self._policy_announced = True
         with self._policy_queue_lock:
             self._policy_changes_queued += 1
+            self._policy_changes_unwritten += 1
             self._deferred_policy_changes.append(
                 _PolicyChange(self._policy_changes_queued, previous, policy_version, self._clock())
             )
 
     async def _arecord_policy_changes(self) -> bool:
-        async with self._policy_locks.get():
+        async with self._policy_writer.held():
             while (change := self._take_policy_change()) is not None:
                 try:
                     event = self._policy_event(change)
@@ -472,6 +473,7 @@ class AuditEmitter:
                     if isinstance(error, AuditWriteFailed):
                         return False
                     raise
+                self._policy_change_written()
                 self._observe(event)
             return True
 
@@ -493,6 +495,10 @@ class AuditEmitter:
             if not self._deferred_policy_changes:
                 return None
             return self._deferred_policy_changes.popleft()
+
+    def _policy_change_written(self) -> None:
+        with self._policy_queue_lock:
+            self._policy_changes_unwritten -= 1
 
     def _requeue_policy_change(self, change: _PolicyChange) -> None:
         with self._policy_queue_lock:

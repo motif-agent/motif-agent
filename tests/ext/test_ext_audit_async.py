@@ -902,3 +902,59 @@ async def test_a_second_close_after_a_timed_out_one_closes_the_inner_sink() -> N
     sink.close()
     sink.close()
     assert Slow.closed == 1
+
+
+class HoldingPolicyChange:
+    def __init__(self) -> None:
+        self.events: list[tuple[AuditEventType, str | None]] = []
+        self.hold = threading.Event()
+        self.entered = threading.Event()
+        self.lock = threading.Lock()
+
+    def record(self, event: AuditEvent) -> None:
+        with self.lock:
+            self.events.append((event.event_type, event.policy_version))
+
+
+class SyncHoldingPolicyChange(HoldingPolicyChange):
+    def append(self, event: AuditEvent) -> None:
+        if event.event_type is AuditEventType.POLICY_CHANGED:
+            self.entered.set()
+            self.hold.wait(5)
+        self.record(event)
+
+
+class AsyncHoldingPolicyChange(HoldingPolicyChange):
+    async def append(self, event: AuditEvent) -> None:
+        if event.event_type is AuditEventType.POLICY_CHANGED:
+            self.entered.set()
+            await asyncio.to_thread(self.hold.wait, 5)
+        self.record(event)
+
+
+@pytest.mark.parametrize("sink_kind", [SyncHoldingPolicyChange, AsyncHoldingPolicyChange])
+def test_an_event_on_another_loop_waits_for_the_policy_change_being_written(
+    sink_kind: type[HoldingPolicyChange],
+) -> None:
+    inner = sink_kind()
+    emitter = an_emitter(inner, closed=True, version="v0")
+    emitter.set_policy_version("v1")
+
+    def authorize() -> None:
+        asyncio.run(emitter.aauthorization_guard(an_operation()))
+
+    writing = threading.Thread(target=authorize)
+    writing.start()
+    assert inner.entered.wait(5)
+    waiting = threading.Thread(target=authorize)
+    waiting.start()
+    waiting.join(0.2)
+    assert waiting.is_alive()
+    inner.hold.set()
+    writing.join(5)
+    waiting.join(5)
+    assert inner.events == [
+        (AuditEventType.POLICY_CHANGED, "v1"),
+        (AuditEventType.OPERATION_AUTHORIZED, "v1"),
+        (AuditEventType.OPERATION_AUTHORIZED, "v1"),
+    ]

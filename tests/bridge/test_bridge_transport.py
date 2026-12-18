@@ -578,3 +578,32 @@ def test_a_recorded_header_outside_latin_1_is_sent_as_utf_8() -> None:
         (b"x-title", "\ud55c\uae00".encode()),
         (b"x-a", b"caf\xe9"),
     ]
+
+
+class FailingClose(httpx2.AsyncBaseTransport):
+    def __init__(self, log: list[str], name: str, failure: BaseException | None = None) -> None:
+        self.log = log
+        self.name = name
+        self.failure = failure
+
+    async def aclose(self) -> None:
+        self.log.append(self.name)
+        if self.failure is not None:
+            raise self.failure
+
+
+@pytest.mark.parametrize("failure", [OSError("socket stuck"), asyncio.CancelledError()])
+async def test_a_transport_that_fails_to_close_does_not_leave_the_others_open(
+    failure: BaseException,
+) -> None:
+    log: list[str] = []
+    transports = _LoopTransports()
+    await transports.direct.aclose()
+    transports.direct = FailingClose(log, "direct", failure)  # type: ignore[assignment]
+    transports.proxied = {
+        "http://a.internal": FailingClose(log, "a"),  # type: ignore[dict-item]
+        "http://b.internal": FailingClose(log, "b"),  # type: ignore[dict-item]
+    }
+    with pytest.raises(type(failure)):
+        await transports.aclose()
+    assert log == ["direct", "a", "b"]

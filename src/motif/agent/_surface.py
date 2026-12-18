@@ -66,7 +66,6 @@ EXTENSION = frozenset(
         "motif.agent.bridge.contract",
         "motif.agent.bridge.ruleset",
         "motif.agent.bridge.ruleset_json",
-        "motif.agent.bridge.ruleset_recorder",
         "motif.agent.bridge.transport",
         "motif.agent.bridge.transport_httpx",
         "motif.agent.kernel.audit",

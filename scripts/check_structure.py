@@ -170,11 +170,8 @@ def owners_of_read(
     return declared_by_class or owners
 
 
-def granted(
-    module: str, owners: set[str], friends: dict[str, dict[str, str]] | None = None
-) -> bool:
-    allowed = FRIENDS if friends is None else friends
-    return module in owners or any(module in allowed.get(owner, {}) for owner in owners)
+def granted(module: str, owners: set[str]) -> bool:
+    return module in owners or any(module in FRIENDS.get(owner, {}) for owner in owners)
 
 
 def same_package(module: str, imported: str) -> bool:
@@ -187,9 +184,7 @@ def module_file(dotted: str) -> str:
     return f"{relative}/__init__.py" if (CORE / relative).is_dir() else f"{relative}.py"
 
 
-def private_access(
-    trees: dict[str, ast.Module], friends: dict[str, dict[str, str]] | None = None
-) -> Iterator[Finding]:
+def private_access(trees: dict[str, ast.Module]) -> Iterator[Finding]:
     owners = owners_of_private_names(trees)
     homes = class_homes(trees)
     for module, tree in trees.items():
@@ -199,7 +194,7 @@ def private_access(
                 if isinstance(node.value, ast.Name) and node.value.id in {"self", "cls"}:
                     continue
                 found = owners_of_read(node, owners.get(node.attr, set()), receivers, homes)
-                if found and not granted(module, found, friends):
+                if found and not granted(module, found):
                     yield Finding(
                         CORE / module,
                         node.lineno,
@@ -214,7 +209,7 @@ def private_access(
                     if (
                         private(alias.name)
                         and not same_package(module, f"{imported}.x")
-                        and not granted(module, {source}, friends)
+                        and not granted(module, {source})
                     ):
                         yield Finding(
                             CORE / module,
@@ -370,10 +365,7 @@ def package_of(module: str) -> str:
     return f"{parent}/__init__.py" if parent else "__init__.py"
 
 
-def exported_twice(
-    trees: dict[str, ast.Module],
-) -> Iterator[tuple[str, list[tuple[str, int]], list[str]]]:
-    """Public top-level function names defined in two modules or more, one of which exports it."""
+def shared_function_names(trees: dict[str, ast.Module]) -> Iterator[Finding]:
     places: dict[str, list[tuple[str, int]]] = defaultdict(list)
     for module, tree in trees.items():
         for node in tree.body:
@@ -381,7 +373,7 @@ def exported_twice(
                 if all(module != placed for placed, _ in places[node.name]):
                     places[node.name].append((module, node.lineno))
     for name, found in sorted(places.items()):
-        if len(found) < 2:
+        if len(found) < 2 or name in SHARED_FUNCTION_NAMES:
             continue
         exporters = [
             module
@@ -389,13 +381,7 @@ def exported_twice(
             if name in exported_names(trees[module])
             or name in exported_names(trees.get(package_of(module), ast.Module([], [])))
         ]
-        if exporters:
-            yield name, found, exporters
-
-
-def shared_function_names(trees: dict[str, ast.Module]) -> Iterator[Finding]:
-    for name, found, exporters in exported_twice(trees):
-        if name in SHARED_FUNCTION_NAMES:
+        if not exporters:
             continue
         for module, line in found:
             if module != exporters[0]:
@@ -525,46 +511,7 @@ def problems() -> list[str]:
     for path in test_files():
         found += real_time_sleeps(path, parsed(path))
     found.sort(key=lambda finding: (finding.path, finding.line, finding.code))
-    return [str(finding) for finding in found] + unused_entries(core)
-
-
-def mutable_names(tree: ast.Module) -> set[str]:
-    names: set[str] = set()
-    for statement in tree.body:
-        assigned_names, value = assigned(statement)
-        if value is not None and mutable_value(value):
-            names.update(assigned_names)
-    return names
-
-
-def friend_needed(trees: dict[str, ast.Module], owner: str, friend: str) -> bool:
-    without = {
-        held: {reader: why for reader, why in readers.items() if (held, reader) != (owner, friend)}
-        for held, readers in FRIENDS.items()
-    }
-    friend_path = CORE / friend
-    return any(finding.path == friend_path for finding in private_access(trees, without))
-
-
-def unused_entries(trees: dict[str, ast.Module]) -> list[str]:
-    """Allow-list entries that nothing in the core needs any more."""
-    unused = [
-        f"FRIENDS: {owner}: {friend} reads nothing private of {owner}; remove the entry"
-        for owner, friends in FRIENDS.items()
-        for friend in friends
-        if owner in trees and friend in trees and not friend_needed(trees, owner, friend)
-    ]
-    for entry in MODULE_STATE:
-        module, _, name = entry.partition(":")
-        if module in trees and name not in mutable_names(trees[module]):
-            unused.append(f"MODULE_STATE: {entry} is not mutable module state; remove the entry")
-    shared = {name for name, _, _ in exported_twice(trees)}
-    unused += [
-        f"SHARED_FUNCTION_NAMES: {name} is no longer exported by two modules; remove the entry"
-        for name in SHARED_FUNCTION_NAMES
-        if name not in shared
-    ]
-    return unused
+    return [str(finding) for finding in found]
 
 
 def stale_entries() -> list[str]:
@@ -601,16 +548,14 @@ RULES = (
         "가져옴. `x`가 클래스로 주석된 매개변수면 그 클래스를 정의한 모듈을 주인으로 보고, "
         "아니면 같은 이름을 정의한 모든 모듈을 주인으로 봄. 주인 모듈이 `FRIENDS`에 이유와 "
         "함께 읽는 모듈을 적었거나, 같은 패키지의 `_` 모듈을 가져오면 통과. `self`·`cls`의 "
-        "속성은 검사하지 않음. 읽는 모듈이 주인의 `_` 이름을 더 읽지 않으면 `FRIENDS`에서 "
-        "빼라고 실패",
+        "속성은 검사하지 않음",
     ),
     Rule(
         "STR102",
         "코어 `src/motif/agent`",
         "모듈 최상단에서 바뀌는 값(`[]`, `{}`, `set()`, `dict()`, `defaultdict()`, "
         "`WeakSet()`, `WeakKeyDictionary()` 등)을 이름에 묶음, 또는 `global`을 씀. "
-        "`__all__`과 `MODULE_STATE`에 이유와 함께 적은 이름은 통과. 목록의 이름이 더는 바뀌는 "
-        "값이 아니면 목록에서 빼라고 실패",
+        "`__all__`과 `MODULE_STATE`에 이유와 함께 적은 이름은 통과",
     ),
     Rule(
         "STR103",
@@ -637,8 +582,7 @@ RULES = (
         "코어 `src/motif/agent`",
         "한 모듈이 `__all__`이나 그 패키지의 `__all__`로 내보내는 공개 함수 이름을 다른 모듈이 "
         "모듈 최상단 공개 함수로 또 정의함. 내보내지 않는 모듈 안 도우미끼리 이름이 같은 것은 "
-        "검사하지 않음. `SHARED_FUNCTION_NAMES`에 이유와 함께 적은 이름은 통과. 목록의 이름이 "
-        "더는 두 모듈에 있지 않으면 목록에서 빼라고 실패",
+        "검사하지 않음. `SHARED_FUNCTION_NAMES`에 이유와 함께 적은 이름은 통과",
     ),
     Rule(
         "STR107",

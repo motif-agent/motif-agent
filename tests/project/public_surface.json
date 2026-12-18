@@ -1233,32 +1233,6 @@
    "ruleset:positional_or_keyword"
   ]
  },
- "motif.agent.bridge.ruleset_recorder": {
-  "Fact": [
-   "kind:positional_or_keyword",
-   "method:positional_or_keyword",
-   "path:positional_or_keyword",
-   "name:positional_or_keyword=",
-   "inner:positional_or_keyword=",
-   ".inner:str",
-   ".name:str"
-  ],
-  "GeneralizeRule": "UnionType",
-  "RuleRecorder": [
-   "allows_everything:keyword_only",
-   "max_entries:keyword_only=",
-   "tools_key:keyword_only=",
-   "kind_field:keyword_only=",
-   "client_types:keyword_only=",
-   "strip_pattern:keyword_only=",
-   ".export:method(self:positional_or_keyword,generalize:positional_or_keyword=)",
-   ".snapshot:method(self:positional_or_keyword)"
-  ],
-  "SegmentRule": [
-   "find:positional_or_keyword",
-   "replace_with:positional_or_keyword"
-  ]
- },
  "motif.agent.bridge.tools": {
   "DescribedTool": [
    "name:positional_or_keyword",

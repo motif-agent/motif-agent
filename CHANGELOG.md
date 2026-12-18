@@ -83,7 +83,7 @@
 - `hybrid_search`는 `ResponseInvalid`이거나 `motif.agent` 밖에서 정의된 예외만 실패한 소스로 세고, `RUNTIME_FAILURES`를 없앴습니다. weakref를 걸 수 없는 저널은 `ManagedEffect`와 `serial_thread_for`에서 `TypeError`입니다.
 - `PolicyHolder.add_validator`는 효력이 있는 현재 번들을 먼저 검사하고, 통과하지 못하면 `BundleRejected(invalid_policy)`를 내며 검사기를 등록하지 않습니다.
 - `contracts.number.convert`는 ASCII 숫자만 받습니다. 값 계약의 개수 검사 메시지는 "must be at least N"입니다. `InMemoryJournal(max_settled=)`, `ApprovalLedger(max_live_requests=)`, `SerialThread(idle_seconds=)`는 bool·소수·NaN을 거부합니다.
-- `RuleRecorder.snapshot()`은 사실을 정렬된 `Fact` 값으로 돌려주고, 도구 선언의 필드는 기록하지 않습니다.
+- `RuleRecorder.snapshot()`은 사실을 `Fact` 이름 붙은 튜플로 돌려주고, 도구 선언의 필드는 기록하지 않습니다.
 - `ko`·`zh` 숫자 읽기는 단위 뒤에 그 단위의 자리에 들어가지 않는 수가 오면 거부합니다(`1천1500`, `1만20000`, `십12`, `1万20000`). 소수로 센 단위 뒤에는 마지막 자릿수보다 작은 자리만 남습니다(`1.5만500`은 15500, `1.5만5천`은 거부).
 - `ko`·`en`·`zh`의 `quantity.parse`는 `mg`·`mm`·`ml`의 `m`을 대문자로 쓰면 거부합니다(`5Mm`, `5MG`, `500ML`). `M`은 메가입니다.
 - `dart`의 `filing.parse`·`statement.parse`는 형식이 틀린 응답 필드를 `ResponseError`(status `invalid`)로 냅니다. 없거나 빈 필드는 `""` 대신 `None`입니다.
@@ -326,7 +326,6 @@
 - `motif-agent check --static`이 각 에이전트의 소스를 런타임의 분석 설정으로 정적 분석합니다. 결과는 error(위반), unknown(판단 불가), warning(미룸), ok(증명)로 적고, error가 있을 때만 종료 코드 4입니다. JSON 출력에 `static` 키가 붙습니다. 개발용 조언이며 런타임 검사를 대신하지 않습니다.
 - `RuleRecorder`는 늘 빈 객체였던 본문 키도 기록해, 내보낸 규칙이 그 안의 하위 키를 거부합니다. 전에는 아무 하위 키나 받았습니다.
 - `motif-agent run --json --fail-on-block`은 막힌 공개에 종료 코드 3입니다.
-- `motif.agent.bridge.ruleset_recorder`(`RuleRecorder`, `Fact`, `SegmentRule`, `GeneralizeRule`)는 Extension 모듈입니다. 공개 표면 시험이 이름과 인자를 고정합니다. `Fact`는 이름 붙은 튜플이 아니라 고정 dataclass이고, `Fact`의 `kind`·`method`·`path`와 `SegmentRule`의 `find`·`replace_with`는 빈 문자열을 거부합니다. 전에는 Internal이라 이름이 언제든 바뀔 수 있었습니다.
 - `motif-viewer` 없이 `check`·`check --static`·`run --app`을 실행하면 `pip install 'motif-agent[viewer]'`를 안내하는 사용법 오류(종료 코드 2)입니다. 전에는 `ModuleNotFoundError`로 종료 코드 1이었습니다.
 
 ### 팩
@@ -401,7 +400,6 @@
 - `SECURITY.md`(비공개 신고 경로와 처리 기한), `CODE_OF_CONDUCT.md`(Contributor Covenant 2.1), `SUPPORT.md`, `GOVERNANCE.md`, `ROADMAP.md`, Issue·PR 템플릿을 더했습니다.
 - `CONTRIBUTING.ko.md` 맨 앞에 16개 상위 원칙(구조·상태·계약·변경)과 규칙을 더하거나 바꾸는 기준을 두고, 원칙마다 강제 수단을 적었습니다. 변경의 폐쇄성, 동적 속성 접근, 설정과 플래그, 영속 형식, 상태 스냅샷, 자원 생명주기, 캐시와 판정 근거 규칙을 더했습니다. 함수 길이·인자 수·튜플 길이·숫자 리터럴은 리뷰 신호로 바꾸고, 오류 테스트는 오류 계약에 따라, `float` 수치 계산은 허용 오차로 비교하도록 했습니다.
 - `check_shape`의 `MOT103`은 함수 본문의 모든 숫자(0, 1, 2, 10, 100 밖) 대신, 이름이 정책을 뜻하는 매개변수 기본값과 키워드 인자(`retries=3`, `timeout=30`)의 숫자만 막습니다. `MOT102`는 팩 공개 함수가 종류가 다른 값 3개 이상을 튜플로 돌려줄 때만 막고, 같은 모듈의 타입 별칭을 풀어서 봅니다(`tuple[int, int, int]`은 통과, 별칭으로 감싼 `tuple[str, int, bool]`은 실패). 안쪽 함수의 위반을 바깥 함수에서 한 번 더 보고하던 문제를 고쳤습니다.
-- `scripts/check_structure.py`는 `FRIENDS`·`MODULE_STATE`·`SHARED_FUNCTION_NAMES`에 적었지만 더는 필요 없는 항목을 실패로 알립니다. 전에는 파일이 있는지만 보았습니다.
 - 코어의 `PLR0917`·`FBT001` 파일별 기준선을 없앴습니다. 코어의 모든 파일이 두 규칙을 바로 지키고, 기준선 기록(`ruff_baseline.json`)과 그 시험도 지웠습니다.
 
 ## 0.3.0 - 2026-12-09

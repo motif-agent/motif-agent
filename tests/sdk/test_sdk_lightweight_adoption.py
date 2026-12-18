@@ -385,3 +385,11 @@ async def test_the_gate_closes_the_runtime_it_built_and_leaves_one_passed_in_ope
         assert borrowed.runtime is runtime
     assert not runtime.closed
     await runtime.aclose()
+
+
+def test_a_synchronous_gate_closes_its_runtime_with_close() -> None:
+    gate = OutputGate(verifiers=[grounded])
+    for _ in range(2):
+        assert gate.check({"answer": "a"}, evidence=[{"text": "a"}]).released
+    gate.close()
+    assert gate.runtime.closed

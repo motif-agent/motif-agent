@@ -1,4 +1,3 @@
-import asyncio
 import copy
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
@@ -19,6 +18,7 @@ from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
 from motif.agent.sdk.execution.receipts import verify_dimensions
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from motif.agent.sdk.execution.runtime import Runtime, services_of
+from motif.agent.sdk.execution.sync_loop import SyncLoop
 from motif.agent.sdk.profile import Profile
 
 MODULE = "sdk/release/gate.py"
@@ -70,6 +70,7 @@ class OutputGate:
             raise SdkError(f"{MODULE}: mode: must be a GateMode member")
         self._normalize = normalize
         self._owns_runtime = runtime is None
+        self._sync = SyncLoop("OutputGate")
         if runtime is not None:
             _refuse_with_runtime(
                 verifiers=bool(verifiers),
@@ -92,8 +93,13 @@ class OutputGate:
 
     async def aclose(self) -> None:
         """Closes the runtime the gate built; a runtime passed in is left to its owner."""
+        self._sync.require_own_loop("aclose")
         if self._owns_runtime:
             await self._runtime.aclose()
+
+    def close(self) -> None:
+        """Closes the gate from synchronous code, on the loop its synchronous checks used."""
+        self._sync.close(self.aclose)
 
     async def __aenter__(self) -> Self:
         return self
@@ -142,14 +148,10 @@ class OutputGate:
         run_id: str | None = None,
         principal: PrincipalContext = DEFAULT_PRINCIPAL,
     ) -> GateResult:
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            return asyncio.run(
-                self.acheck(value, evidence=evidence, run_id=run_id, principal=principal)
-            )
-        raise SdkError(
-            f"{MODULE}: check: an event loop is running in this thread; await acheck(...)"
+        return self._sync.run(
+            "check",
+            "await acheck(...)",
+            lambda: self.acheck(value, evidence=evidence, run_id=run_id, principal=principal),
         )
 
     def _released_value(self, checked: Any, result: ReleaseResult) -> Any:

@@ -205,6 +205,7 @@
 ### 실행과 종료
 
 - `motif.agent.sdk.testing.running()`은 연 런타임을 끝에서 닫습니다. `OutputGate`는 `aclose()`와 `async with`를 가지며, 스스로 만든 런타임만 닫고 `runtime=`으로 받은 런타임은 그대로 둡니다. `Runtime.development`와 `runtime=` 없는 `OutputGate`는 보안 설정·정책 층·등록부를 한 함수에서 만듭니다.
+- `App.run`과 `OutputGate.check`는 호출마다 새 이벤트 루프를 만들지 않고, 객체가 소유한 루프 하나(전용 스레드)에서 모든 동기 호출을 돌립니다. 여러 스레드가 같은 객체를 동시에 불러도 같은 루프를 씁니다. 동기로 쓴 객체는 `app.close()`·`gate.close()`로 닫고, 그 뒤 다른 루프에서 `aclose()`를 부르면 `SdkError`입니다(ADR 0008).
 - `App.aclose()`는 한 번만 닫습니다. 닫힌 App은 `closed`가 참이고, 등록(`model`, `provider`, `include`, `tool`, `check`, `agent`)과 실행을 `RuntimeClosed`로 거부합니다. 전에는 런타임을 만들기 전에 닫으면 App이 닫힌 것을 기억하지 않아, 닫은 뒤에도 등록과 실행이 되었고 두 번 닫으면 Provider를 두 번 닫았습니다.
 - `runtime.resolve_effect`를 저널이 거부하면(그사이 다른 운영자가 정한 경우 등) `operation.authorized` 뒤에 `operation.failed`를 남깁니다. 전에는 허가 기록만 남았습니다.
 - 개발용 모델 함수(`Runtime.development(models=)`)가 NaN이나 무한대를 돌려주면 `UnverifiableValue`입니다. 전에는 `ValueError`가 그대로 나왔습니다.

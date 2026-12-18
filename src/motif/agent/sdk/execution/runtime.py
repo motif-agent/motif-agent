@@ -4,10 +4,7 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Self
 
-from motif.agent._internal.runtime.clock import wall_clock
-from motif.agent._internal.runtime.effects.managed import ManagedEffect
-from motif.agent._internal.runtime.release import ReleaseGate
-from motif.agent._internal.runtime.runs.run_identity import OpenRuns, RunSequence
+from motif.agent._internal.runtime.runs.run_identity import RunSequence
 from motif.agent.kernel.clock import Clock
 from motif.agent.kernel.dimensions import AssuranceRegistry
 from motif.agent.kernel.effects.state import EffectState, RecoveryMode
@@ -21,35 +18,30 @@ from motif.agent.ports.audit import AsyncAuditSink, AuditSink, EventObserver, Tr
 from motif.agent.ports.journal import EffectJournal
 from motif.agent.ports.verification import DiagnosticRecords, Verifier
 from motif.agent.sdk.agents.policy_scope import PolicyScopeMode
-from motif.agent.sdk.audit.emitter import AuditEmitter
 from motif.agent.sdk.audit.observation import ResultObserver
 from motif.agent.sdk.errors import RuntimeClosed, SdkError
 from motif.agent.sdk.execution.adapters import JsonFunction
 from motif.agent.sdk.execution.analysis import AnalysisSnapshot, KnownDimensions
+from motif.agent.sdk.execution.assembly import assemble_runtime
+from motif.agent.sdk.execution.config import RuntimeConfig, require_profile
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.development import (
     FaultProfile,
-    FaultyTransport,
     Fidelity,
     development_adapters,
     development_release,
 )
 from motif.agent.sdk.execution.health import RuntimeHealth, check_health
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS, DEFAULT_LIMITS, RuntimeLimits
-from motif.agent.sdk.execution.providers import ProviderClients
 from motif.agent.sdk.execution.resolution import EffectResolution, resolve_effect
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from motif.agent.sdk.execution.services import RuntimeServices
 from motif.agent.sdk.execution.wiring import (
     RuntimeComponents,
     RuntimeParts,
-    assemble_mediation,
-    receipt_services,
-    resolve_local_settings,
     warn_unrequired_verifiers,
 )
-from motif.agent.sdk.profile import Profile, Profiled
-from motif.agent.sdk.security.assembly import SecurityAssembly
+from motif.agent.sdk.profile import Profile
 from motif.agent.sdk.security.config import (
     Protection,
     SecurityConfig,
@@ -63,20 +55,6 @@ if TYPE_CHECKING:
     from motif.agent.sdk.agents.registered import Registered
 
 MODULE = "sdk/execution/runtime.py"
-
-
-def _configured[V](verifiers: Iterable[V], profile: Profile | None) -> tuple[V, ...]:
-    if profile is None:
-        return tuple(verifiers)
-    return tuple(
-        verifier.with_profile(profile) if isinstance(verifier, Profiled) else verifier
-        for verifier in verifiers
-    )
-
-
-def _require_profile(profile: object) -> None:
-    if profile is not None and not isinstance(profile, Profile):
-        raise SdkError(f"{MODULE}: profile: must be a Profile, such as one a pack provides")
 
 
 @dataclass(frozen=True)
@@ -94,7 +72,7 @@ class Runtime:
     """Made by Runtime.local, Runtime.development or App; the constructor is internal."""
 
     def __init__(self, _parts: RuntimeParts, /) -> None:
-        _require_profile(_parts.profile)
+        require_profile(_parts.profile)
         self._services = RuntimeServices(_parts)
 
     @classmethod
@@ -131,110 +109,39 @@ class Runtime:
         profile: Profile | None = None,
         providers: Sequence[Any] = (),
     ) -> Self:
-        _require_profile(profile)
-        adapters = development_adapters({}, providers, adapters or {})
-        settings = resolve_local_settings(
-            registry=registry,
-            verifiers=_configured(verifiers, profile),
-            security=security,
-            policy_layers=policy_layers,
-            policy_scope=policy_scope,
-            clock=clock,
-            adapters=adapters,
-            recovery=recovery,
-            agents=agents,
-            registered=registered,
-        )
-        config, clock = settings.config, settings.clock
-        open_runs = OpenRuns()
-        emitter = AuditEmitter(
-            sink=audit,
-            clock=audit_clock or wall_clock,
-            fail_closed=config.posture is SecurityPosture.SECURE,
-            policy_version=settings.policy_version,
-            observers=observers,
-            trace_link=trace_link,
-            principal_key=config.audit_principal_key,
-        )
-        assembly = SecurityAssembly(
-            config,
-            registry=registry,
-            policy_layers=settings.layers,
-            journal=journal,
-            adapters=settings.adapters,
-            has_verifiers=bool(settings.verifiers),
-            destinations=destinations,
-            declassifiers=declassifiers,
-            source_labels=source_labels,
-            audit=emitter,
-        )
-        authority, issuer = receipt_services(
-            assembly,
-            settings.verifiers,
-            clock=clock,
-            policy_version=settings.policy_version,
-            diagnostic_records=diagnostic_records,
-            open_runs=open_runs,
-            max_evidence_records=limits.max_evidence_records,
-        )
-        if config.policy_holder is not None:
-            config.policy_holder.attach(authority)
-            config.policy_holder.attach(issuer)
-        mediation = assemble_mediation(
-            settings,
-            assembly,
-            emitter,
-            open_runs,
-            rules=rules,
-            destinations=destinations,
-            declassifiers=declassifiers,
-            source_labels=source_labels,
-            transport=FaultyTransport(fidelity, faults or FaultProfile(), clock),
-            limits=limits,
-            profile=profile,
-        )
-        kernel = mediation.kernel
-        assembly.bind(kernel)
         return cls(
-            RuntimeParts(
-                settings=settings,
-                assembly=assembly,
-                emitter=emitter,
-                authority=authority,
-                issuer=issuer,
-                mediation=mediation,
-                effects=ManagedEffect(
-                    kernel,
-                    assembly.journal,
-                    settings.recovery,
-                    on_transition=emitter.transition_hook,
-                ),
-                gate=ReleaseGate(
-                    authority,
-                    require_sealed=assembly.require_sealed,
-                    diagnostics=issuer.diagnostics,
-                ),
-                open_runs=open_runs,
-                registry=registry,
-                components=RuntimeComponents(
-                    dict(settings.adapters),
-                    settings.verifiers,
-                    tuple(settings.layers or ()),
-                    tuple(agents),
-                    tuple(registered),
-                ),
-                source_labels=source_labels or {},
-                result_observers=tuple(result_observers),
-                limits=limits,
-                run_sequence=run_sequence,
-                allow_agent_cycles=allow_agent_cycles,
-                require_released_returns=(
-                    config.posture is SecurityPosture.SECURE
-                    if require_released_returns is None
-                    else require_released_returns
-                ),
-                profile=profile,
-                providers=ProviderClients(providers),
+            assemble_runtime(
+                RuntimeConfig(
+                    registry=registry,
+                    verifiers=verifiers,
+                    policy_layers=policy_layers,
+                    security=security,
+                    adapters=adapters,
+                    recovery=recovery,
+                    rules=rules,
+                    fidelity=fidelity,
+                    faults=faults,
+                    clock=clock,
+                    audit_clock=audit_clock,
+                    journal=journal,
+                    destinations=destinations,
+                    declassifiers=declassifiers,
+                    source_labels=source_labels,
+                    audit=audit,
+                    observers=observers,
+                    result_observers=result_observers,
+                    trace_link=trace_link,
+                    agents=agents,
+                    registered=registered,
+                    diagnostic_records=diagnostic_records,
+                    limits=limits,
+                    run_sequence=run_sequence,
+                    policy_scope=policy_scope,
+                    allow_agent_cycles=allow_agent_cycles,
+                    require_released_returns=require_released_returns,
+                    profile=profile,
+                    providers=providers,
+                )
             )
         )
 

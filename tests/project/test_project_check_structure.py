@@ -209,3 +209,16 @@ def test_a_real_time_entry_without_a_wall_clock_wait_is_stale(
     assert checker.stale_entries() == [
         "REAL_TIME_TESTS: test_quiet.py no longer waits on the wall clock; remove the entry"
     ]
+
+
+def test_engines_are_built_only_in_assembly() -> None:
+    source = ast.parse("gate = ReleaseGate(authority)\nother = Something()\n")
+    outside = list(
+        checker.wiring_outside_assembly(checker.ROOT / "x.py", "sdk/execution/runtime.py", source)
+    )
+    assert [finding.code for finding in outside] == ["STR107"]
+    assert "ReleaseGate" in str(outside[0])
+    inside = checker.wiring_outside_assembly(
+        checker.ROOT / "x.py", "sdk/execution/assembly.py", source
+    )
+    assert list(inside) == []

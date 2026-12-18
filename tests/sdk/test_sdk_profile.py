@@ -7,7 +7,8 @@ from block_fakes import EventLog, running, verified
 from motif.agent.blocks import date, normalize, pii
 from motif.agent.kernel.audit import AuditEventType
 from motif.agent.sdk import Context, OutputGate, Profile, Runtime, SdkError, Setting, Verdict, block
-from motif.agent.sdk.execution.runtime import _configured, services_of
+from motif.agent.sdk.execution.assembly import profiled_verifiers
+from motif.agent.sdk.execution.runtime import services_of
 
 greeting: Setting[str] = Setting("greet.word", check=lambda value: _require_text(value))
 
@@ -111,10 +112,10 @@ def test_a_runtime_refuses_a_profile_that_is_not_one() -> None:
 async def test_the_pii_verifier_takes_patterns_from_the_profile_unless_given() -> None:
     orders = Profile("orders", {pii.patterns: {"order": (r"ORD-\d+",)}})
     plain, explicit = pii.PiiVerifier("demo.pii"), pii.PiiVerifier("pii", patterns={"x": ("X",)})
-    profiled, kept = _configured([plain, explicit], orders)
+    profiled, kept = profiled_verifiers([plain, explicit], orders)
     assert kept is explicit
-    assert _configured([plain], None) == (plain,)
-    assert _configured([plain], Profile("empty", {})) == (plain,)
+    assert profiled_verifiers([plain], None) == (plain,)
+    assert profiled_verifiers([plain], Profile("empty", {})) == (plain,)
     assert (await verified(profiled, {"text": "ORD-12"})).verdict is Verdict.FAIL
     assert (await verified(plain, {"text": "ORD-12"})).verdict is Verdict.PASS
     assert (await verified(plain, {"text": "a@b.co"})).verdict is Verdict.FAIL
@@ -158,7 +159,7 @@ async def test_an_explicit_none_takes_the_profile_value_when_none_is_the_default
 
 
 def test_a_runtime_refuses_a_profile_that_is_not_one_before_using_it() -> None:
-    refused = r"^sdk/execution/runtime.py: profile: must be a Profile"
+    refused = r"^sdk/execution/config.py: profile: must be a Profile"
     with pytest.raises(SdkError, match=refused):
         Runtime.development(
             verifiers=[pii.PiiVerifier("demo.pii")],

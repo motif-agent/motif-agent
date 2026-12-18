@@ -27,15 +27,17 @@
 | `ports` | 저장소·감사·검증 호출·도구 실행의 Protocol. 기본 계약과 선택 기능 Protocol을 나눔 | 구현 |
 | `adapters` | 포트 구현(메모리, 파일, Postgres, SQLite, HTTP, MCP, OTel, 모델 SDK 브리지) | 판정 |
 | `_internal/runtime` | `Runtime`, `Run`(합성: 식별, 수명, 송출 원장, 효과 디스패처, 감사 세션), 불변 `Scope`, 공개 파사드 `Context` | 판정, 구체 어댑터 |
-| `_internal/assembly.py` | frozen `RuntimeConfig`를 받아 구체 어댑터와 실행 엔진을 연결하는 유일한 지점 | 생성 뒤 변경(attach·bind) |
+| `sdk/execution/assembly.py` | frozen `RuntimeConfig`(`sdk/execution/config.py`)를 받아 실행 엔진을 만들고 연결하는 유일한 지점. 엔진 사이의 연결(`bind`)과 사용자가 가진 `PolicyHolder`에 대한 구독(`attach`)도 여기서만 함 | 조립 밖에서의 엔진 생성(`STR107`) |
 | `blocks`, `recipes`, `app`, `cli`, `testing` | 공개 API만 쓰는 사용자 쪽 코드 | `_internal` import |
 
-의존 규칙은 네 가지이며 import-linter 계약으로 둡니다.
+의존 규칙은 네 가지이며 표준 라이브러리만 쓰는 `scripts/check_boundary.py`와 `scripts/check_structure.py`가 검사합니다.
 
 1. kernel은 다른 motif 패키지를 import하지 않습니다.
 2. runtime은 구체 adapter를 import하지 않습니다.
 3. adapter는 runtime 내부를 import하지 않습니다.
-4. assembly만 구체 구현과 실행 엔진을 함께 import합니다.
+4. assembly만 구체 구현과 실행 엔진을 함께 import하고 엔진을 만듭니다(`STR107`).
+
+조립은 감사 발행기, 보안 조립, 영수증 발급기 같은 `sdk` 서비스를 함께 엮으므로 `_internal`이 아니라 `sdk/execution/assembly.py`에 둡니다. 층은 `kernel < ports < adapters < _internal < contracts·sdk`이고, 1은 층 검사와 `BND118`(kernel·ports의 순수성), 2는 `BND119`, 3은 층 검사(`adapters`가 `_internal`보다 아래)가 지킵니다.
 
 설계 규칙은 다음과 같습니다.
 
@@ -47,11 +49,11 @@
 ## Complexity Cost
 
 - 0.4.0에서 내부 모듈 경로가 대부분 바뀝니다. 공개 표면 스냅샷과 CHANGELOG의 이동 표를 함께 고칩니다.
-- import-linter 설정과 포트 계약 시험 묶음을 유지합니다.
+- 경계 검사 규칙(`BND103`, `BND118`, `BND119`, `STR107`)과 포트 계약 시험 묶음을 유지합니다.
 
 ## Verification
 
-- import-linter 계약 네 개, 실행 시 import 순환 0.
+- 경계 검사 규칙 네 개가 통과하고, 실행 시 import 순환이 0입니다.
 - 포트 계약 시험을 모든 구현에 돌립니다.
 - kernel mutation 점수는 처음 90%, 이후 95%이고, 허용·거부 판정에서 검토하지 않은 생존 변이는 0입니다.
 

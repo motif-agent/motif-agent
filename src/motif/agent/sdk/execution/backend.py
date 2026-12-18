@@ -508,7 +508,7 @@ class JournaledBackend:
         running = sorted(self._store.running())
         unrecorded: AuditWriteFailed | None = None
         try:
-            await self._services.effects.arecover()
+            await self._services.recovery.retry()
         except AuditWriteFailed as failure:
             unrecorded = failure
         return self._interrupted(running, unrecorded)

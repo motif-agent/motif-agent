@@ -242,7 +242,7 @@ class Runtime:
             raise RuntimeClosed(
                 f"{MODULE}: recover_effects: the runtime is closed; recover from a running one"
             )
-        return MappingProxyType(await self._services.effects.arecover())
+        return MappingProxyType(await self._services.recovery.retry())
 
     async def resolve_effect(
         self, effect_id: str, outcome: EffectResolution, *, operator: str

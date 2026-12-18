@@ -10,4 +10,4 @@ pip install "motif-agent[kr]"
 from motif.packs import kr
 ```
 
-The pack ships inside `motif-agent`; the `kr` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `kr` extra installs it and its third-party packages.

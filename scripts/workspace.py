@@ -14,6 +14,7 @@ CORE_SOURCE = Path("src") / "motif"
 SHARED = Path("packs") / "_shared"
 SHARED_MOTIF = SHARED / "src" / "motif"
 SHARED_SOURCE = SHARED_MOTIF / "packs" / "_shared"
+PACKS_PYPROJECT = Path("packs") / "pyproject.toml"
 GLOSSARY_GROUPS = frozenset({"locale", "domain", "governance"})
 RULE_TABLE_HEADER = ("| 코드 | 대상 | 실패 조건 |", "|---|---|---|")
 REQUIREMENT_NAME = re.compile(r"\s*([A-Za-z0-9._-]+)")
@@ -23,6 +24,17 @@ def pyproject(root: Path = ROOT) -> dict[str, Any]:
     """The root ``pyproject.toml``: the one place every script reads it from."""
     loaded: dict[str, Any] = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     return loaded
+
+
+def pack_extras(root: Path = ROOT) -> dict[str, list[str]]:
+    """The extras of ``motif-packs`` in packs/pyproject.toml; empty when the packs are absent."""
+    path = root / PACKS_PYPROJECT
+    if not path.is_file():
+        return {}
+    found: dict[str, list[str]] = tomllib.loads(path.read_text(encoding="utf-8"))["project"][
+        "optional-dependencies"
+    ]
+    return found
 
 
 def requirement_name(requirement: str) -> str | None:

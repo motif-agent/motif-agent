@@ -3,7 +3,7 @@
 <h2 id="steps">단계별로 올리기</h2>
 <ol>
 <li>새 버전으로 고정하세요: <code>motif-agent==0.4.0</code>, 그리고 쓰는 extra를 함께 적습니다(예: <code>motif-agent[ko,pdf,viewer]==0.4.0</code>).</li>
-<li><code>motif-pack-*</code> 요구 사항을 지우세요. 이제 모든 팩이 <code>motif-agent</code> wheel에 들어 있습니다.</li>
+<li><code>motif-pack-*</code> 요구 사항을 같은 이름의 코어 extra(예: <code>motif-agent[ko]</code>)로 바꾸세요. 이제 모든 팩이 <code>motif-packs</code> 배포본에 들어 있습니다.</li>
 <li>import 검사, 타입 검사, 테스트를 실행하세요. <code>ImportError</code>는 옮긴 이름이며, 새 모듈은 <a href="#migration/imports">옮긴 import 경로</a>에 있습니다.</li>
 <li><a href="#migration/behavior">달라진 동작</a>에 있는 호출을 코드에서 찾아 고치세요.</li>
 <li>저널, 감사 싱크, 디렉터리, 전송을 직접 만들었다면 <a href="#migration/extensions">확장을 만든 경우</a>를 읽으세요.</li>
@@ -13,7 +13,7 @@
 
 <h2 id="install">설치</h2>
 <table><thead><tr><th scope="col">이전</th><th scope="col">0.4.0</th></tr></thead><tbody>
-<tr><th scope="row"><code>motif-pack-ko</code> 같은 팩 배포본</th><td>없어졌습니다. <code>motif-agent[ko]</code>를 설치하세요. extra는 팩에 필요한 서드파티 의존성만 설치합니다. extra가 없어도 모든 팩이 <code>motif-agent pack list</code>에 나옵니다.</td></tr>
+<tr><th scope="row"><code>motif-pack-ko</code> 같은 팩 배포본</th><td>없어졌습니다. 모든 팩은 코어와 같은 버전으로 함께 내는 배포본 <code>motif-packs</code> 하나에 들어 있습니다. <code>motif-agent[ko]</code>를 설치하세요. extra가 <code>motif-packs</code>와 그 팩의 서드파티 의존성을 설치합니다. <code>motif-packs</code>가 설치되면 모든 팩이 <code>motif-agent pack list</code>에 나오고, 코어만 설치하면 팩은 없습니다.</td></tr>
 <tr><th scope="row"><code>motif-agent</code>와 함께 설치되던 <code>motif-viewer</code></th><td><code>motif-agent</code>에는 필수 의존성이 없습니다. <code>run</code>, <code>check</code>, <code>manifest</code>, <code>dev</code>와 정적 분석에는 <code>viewer</code> extra를 설치하세요. <code>all</code>에는 들어 있지 않습니다.</td></tr>
 <tr><th scope="row">라이브러리가 없는 팩을 import하면 그냥 <code>ModuleNotFoundError</code></th><td>오류가 <code>pip install 'motif-agent[pdf]'</code>처럼 설치할 extra를 알려 줍니다.</td></tr>
 </tbody></table>

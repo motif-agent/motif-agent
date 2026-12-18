@@ -1,4 +1,4 @@
-"""Test one pack from the built motif-agent wheel, with only that pack's extra installed."""
+"""Test one pack from the built core and packs wheels, with only that pack's extra installed."""
 
 import argparse
 import json
@@ -10,11 +10,12 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from workspace import ROOT, PackProject, pack_projects, pyproject, requirement_name
+from workspace import ROOT, PackProject, pack_extras, pack_projects, pyproject, requirement_name
 
 TEST_TOOLS = re.compile(r"^(?:pytest(?:-asyncio|-cov)?|hypothesis)(?![A-Za-z0-9_-])")
 ALLOWED = "MOTIF_PACKS_ALLOWED"
 GUARD = "motif_pack_guard"
+PACKS_FOLDER = "packs"
 
 GUARD_PLUGIN = '''"""scripts/test_pack.py: refuse the packs the tested pack does not list."""
 
@@ -72,7 +73,7 @@ import json, sys
 from importlib.metadata import PackageNotFoundError, distribution
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
-found, seen, todo = {}, set(), [("motif-agent", (sys.argv[1],))]
+found, seen, todo = {}, set(), [("motif-packs", (sys.argv[1],))]
 while todo:
     name, wanted = todo.pop()
     key = canonicalize_name(name)
@@ -147,12 +148,6 @@ def find(name: str, root: Path = ROOT) -> PackProject:
     raise SystemExit(f"scripts/test_pack.py: pack: no pack {name!r}; choose one of {known}")
 
 
-def extras(root: Path = ROOT) -> dict[str, list[str]]:
-    project = pyproject(root)
-    found: dict[str, list[str]] = project["project"]["optional-dependencies"]
-    return found
-
-
 def requirement_names(requirements: list[str]) -> set[str]:
     return {name for item in requirements if (name := requirement_name(item)) is not None}
 
@@ -161,7 +156,7 @@ def plan(project: PackProject, root: Path = ROOT) -> dict[str, Any]:
     """The packs the tests may import, the others, and the requirements that must be absent."""
     allowed = sorted({project.name, *project.packs, *shared_code(project)})
     others = sorted(p.name for p in pack_projects(root) if p.name not in allowed)
-    listed = extras(root)
+    listed = pack_extras(root)
     foreign = set().union(*(requirement_names(listed[o]) for o in others))
     foreign -= requirement_names(listed[project.name])
     return {"allowed": allowed, "others": others, "foreign": sorted(foreign)}
@@ -186,14 +181,14 @@ def isolated(interpreter: Path, name: str, chosen: dict[str, Any], env: dict[str
     )
     expected = {
         "installed": True,
-        "distributions": ["motif-agent"],
+        "distributions": ["motif-packs"],
         "refused": chosen["others"],
         "foreign": [],
     }
     if found != expected:
         raise SystemExit(f"scripts/test_pack.py: {name}: the venv is not isolated: {found}")
     print(
-        f"ok  {name} comes from the motif-agent wheel; the other packs are refused and "
+        f"ok  {name} comes from the motif-packs wheel; the other packs are refused and "
         f"none of {chosen['foreign'] or 'their requirements'} is installed"
     )
 
@@ -286,13 +281,16 @@ def test(name: str, python: str, root: Path = ROOT) -> None:
     chosen = plan(project, root)
     with tempfile.TemporaryDirectory() as workdir:
         work = Path(workdir)
-        run(["uv", "build", "--wheel", "--quiet", "--out-dir", str(work / "dist"), str(root)])
-        [wheel] = (work / "dist").glob("*.whl")
+        dist = work / "dist"
+        for built in (root, root / PACKS_FOLDER):
+            run(["uv", "build", "--wheel", "--quiet", "--out-dir", str(dist), str(built)])
+        [core] = dist.glob("motif_agent-*.whl")
+        [packs] = dist.glob("motif_packs-*.whl")
         environment = work / "venv"
         run(["uv", "venv", "--quiet", "--python", python, str(environment)])
         interpreter = environment / "bin" / "python"
         install = ["uv", "pip", "install", "--quiet", "--python", str(interpreter), "--no-sources"]
-        run([*install, f"{wheel}[{name}]", *test_tools(root)])
+        run([*install, str(core), f"{packs}[{name}]", *test_tools(root)])
         (work / "guard").mkdir()
         (work / "guard" / f"{GUARD}.py").write_text(GUARD_PLUGIN, encoding="utf-8")
         env = {
@@ -313,7 +311,7 @@ def test(name: str, python: str, root: Path = ROOT) -> None:
             env=env,
             check=True,
         )
-    print(f"ok  pack {name}: its tests pass with only the core and its extra, coverage 100%")
+    print(f"ok  pack {name}: its tests pass with the core, the packs and its extra, coverage 100%")
 
 
 def main(argv: list[str] | None = None) -> int:

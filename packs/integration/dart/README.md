@@ -10,4 +10,4 @@ pip install "motif-agent[dart]"
 from motif.packs import dart
 ```
 
-The pack ships inside `motif-agent`; the `dart` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `dart` extra installs it and its third-party packages.

@@ -6,7 +6,7 @@ app = App.development(profile=Profile.merge(ko.profile, kr.profile))
 app.include(ko.pack)  # tools ko.number.parse, ko.period.parse, ...</code></pre>
 <p>우선순위는 항상 호출 인자, Profile, 블록 기본값 순입니다.</p>
 <h2 id="install">설치</h2>
-<p>모든 팩은 <code>motif-agent</code> 배포본 안에 들어 있어 코어 버전이 곧 팩 버전입니다. 쓰는 팩을 코어의 extra로 적으면 그 팩에 필요한 서드파티 패키지가 함께 설치되고, import 경로는 <code>motif.packs.&lt;팩&gt;</code>입니다. extra 없이 설치한 팩은 빠진 패키지가 필요한 순간에 <code>ImportError</code>를 냅니다.</p>
+<p>모든 팩은 코어와 같은 버전으로 함께 내는 <code>motif-packs</code> 배포본에 들어 있습니다. 쓰는 팩을 코어의 extra로 적으면 <code>motif-packs</code>와 그 팩에 필요한 서드파티 패키지가 함께 설치되고(코어만 설치하면 팩은 없습니다), import 경로는 <code>motif.packs.&lt;팩&gt;</code>입니다. extra 없이 설치한 팩은 빠진 패키지가 필요한 순간에 <code>ImportError</code>를 냅니다.</p>
 <table><thead><tr><th scope="col">팩</th><th scope="col">설치</th><th scope="col">추가로 설치되는 것</th></tr></thead><tbody>
 <tr><th scope="row"><code>ko</code></th><td><code>pip install "motif-agent[ko]"</code></td><td>없음</td></tr>
 <tr><th scope="row"><code>zh</code></th><td><code>pip install "motif-agent[zh]"</code></td><td>없음</td></tr>

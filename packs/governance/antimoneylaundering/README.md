@@ -10,6 +10,6 @@ pip install "motif-agent[antimoneylaundering]"
 from motif.packs import antimoneylaundering
 ```
 
-The pack ships inside `motif-agent`; the `antimoneylaundering` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `antimoneylaundering` extra installs it and its third-party packages.
 
 The pack is a decision aid, not legal advice: verify its results against the law in force.

@@ -1,0 +1,158 @@
+[project]
+name = "motif-packs"
+version = "0.4.0"
+description = "Language, locale, format, domain and integration packs for motif-agent"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["motif-agent==0.4.0"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Documentation = "https://motif-agent.github.io/motif-doc/"
+Repository = "https://github.com/motif-agent/motif-agent"
+
+[project.entry-points."motif.packs"]
+ko = "motif.packs.ko:pack"
+kr = "motif.packs.kr:pack"
+zh = "motif.packs.zh:pack"
+en = "motif.packs.en:pack"
+finance = "motif.packs.finance:pack"
+hwpx = "motif.packs.hwpx:pack"
+dart = "motif.packs.dart:pack"
+cn = "motif.packs.cn:pack"
+us = "motif.packs.us:pack"
+ecos = "motif.packs.ecos:pack"
+kosis = "motif.packs.kosis:pack"
+business = "motif.packs.business:pack"
+privacy = "motif.packs.privacy:pack"
+antimoneylaundering = "motif.packs.antimoneylaundering:pack"
+pdf = "motif.packs.pdf:pack"
+iso20022 = "motif.packs.iso20022:pack"
+ja = "motif.packs.ja:pack"
+jp = "motif.packs.jp:pack"
+xlsx = "motif.packs.xlsx:pack"
+docx = "motif.packs.docx:pack"
+pptx = "motif.packs.pptx:pack"
+
+[project.optional-dependencies]
+ko = []
+kr = []
+zh = []
+en = []
+finance = []
+hwpx = []
+dart = ["httpx2>=2,<3"]
+cn = []
+us = []
+ecos = ["httpx2>=2,<3"]
+kosis = ["httpx2>=2,<3"]
+business = ["httpx2>=2,<3"]
+privacy = []
+antimoneylaundering = []
+pdf = ["pypdf[crypto]>=7.3.1,<8"]
+iso20022 = []
+ja = []
+jp = []
+xlsx = []
+docx = []
+pptx = []
+all = [
+    "httpx2>=2,<3",
+    "pypdf[crypto]>=7.3.1,<8",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "_shared/src/motif",
+    "language/ko/src/motif",
+    "locale/kr/src/motif",
+    "language/zh/src/motif",
+    "language/en/src/motif",
+    "domain/finance/src/motif",
+    "format/hwpx/src/motif",
+    "integration/dart/src/motif",
+    "locale/cn/src/motif",
+    "locale/us/src/motif",
+    "integration/ecos/src/motif",
+    "integration/kosis/src/motif",
+    "integration/business/src/motif",
+    "governance/privacy/src/motif",
+    "governance/antimoneylaundering/src/motif",
+    "format/pdf/src/motif",
+    "protocol/iso20022/src/motif",
+    "language/ja/src/motif",
+    "locale/jp/src/motif",
+    "format/xlsx/src/motif",
+    "format/docx/src/motif",
+    "format/pptx/src/motif",
+]
+dev-mode-dirs = [
+    "_shared/src",
+    "language/ko/src",
+    "locale/kr/src",
+    "language/zh/src",
+    "language/en/src",
+    "domain/finance/src",
+    "format/hwpx/src",
+    "integration/dart/src",
+    "locale/cn/src",
+    "locale/us/src",
+    "integration/ecos/src",
+    "integration/kosis/src",
+    "integration/business/src",
+    "governance/privacy/src",
+    "governance/antimoneylaundering/src",
+    "format/pdf/src",
+    "protocol/iso20022/src",
+    "language/ja/src",
+    "locale/jp/src",
+    "format/xlsx/src",
+    "format/docx/src",
+    "format/pptx/src",
+]
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "README.md",
+    "LICENSE",
+    "pyproject.toml",
+    "conftest.py",
+    "test_pack_io_guard.py",
+    "_shared",
+    "language/ko",
+    "locale/kr",
+    "language/zh",
+    "language/en",
+    "domain/finance",
+    "format/hwpx",
+    "integration/dart",
+    "locale/cn",
+    "locale/us",
+    "integration/ecos",
+    "integration/kosis",
+    "integration/business",
+    "governance/privacy",
+    "governance/antimoneylaundering",
+    "format/pdf",
+    "protocol/iso20022",
+    "language/ja",
+    "locale/jp",
+    "format/xlsx",
+    "format/docx",
+    "format/pptx",
+]

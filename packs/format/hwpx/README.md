@@ -10,4 +10,4 @@ pip install "motif-agent[hwpx]"
 from motif.packs import hwpx
 ```
 
-The pack ships inside `motif-agent`; the `hwpx` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `hwpx` extra installs it and its third-party packages.

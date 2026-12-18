@@ -10,4 +10,4 @@ pip install "motif-agent[en]"
 from motif.packs import en
 ```
 
-The pack ships inside `motif-agent`; the `en` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `en` extra installs it and its third-party packages.

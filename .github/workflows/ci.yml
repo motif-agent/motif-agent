@@ -22,6 +22,18 @@ jobs:
       - run: uv lock --check
       - run: uv sync --frozen
       - run: make quality
+  core-alone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: "0.11.32"
+          python-version: "3.12"
+      - name: Test the core with motif-packs left out
+        run: make test-core-alone
   wording:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -131,7 +143,7 @@ jobs:
         with:
           version: "0.11.32"
           python-version: ${{ matrix.python-version }}
-      - name: Test the pack from the core wheel with only its own extra installed
+      - name: Test the pack from the core and packs wheels with only its own extra installed
         env:
           PACK: ${{ matrix.pack }}
           PYTHON: ${{ matrix.python-version }}

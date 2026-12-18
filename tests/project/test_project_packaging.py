@@ -20,6 +20,7 @@ PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 PACKS = workspace.pack_projects(ROOT)
 BOUNDED = re.compile(r"^[a-z0-9][a-z0-9-]*(\[[a-z0-9,-]+\])?>=[0-9][0-9.]*,<[0-9][0-9.]*$")
 TARGETS = PROJECT["tool"]["hatch"]["build"]["targets"]
+PACKS_FOLDER = ROOT / "packs"
 
 
 def pyproject(project: workspace.PackProject) -> dict[str, Any]:
@@ -44,20 +45,50 @@ def test_motif_and_motif_packs_stay_shared_namespace_packages() -> None:
     assert not list((ROOT / "src" / "motif" / "packs").rglob("*.py"))
 
 
+def packs_project() -> dict[str, Any]:
+    loaded: dict[str, Any] = tomllib.loads((PACKS_FOLDER / "pyproject.toml").read_text("utf-8"))
+    return loaded
+
+
+def in_packs(pack: workspace.PackProject) -> str:
+    return pack.directory.relative_to(PACKS_FOLDER).as_posix()
+
+
+def test_the_core_wheel_and_sdist_take_no_pack() -> None:
+    assert TARGETS["wheel"] == {"packages": ["src/motif"]}
+    assert not [item for item in TARGETS["sdist"]["only-include"] if item.startswith("packs")]
+
+
 @REQUIRES_PACKS
-def test_the_wheel_the_editable_install_and_the_sdist_take_every_pack() -> None:
-    wheel = TARGETS["wheel"]
-    assert wheel["packages"][:2] == ["src/motif", "packs/_shared/src/motif"]
-    assert sorted(wheel["packages"][2:]) == sorted(f"{folder(p)}/src/motif" for p in PACKS)
+def test_the_packs_wheel_the_editable_install_and_the_sdist_take_every_pack() -> None:
+    targets = packs_project()["tool"]["hatch"]["build"]["targets"]
+    wheel = targets["wheel"]
+    assert wheel["packages"][0] == "_shared/src/motif"
+    assert sorted(wheel["packages"][1:]) == sorted(f"{in_packs(p)}/src/motif" for p in PACKS)
     assert wheel["dev-mode-dirs"] == [path.removesuffix("/motif") for path in wheel["packages"]]
-    included = TARGETS["sdist"]["only-include"]
-    assert "include" not in TARGETS["sdist"]
-    assert [item for item in included if item.startswith("packs/")] == [
-        "packs/_shared",
-        *(path.removesuffix("/src/motif") for path in wheel["packages"][2:]),
+    included = targets["sdist"]["only-include"]
+    assert "include" not in targets["sdist"]
+    assert included == [
+        "README.md",
+        "LICENSE",
+        "pyproject.toml",
+        "conftest.py",
+        "test_pack_io_guard.py",
+        "_shared",
+        *(path.removesuffix("/src/motif") for path in wheel["packages"][1:]),
     ]
+    assert (PACKS_FOLDER / "LICENSE").read_bytes() == (ROOT / "LICENSE").read_bytes()
     mypy = PROJECT["tool"]["mypy"]["mypy_path"]
     assert {"packs/_shared/src", *(f"{folder(p)}/src" for p in PACKS)} <= set(mypy)
+
+
+@REQUIRES_PACKS
+def test_the_repository_is_a_workspace_of_the_core_and_the_packs() -> None:
+    assert PROJECT["tool"]["uv"] == {
+        "workspace": {"members": ["packs"]},
+        "sources": {"motif-agent": {"workspace": True}, "motif-packs": {"workspace": True}},
+    }
+    assert "motif-packs[all]" in PROJECT["dependency-groups"]["dev"]
 
 
 @REQUIRES_PACKS
@@ -88,7 +119,7 @@ def test_the_workspace_holds_the_packs_in_their_groups() -> None:
 
 
 @pytest.mark.parametrize("pack", PACKS, ids=lambda pack: pack.name)
-def test_every_pack_keeps_only_tool_settings_and_ships_in_the_core(
+def test_every_pack_keeps_only_tool_settings_and_ships_in_motif_packs(
     pack: workspace.PackProject,
 ) -> None:
     found = pyproject(pack)
@@ -102,9 +133,20 @@ def test_every_pack_keeps_only_tool_settings_and_ships_in_the_core(
 
 
 @REQUIRES_PACKS
-def test_the_core_offers_each_pack_as_an_extra_of_its_own_dependencies() -> None:
+def test_the_core_offers_each_pack_as_an_extra_on_motif_packs_of_the_same_version() -> None:
     meta = PROJECT["project"]
-    extras = meta["optional-dependencies"]
+    version = meta["version"]
+    core_extras = meta["optional-dependencies"]
+    for pack in PACKS:
+        assert core_extras[pack.name] == [f"motif-packs[{pack.name}]=={version}"]
+    assert core_extras["all"] == [f"motif-packs[all]=={version}"]
+    assert "entry-points" not in meta
+    packs = packs_project()["project"]
+    assert packs["name"] == "motif-packs" and packs["version"] == version
+    assert packs["dependencies"] == [f"motif-agent=={version}"]
+    assert packs["license"] == meta["license"]
+    assert packs["requires-python"] == meta["requires-python"]
+    extras = packs["optional-dependencies"]
     unbounded = [
         (p.name, item) for p in PACKS for item in extras[p.name] if not BOUNDED.match(item)
     ]
@@ -114,10 +156,9 @@ def test_the_core_offers_each_pack_as_an_extra_of_its_own_dependencies() -> None
             assert set(extras[lower]) <= set(extras[pack.name]), (pack.name, lower)
     assert extras["all"] == sorted({item for p in PACKS for item in extras[p.name]})
     assert set(extras["all"]) <= set(PROJECT["dependency-groups"]["dev"])
-    assert meta["entry-points"] == {
+    assert packs["entry-points"] == {
         "motif.packs": {p.name: f"motif.packs.{p.name}:pack" for p in PACKS}
     }
-    assert "uv" not in PROJECT["tool"], "every dependency comes from the package index"
 
 
 def test_the_distribution_has_no_required_dependency_and_offers_the_viewer() -> None:

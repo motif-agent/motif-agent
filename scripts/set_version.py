@@ -1,4 +1,4 @@
-"""Set the version of motif-agent where it is written, and check that no pack is a distribution."""
+"""Set the version of motif-agent and motif-packs where it is written, and check that they agree."""
 
 import argparse
 import re
@@ -12,11 +12,20 @@ from typing import Any
 from workspace import ROOT, pack_projects, pyproject, requirement_name
 
 PACK_PREFIX = "motif-pack-"
+PACKS_PYPROJECT = Path("packs") / "pyproject.toml"
 VERSION = re.compile(r"^\d+(?:\.\d+)*(?:(?:a|b|rc)\d+)?(?:\.post\d+)?(?:\.dev\d+)?$")
 VERSION_LINE = re.compile(r'^version = "[^"]*"$', re.MULTILINE)
-PIN = re.compile(r"(motif-agent(?:\[[A-Za-z0-9,_-]+\])?==)([0-9][0-9A-Za-z.]*[0-9])")
+PIN = re.compile(r"(motif-(?:agent|packs)(?:\[[A-Za-z0-9,_-]+\])?==)([0-9][0-9A-Za-z.]*[0-9])")
 TAG = re.compile(r"(\bv)(\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?(?:\.post\d+)?(?:\.dev\d+)?)\b")
-PINNED = ("README*.md", "docs/**/*.md", "guide/content/**/*.html", "guide/site/*.html")
+PINNED = (
+    "pyproject.toml",
+    "packs/pyproject.toml",
+    "packs/README.md",
+    "README*.md",
+    "docs/**/*.md",
+    "guide/content/**/*.html",
+    "guide/site/*.html",
+)
 TAGGED = ("guide/site/home.html", "guide/generator/build.py")
 
 
@@ -68,7 +77,7 @@ def requirements(loaded: dict[str, Any]) -> Iterator[str]:
 
 
 def version_problems(root: Path = ROOT) -> list[str]:
-    """A release version, stated alike everywhere; nothing requires a pack; no pack is a project."""
+    """A release version, stated alike everywhere; packs ship only in motif-packs."""
     loaded = pyproject(root)
     version = str(loaded["project"]["version"])
     found: list[str] = []
@@ -79,9 +88,14 @@ def version_problems(root: Path = ROOT) -> list[str]:
         named = requirement_name(requirement)
         if named is not None and named.startswith(PACK_PREFIX):
             found.append(
-                f"pyproject.toml: {requirement!r}: packs ship inside motif-agent, "
+                f"pyproject.toml: {requirement!r}: packs ship in motif-packs, "
                 "so nothing requires a motif-pack-* distribution"
             )
+    packs = root / PACKS_PYPROJECT
+    if packs.is_file():
+        stated = tomllib.loads(packs.read_text(encoding="utf-8")).get("project", {}).get("version")
+        if stated != version:
+            found.append(f"{PACKS_PYPROJECT.as_posix()}: version {stated!r} differs from {version}")
     for project in pack_projects(root):
         path = project.directory / "pyproject.toml"
         if "project" in tomllib.loads(path.read_text(encoding="utf-8")):
@@ -91,7 +105,7 @@ def version_problems(root: Path = ROOT) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="set the version of motif-agent")
+    parser = argparse.ArgumentParser(description="set the version of motif-agent and motif-packs")
     parser.add_argument("version", nargs="?", help="the new version; omit to only check")
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--no-lock", action="store_true", help="do not run uv lock afterwards")
@@ -100,10 +114,15 @@ def main(argv: list[str] | None = None) -> int:
         if not VERSION.fullmatch(options.version):
             print(f"FAIL {options.version!r} is not a release version", file=sys.stderr)
             return 1
-        path = options.root / "pyproject.toml"
-        path.write_text(rewritten(path.read_text(encoding="utf-8"), options.version), "utf-8")
-        print(f"set pyproject.toml to {options.version}")
+        for relative in (Path("pyproject.toml"), PACKS_PYPROJECT):
+            path = options.root / relative
+            if path.is_file():
+                path.write_text(rewritten(path.read_text("utf-8"), options.version), "utf-8")
+                print(f"set {relative.as_posix()} to {options.version}")
+        projects = {options.root / "pyproject.toml", options.root / PACKS_PYPROJECT}
         for changed in restated(options.root, options.version):
+            if changed in projects:
+                continue
             print(f"set {changed.relative_to(options.root).as_posix()} to {options.version}")
         if not options.no_lock:
             subprocess.run(["uv", "lock"], cwd=options.root, check=True)
@@ -111,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     if not failures:
-        print("ok  one release version everywhere it is stated, and no pack is a distribution")
+        print("ok  one release version everywhere it is stated, and packs ship only in motif-packs")
     return 1 if failures else 0
 
 

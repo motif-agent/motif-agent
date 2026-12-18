@@ -1,0 +1,23 @@
+# motif-packs
+
+Language, locale, format, domain and integration packs for [motif-agent](https://github.com/motif-agent/motif-agent).
+
+Install the packs through the core's extras, which pin the matching `motif-packs` version:
+
+```bash
+pip install 'motif-agent[ko,pdf]'
+```
+
+Every pack registers itself under the `motif.packs` entry point group, so `motif-agent pack list` shows all of them once `motif-packs` is installed. A pack extra such as `pdf` adds only the third-party packages that pack needs; `all` adds the packages of every pack.
+
+| Group | Packs |
+|---|---|
+| language | `en`, `ja`, `ko`, `zh` |
+| locale | `cn`, `jp`, `kr`, `us` |
+| format | `docx`, `hwpx`, `pdf`, `pptx`, `xlsx` |
+| domain | `finance` |
+| governance | `antimoneylaundering`, `privacy` |
+| integration | `business`, `dart`, `ecos`, `kosis` |
+| protocol | `iso20022` |
+
+The guide's [pack reference](https://motif-agent.github.io/motif-doc/#pack-reference) describes each pack. `motif-packs` and `motif-agent` are released together with the same version.

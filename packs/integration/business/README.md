@@ -10,4 +10,4 @@ pip install "motif-agent[business]"
 from motif.packs import business
 ```
 
-The pack ships inside `motif-agent`; the `business` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `business` extra installs it and its third-party packages.

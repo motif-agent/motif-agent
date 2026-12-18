@@ -10,4 +10,4 @@ pip install "motif-agent[cn]"
 from motif.packs import cn
 ```
 
-The pack ships inside `motif-agent`; the `cn` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `cn` extra installs it and its third-party packages.

@@ -64,7 +64,7 @@ def test_a_requirement_on_a_pack_distribution_is_reported(
     path.write_text(CORE.replace(old, new), "utf-8")
     [reported] = set_version.version_problems(root)
     assert reported.startswith("pyproject.toml: 'motif-pack-ko")
-    assert "packs ship inside motif-agent" in reported
+    assert "packs ship in motif-packs" in reported
 
 
 def test_a_pack_with_a_project_table_is_reported(tmp_path: Path) -> None:
@@ -120,3 +120,26 @@ def test_a_release_candidate_tag_in_the_guide_is_read_and_rewritten(tmp_path: Pa
     assert set_version.main(["1.1.0rc1", "--root", str(root), "--no-lock"]) == 0
     assert (site / "home.html").read_text(encoding="utf-8") == "<span>Guide for v1.1.0rc1</span>\n"
     assert set_version.version_problems(root) == []
+
+
+PACKS = """[project]
+name = "motif-packs"
+version = "1.0.0"
+dependencies = ["motif-agent==1.0.0"]
+"""
+
+
+def test_the_packs_distribution_follows_the_core_version(tmp_path: Path) -> None:
+    root = workspace(tmp_path)
+    core = root / "pyproject.toml"
+    core.write_text(CORE.replace("ko = []", 'ko = ["motif-packs[ko]==1.0.0"]'), "utf-8")
+    packs = root / "packs" / "pyproject.toml"
+    packs.write_text(PACKS, encoding="utf-8")
+    assert set_version.main(["1.1.0", "--root", str(root), "--no-lock"]) == 0
+    assert packs.read_text(encoding="utf-8") == PACKS.replace("1.0.0", "1.1.0")
+    assert 'ko = ["motif-packs[ko]==1.1.0"]' in core.read_text(encoding="utf-8")
+    packs.write_text(PACKS.replace('version = "1.0.0"', 'version = "0.9.0"'), "utf-8")
+    assert set_version.version_problems(root) == [
+        "packs/pyproject.toml:4: states 'motif-agent==1.0.0'; the version is 1.1.0",
+        "packs/pyproject.toml: version '0.9.0' differs from 1.1.0",
+    ]

@@ -10,4 +10,4 @@ pip install "motif-agent[xlsx]"
 from motif.packs import xlsx
 ```
 
-The pack ships inside `motif-agent`; the `xlsx` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `xlsx` extra installs it and its third-party packages.

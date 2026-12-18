@@ -4886,7 +4886,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <h2 id="v-blocks-recipes">Work through a recipe</h2>
 <p>The <a href="#recipes">recipe guide</a> contains runnable compositions, provider setup and expected results. See <a href="#verification/evidence">evidence binding</a> when writing a verifier for a recipe.</p>
 </template></section>
-<section class="view" id="v-packs" data-nav="packs"><article class="doc notranslate"></article><template data-language="ko"><h1>언어·지역·형식 팩</h1><p class="lead">팩은 “삼억 오천만”을 350,000,000으로 읽거나 PDF를 파싱하는 것처럼 표준 블록에 언어, 지역, 형식, 도메인 지식을 더합니다. 모든 팩은 <code>motif-agent</code> 안에 들어 있고, extra는 그 팩에 필요한 서드파티 패키지만 설치합니다.</p>
+<section class="view" id="v-packs" data-nav="packs"><article class="doc notranslate"></article><template data-language="ko"><h1>언어·지역·형식 팩</h1><p class="lead">팩은 “삼억 오천만”을 350,000,000으로 읽거나 PDF를 파싱하는 것처럼 표준 블록에 언어, 지역, 형식, 도메인 지식을 더합니다. 모든 팩은 <code>motif-packs</code> 배포본에 들어 있고, <code>motif-agent[pdf]</code> 같은 코어의 extra가 이 배포본과 그 팩에 필요한 서드파티 패키지를 함께 설치합니다.</p>
 
 <h2 id="v-packs-use">팩 사용하기</h2>
 <pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> <span class="syntax-option">-m</span> pip install <span class="syntax-string">&quot;motif-agent[ko,kr]==0.4.0&quot;</span></code></pre>
@@ -4948,7 +4948,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <span class="syntax-command">motif-agent</span> pack list <span class="syntax-option">--load</span></code></pre>
 <p><code>pack list</code>는 아무것도 import하지 않고 <code>motif.packs</code> 진입점을 읽습니다. <code>--load</code>는 각 팩을 import해 아직 필요한 extra를 알려 줍니다.</p>
 <p>각 팩의 함수, 프로필, 검증기와 예제는 <a href="#pack-reference">팩 레퍼런스</a>에 정리되어 있습니다.</p>
-</template><template data-language="en"><h1>Language, locale and format packs</h1><p class="lead">Packs add language, locale, format and domain knowledge to the standard blocks, such as reading “삼억 오천만” as 350,000,000 or parsing a PDF. Every pack ships inside <code>motif-agent</code>; an extra installs only the third-party packages it needs.</p>
+</template><template data-language="en"><h1>Language, locale and format packs</h1><p class="lead">Packs add language, locale, format and domain knowledge to the standard blocks, such as reading “삼억 오천만” as 350,000,000 or parsing a PDF. Every pack ships in the <code>motif-packs</code> distribution; an extra of the core such as <code>motif-agent[pdf]</code> installs it with the third-party packages that pack needs.</p>
 
 <h2 id="v-packs-use">Use a pack</h2>
 <pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> <span class="syntax-option">-m</span> pip install <span class="syntax-string">&quot;motif-agent[ko,kr]==0.4.0&quot;</span></code></pre>
@@ -5019,7 +5019,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <span class="syntax-line" style="--syntax-indent:0">app.include(ko.pack)  <span class="syntax-comment"># tools ko.number.parse, ko.period.parse, ...</span></span></code></pre>
 <p>우선순위는 항상 호출 인자, Profile, 블록 기본값 순입니다.</p>
 <h2 id="v-pack-reference-install">설치</h2>
-<p>모든 팩은 <code>motif-agent</code> 배포본 안에 들어 있어 코어 버전이 곧 팩 버전입니다. 쓰는 팩을 코어의 extra로 적으면 그 팩에 필요한 서드파티 패키지가 함께 설치되고, import 경로는 <code>motif.packs.&lt;팩&gt;</code>입니다. extra 없이 설치한 팩은 빠진 패키지가 필요한 순간에 <code>ImportError</code>를 냅니다.</p>
+<p>모든 팩은 코어와 같은 버전으로 함께 내는 <code>motif-packs</code> 배포본에 들어 있습니다. 쓰는 팩을 코어의 extra로 적으면 <code>motif-packs</code>와 그 팩에 필요한 서드파티 패키지가 함께 설치되고(코어만 설치하면 팩은 없습니다), import 경로는 <code>motif.packs.&lt;팩&gt;</code>입니다. extra 없이 설치한 팩은 빠진 패키지가 필요한 순간에 <code>ImportError</code>를 냅니다.</p>
 <table><thead><tr><th scope="col">팩</th><th scope="col">설치</th><th scope="col">추가로 설치되는 것</th></tr></thead><tbody>
 <tr><th scope="row"><code>ko</code></th><td><code>pip install "motif-agent[ko]"</code></td><td>없음</td></tr>
 <tr><th scope="row"><code>zh</code></th><td><code>pip install "motif-agent[zh]"</code></td><td>없음</td></tr>
@@ -5258,7 +5258,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <span class="syntax-line" style="--syntax-indent:0">app.include(ko.pack)  <span class="syntax-comment"># tools ko.number.parse, ko.period.parse, ...</span></span></code></pre>
 <p>The order is always: the caller's argument, then the profile, then the block's default.</p>
 <h2 id="v-pack-reference-install">Install</h2>
-<p>Every pack ships inside the <code>motif-agent</code> distribution, so the core version is the pack version. Name a pack as an extra of the core to install the third-party packages it needs; the import path is <code>motif.packs.&lt;pack&gt;</code>. Without its extra, such a pack raises <code>ImportError</code> when it reaches for the missing package.</p>
+<p>Every pack ships in the <code>motif-packs</code> distribution, released with the core under the same version. Name a pack as an extra of the core to install <code>motif-packs</code> with the third-party packages that pack needs; the core alone has no pack; the import path is <code>motif.packs.&lt;pack&gt;</code>. Without its extra, such a pack raises <code>ImportError</code> when it reaches for the missing package.</p>
 <table><thead><tr><th scope="col">Pack</th><th scope="col">Install</th><th scope="col">Adds</th></tr></thead><tbody>
 <tr><th scope="row"><code>ko</code></th><td><code>pip install "motif-agent[ko]"</code></td><td>nothing</td></tr>
 <tr><th scope="row"><code>zh</code></th><td><code>pip install "motif-agent[zh]"</code></td><td>nothing</td></tr>
@@ -6154,7 +6154,7 @@ PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
 <h2 id="v-migration-steps">단계별로 올리기</h2>
 <ol>
 <li>새 버전으로 고정하세요: <code>motif-agent==0.4.0</code>, 그리고 쓰는 extra를 함께 적습니다(예: <code>motif-agent[ko,pdf,viewer]==0.4.0</code>).</li>
-<li><code>motif-pack-*</code> 요구 사항을 지우세요. 이제 모든 팩이 <code>motif-agent</code> wheel에 들어 있습니다.</li>
+<li><code>motif-pack-*</code> 요구 사항을 같은 이름의 코어 extra(예: <code>motif-agent[ko]</code>)로 바꾸세요. 이제 모든 팩이 <code>motif-packs</code> 배포본에 들어 있습니다.</li>
 <li>import 검사, 타입 검사, 테스트를 실행하세요. <code>ImportError</code>는 옮긴 이름이며, 새 모듈은 <a href="#migration/imports">옮긴 import 경로</a>에 있습니다.</li>
 <li><a href="#migration/behavior">달라진 동작</a>에 있는 호출을 코드에서 찾아 고치세요.</li>
 <li>저널, 감사 싱크, 디렉터리, 전송을 직접 만들었다면 <a href="#migration/extensions">확장을 만든 경우</a>를 읽으세요.</li>
@@ -6164,7 +6164,7 @@ PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
 
 <h2 id="v-migration-install">설치</h2>
 <table><thead><tr><th scope="col">이전</th><th scope="col">0.4.0</th></tr></thead><tbody>
-<tr><th scope="row"><code>motif-pack-ko</code> 같은 팩 배포본</th><td>없어졌습니다. <code>motif-agent[ko]</code>를 설치하세요. extra는 팩에 필요한 서드파티 의존성만 설치합니다. extra가 없어도 모든 팩이 <code>motif-agent pack list</code>에 나옵니다.</td></tr>
+<tr><th scope="row"><code>motif-pack-ko</code> 같은 팩 배포본</th><td>없어졌습니다. 모든 팩은 코어와 같은 버전으로 함께 내는 배포본 <code>motif-packs</code> 하나에 들어 있습니다. <code>motif-agent[ko]</code>를 설치하세요. extra가 <code>motif-packs</code>와 그 팩의 서드파티 의존성을 설치합니다. <code>motif-packs</code>가 설치되면 모든 팩이 <code>motif-agent pack list</code>에 나오고, 코어만 설치하면 팩은 없습니다.</td></tr>
 <tr><th scope="row"><code>motif-agent</code>와 함께 설치되던 <code>motif-viewer</code></th><td><code>motif-agent</code>에는 필수 의존성이 없습니다. <code>run</code>, <code>check</code>, <code>manifest</code>, <code>dev</code>와 정적 분석에는 <code>viewer</code> extra를 설치하세요. <code>all</code>에는 들어 있지 않습니다.</td></tr>
 <tr><th scope="row">라이브러리가 없는 팩을 import하면 그냥 <code>ModuleNotFoundError</code></th><td>오류가 <code>pip install 'motif-agent[pdf]'</code>처럼 설치할 extra를 알려 줍니다.</td></tr>
 </tbody></table>
@@ -6228,7 +6228,7 @@ PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
 <h2 id="v-migration-steps">Upgrade step by step</h2>
 <ol>
 <li>Pin the new version: <code>motif-agent==0.4.0</code>, plus the extras you use, such as <code>motif-agent[ko,pdf,viewer]==0.4.0</code>.</li>
-<li>Remove any <code>motif-pack-*</code> requirement. Every pack is in the <code>motif-agent</code> wheel now.</li>
+<li>Replace any <code>motif-pack-*</code> requirement with the core extra of the same name, such as <code>motif-agent[ko]</code>. Every pack is in the <code>motif-packs</code> distribution now.</li>
 <li>Run your import check, type checker or tests. Each <code>ImportError</code> is a moved name; <a href="#migration/imports">Moved import paths</a> gives the new module.</li>
 <li>Search your code for the calls in <a href="#migration/behavior">Changed behavior</a> and adjust them.</li>
 <li>If you wrote a journal, audit sink, directory or transport, read <a href="#migration/extensions">For extension authors</a>.</li>
@@ -6238,7 +6238,7 @@ PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
 
 <h2 id="v-migration-install">Installation</h2>
 <table><thead><tr><th scope="col">Before</th><th scope="col">In 0.4.0</th></tr></thead><tbody>
-<tr><th scope="row"><code>motif-pack-ko</code> and other pack distributions</th><td>Removed. Install <code>motif-agent[ko]</code>; the extra installs only the pack's third-party dependencies. All packs appear in <code>motif-agent pack list</code> even without their extra.</td></tr>
+<tr><th scope="row"><code>motif-pack-ko</code> and other pack distributions</th><td>Removed. All packs ship in one distribution, <code>motif-packs</code>, released with the core under the same version. Install <code>motif-agent[ko]</code>; the extra installs <code>motif-packs</code> and the pack's third-party dependencies. Once <code>motif-packs</code> is installed, all packs appear in <code>motif-agent pack list</code>; the core alone has none.</td></tr>
 <tr><th scope="row"><code>motif-viewer</code> installed with <code>motif-agent</code></th><td><code>motif-agent</code> has no required dependency. Install the <code>viewer</code> extra for <code>run</code>, <code>check</code>, <code>manifest</code>, <code>dev</code> and static analysis. <code>all</code> does not include it.</td></tr>
 <tr><th scope="row">Importing a pack whose library is missing failed with a plain <code>ModuleNotFoundError</code></th><td>The error names the extra to install, such as <code>pip install 'motif-agent[pdf]'</code>.</td></tr>
 </tbody></table>

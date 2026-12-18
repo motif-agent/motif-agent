@@ -10,4 +10,4 @@ pip install "motif-agent[jp]"
 from motif.packs import jp
 ```
 
-The pack ships inside `motif-agent`; the `jp` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `jp` extra installs it and its third-party packages.

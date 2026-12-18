@@ -1,9 +1,10 @@
-"""Scaffold packs/<group>/<name>/ and build it into motif-agent: extra, entry point, paths."""
+"""Scaffold packs/<group>/<name>/ and register it in motif-packs and the core's extras."""
 
 import argparse
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import NoReturn
 
@@ -15,7 +16,7 @@ MODULE = "scripts/new_pack.py"
 LINK = "[motif-agent](https://github.com/motif-agent/motif-agent)"
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
-PYPROJECT = """# Settings for the repository tools only: the pack ships inside motif-agent.
+PYPROJECT = """# Settings for the repository tools only: the pack ships in motif-packs.
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -35,7 +36,7 @@ pip install "motif-agent[{name}]"
 from motif.packs import {name}
 ```
 
-The pack ships inside `motif-agent`; the `{name}` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `{name}` extra installs it and its third-party packages.
 """
 
 INIT = '''"""The {name} pack."""
@@ -104,7 +105,7 @@ def insert_before(text: str, found: int, line: str) -> str:
 def section(text: str, header: str) -> int:
     found = text.find(f"\n{header}\n")
     if found < 0:
-        refuse("pyproject", f"cannot find {header} in the root pyproject.toml")
+        refuse("pyproject", f"cannot find {header} in pyproject.toml")
     return found + len(header) + 2
 
 
@@ -119,27 +120,37 @@ def append_to_array(text: str, header: str, key: str, item: str) -> str:
     """The text with ``item`` as the last element of the multi-line array ``key``."""
     start = text.find(f"\n{key} = [\n", section(text, header) - 1)
     if start < 0:
-        refuse("pyproject", f"cannot find {key} under {header} in the root pyproject.toml")
+        refuse("pyproject", f"cannot find {key} under {header} in pyproject.toml")
     return insert_before(text, text.index("\n]", start) + 1, f'    "{item}",')
 
 
-def registered(text: str, name: str, group: str) -> str:
-    """The root pyproject with the pack's extra, entry point, wheel, sdist and mypy paths."""
+def with_extra(text: str, name: str, requirements: str) -> str:
+    """The text with the extra ``name`` just before the ``all`` extra."""
     if re.search(rf"^{name} = ", text, re.MULTILINE):
-        refuse("name", f"the core already has an extra or entry point named {name!r}")
+        refuse("name", f"pyproject.toml already has an extra or entry point named {name!r}")
     extras = section(text, "[project.optional-dependencies]")
     found = re.compile(r"^all = \[", re.MULTILINE).search(text, extras)
     if found is None:
-        refuse("pyproject", "cannot find the all extra in the root pyproject.toml")
-    text = insert_before(text, found.start(), f"{name} = []")
+        refuse("pyproject", "cannot find the all extra in pyproject.toml")
+    return insert_before(text, found.start(), f"{name} = {requirements}")
+
+
+def registered(text: str, name: str, group: str, version: str) -> str:
+    """The root pyproject with the pack's extra on motif-packs and its mypy path."""
+    text = with_extra(text, name, f'["motif-packs[{name}]=={version}"]')
+    return append_to_array(text, "[tool.mypy]", "mypy_path", f"packs/{group}/{name}/src")
+
+
+def registered_in_packs(text: str, name: str, group: str) -> str:
+    """packs/pyproject.toml with the pack's extra, entry point, wheel and sdist paths."""
+    text = with_extra(text, name, "[]")
     entry = f'{name} = "motif.packs.{name}:pack"'
     text = append_to_table(text, '[project.entry-points."motif.packs"]', entry)
-    folder = f"packs/{group}/{name}"
+    folder = f"{group}/{name}"
     wheel = "[tool.hatch.build.targets.wheel]"
     text = append_to_array(text, wheel, "packages", f"{folder}/src/motif")
     text = append_to_array(text, wheel, "dev-mode-dirs", f"{folder}/src")
-    text = append_to_array(text, "[tool.hatch.build.targets.sdist]", "only-include", folder)
-    return append_to_array(text, "[tool.mypy]", "mypy_path", f"{folder}/src")
+    return append_to_array(text, "[tool.hatch.build.targets.sdist]", "only-include", folder)
 
 
 def codes(name: str, group: str, languages: list[str]) -> tuple[list[str], list[str]]:
@@ -165,7 +176,7 @@ def scaffold(
     languages: list[str] | None = None,
     shared: bool = False,
 ) -> Path:
-    """Write the pack project and register it in the root pyproject; returns its folder."""
+    """Write the pack project and register it in both pyprojects; returns its folder."""
     spoken, locales = codes(name, group, languages or [])
     ending = f": {summary}" if summary else ""
     described = one_line("title", title or name), one_line("summary", ending)
@@ -177,7 +188,10 @@ def scaffold(
         refuse("name", f"the pack {name!r} already exists")
     path = root / "pyproject.toml"
     text = path.read_text(encoding="utf-8")
-    updated = registered(text, name, group)
+    version = tomllib.loads(text)["project"]["version"]
+    updated = registered(text, name, group, version)
+    packs_path = root / "packs" / "pyproject.toml"
+    packs_updated = registered_in_packs(packs_path.read_text(encoding="utf-8"), name, group)
     project = root / "packs" / group / name
     source = project / "src" / "motif" / "packs" / name
     source.mkdir(parents=True)
@@ -209,6 +223,7 @@ def scaffold(
     if shared:
         link_shared(PackProject(project), root)
     path.write_text(updated, encoding="utf-8")
+    packs_path.write_text(packs_updated, encoding="utf-8")
     return project
 
 
@@ -241,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL {error}", file=sys.stderr)
         return 1
     print(f"ok  created {project.relative_to(options.root).as_posix()}")
-    print(f"ok  added the {options.name} extra, entry point, wheel, sdist and mypy paths")
+    print(f"ok  added the {options.name} extras, entry point, wheel, sdist and mypy paths")
     if options.shared:
         print("ok  linked packs/_shared; uv run python scripts/check_shared.py checks the links")
     if not options.no_lock:

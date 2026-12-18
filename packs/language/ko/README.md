@@ -10,4 +10,4 @@ pip install "motif-agent[ko]"
 from motif.packs import ko
 ```
 
-The pack ships inside `motif-agent`; the `ko` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `ko` extra installs it and its third-party packages.

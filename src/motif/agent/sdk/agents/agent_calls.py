@@ -2,11 +2,8 @@ import copy
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from motif.agent.kernel.audit import AuditEventType
 from motif.agent.kernel.digest import digest_of_bytes
-from motif.agent.kernel.operation import MediationDenied
 from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
-from motif.agent.platform.ids import new_id
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.frame import Frame
@@ -40,17 +37,6 @@ def declared_agents(items: Iterable[AgentRef] | None, option: str) -> frozenset[
     return frozenset(node_ids)
 
 
-async def deny(frame: Frame, target: str, reason: str) -> MediationDenied:
-    await frame.audit(
-        AuditEventType.OPERATION_DENIED,
-        operation_id=new_id(),
-        parent_operation_id=frame.scope_operation_id,
-        target=target,
-        reason_code=reason,
-    )
-    return MediationDenied(reason)
-
-
 def _violation(frame: Frame, node_id: str) -> str | None:
     caller = frame.invocation
     services = frame.services
@@ -71,7 +57,7 @@ async def enter_agent(
 ) -> InvocationScope:
     reason = _violation(frame, node_id)
     if reason is not None:
-        raise await deny(frame, f"agent:{node_id}", reason)
+        raise await frame.deny(f"agent:{node_id}", reason)
     return InvocationScope.opened(
         frame.services.max_release_records,
         stack=(*frame.invocation.stack, node_id),
@@ -148,8 +134,9 @@ class _OwnReleases:
         if frame.released_in_call(digest):
             return result
         if digest not in self._judged:
+            evidence = [item.value for item in frame.run.releases.evidence_of(digest)]
             with frame.lease():
-                self._judged[digest] = await decide_release(frame, result.value)
+                self._judged[digest] = await decide_release(frame, result.value, evidence)
         return self._judged[digest]
 
 
@@ -231,7 +218,6 @@ __all__ = [
     "UnreleasedReturn",
     "adopt_receipts",
     "declared_agents",
-    "deny",
     "enter_agent",
     "own_releases",
     "require_released_return",

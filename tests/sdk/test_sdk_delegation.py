@@ -183,7 +183,8 @@ async def test_only_agents_can_be_delegated_to() -> None:
         await ctx.delegate(plain)
 
     runtime = Runtime.development(agents=[caller, worker])
-    with pytest.raises(SdkError, match=r"sdk/agents/delegation.py: delegate: .* is not decorated"):
+    refusal = r"sdk/execution/delegation.py: delegate: .* is not decorated"
+    with pytest.raises(SdkError, match=refusal):
         async with runtime.run("parent") as ctx:
             await caller(ctx)
 

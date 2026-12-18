@@ -20,6 +20,7 @@ from motif.agent.sdk import (
 )
 from motif.agent.sdk.audit.emitter import principal_fingerprint
 from motif.agent.sdk.execution.runtime import services_of
+from motif.agent.sdk.release.gate import GateMode
 from motif.agent.sdk.security.config import Protection
 
 TOOL_PERMISSION = Permission("documents", "search")
@@ -56,9 +57,9 @@ def test_every_missing_secure_requirement_is_named(tmp_path: Path, missing: str)
 
 def test_report_mode_is_refused_in_secure(tmp_path: Path) -> None:
     with pytest.raises(PostureRefused, match="report"):
-        secure(tmp_path, mode="report")
-    with pytest.raises(SdkError, match="must be one of"):
-        secure(tmp_path, mode="strict")
+        secure(tmp_path, mode=GateMode.REPORT)
+    with pytest.raises(SdkError, match="must be a GateMode member"):
+        secure(tmp_path, mode="enforce")
 
 
 def test_a_volatile_journal_and_a_path_for_audit_are_refused_in_secure(tmp_path: Path) -> None:
@@ -156,7 +157,7 @@ def test_the_matrix_of_development_conveniences_in_secure(tmp_path: Path) -> Non
     refusals: list[str] = []
     attempts: list[Any] = [
         lambda: App.secure(**{**secure_kwargs(tmp_path), "audit": None}),
-        lambda: App.secure(**{**secure_kwargs(tmp_path), "mode": "report"}),
+        lambda: App.secure(**{**secure_kwargs(tmp_path), "mode": GateMode.REPORT}),
         lambda: App.secure(**{**secure_kwargs(tmp_path), "journal": None}),
         lambda: App.secure(),
     ]

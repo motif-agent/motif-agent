@@ -6,6 +6,18 @@
 
 ### 호환되지 않는 변경
 
+- `App(mode=)`, `App.development(mode=)`, `App.secure(mode=)`는 `GateMode` 값만 받습니다(`mode=GateMode.REPORT`). `"report"` 같은 문자열은 `SdkError`(`mode: must be a GateMode member`)입니다. 앱이 따로 갖던 모드 문자열 목록을 없애고 `sdk.release.gate.require_gate_mode` 한 곳에서 검사합니다.
+- `MOTIF_ENV`가 `prod`·`prd`·`live`(대소문자, 앞뒤 공백 무시)이면 `production`과 같이 개발용 런타임 생성을 `SecurityConfigurationError`로 거부합니다. 전에는 경고만 냈습니다.
+- `ProtectionFacts`의 필드는 모두 필수입니다. 기본값이 있던 `release_enforced`, `directory_isolates_tenants`, `granted_permissions`, `audit_principals_fingerprinted`, `released_returns_checked`도 넘겨야 합니다. 보안 보고서는 정책 상태를 한 번의 `PolicyView`에서 읽으며, `PolicyView`에 `pending_revocations`가 들어갔습니다.
+- `SecurityConfig`에 `evidence_view`와 `receipt_revocations`가 들어갔습니다. 주면 영수증 권한(`ReceiptAuthority`)이 근거 기록과 영수증 폐기를 그 확장 포트로 확인합니다. 전에는 런타임이 이 포트를 받을 길이 없었습니다.
+- `ReceiptIssuer(max_diagnostic_entries=)`와 `DEFAULT_MAX_DIAGNOSTIC_ENTRIES`를 없앴습니다. 진단은 만료된 것만 지웁니다. 전에는 개수가 넘치면 아직 유효한 영수증의 진단이 지워져 검증이 실패했습니다.
+- `VerifiedStream(requires_assurance=)`를 없앴습니다. 송출 함수에 그대로 넘기기만 하고 쓰이지 않던 인자입니다.
+- `RuntimeLimits`는 모든 필드를 만들 때 검사합니다(0 이하 거부). `COUNTED_LIMITS`를 없앴고 `DEFAULT_MAX_RELEASE_RECORDS`는 공개 이름이 아닙니다.
+- 끝난 실행에서 `ProviderClients.client`를 부르면 `RunNotActive`입니다. `require_run_active`는 없앴습니다.
+- 다른 에이전트의 송출을 그대로 돌려주는 에이전트는 그 송출이 쓴 근거로 다시 판정합니다. 전에는 근거가 필요한 검증기가 `evidence_missing`으로 `ABSTAIN`했습니다.
+- `normalize`는 음수 0을 `0`으로 돌려줍니다. `ExecutionRequest`는 만들 때 받은 입력을 복사해 둡니다. `schema.record`는 `Annotated` 설명을 읽습니다. 정적 정책 층이 등록되지 않은 차원을 가리키면 `SecurityConfigurationError`(`policy_layers: ...`)입니다.
+- `sdk.agents.delegation`은 `sdk.execution.delegation`으로 옮겼고 `DELEGATED_RUN_SEPARATOR`는 `sdk.execution.runs`에 있습니다. `identity_of`는 `sdk.security.signing`에 있습니다. `sdk.audit.emitter.EventFields`는 공개 이름이 아닙니다.
+
 - 효과 저널의 선택 속성(`blocking`, `process_local`, `owner_pid`, `write_many`와 `max_batch`, `max_dispatch_seconds`, `dispatch_settled`, `discard_settled_calls`, `close`)은 `journal_traits(journal)` 한 곳에서 읽고, 선언했는데 형식이 틀리면 기본값으로 넘어가지 않고 런타임을 만들 때 `SecurityConfigurationError`(`JournalContractError`를 감쌈)입니다. 전에는 `blocking = "yes"`나 `max_batch = 0`을 조용히 무시했습니다. 각 속성은 `motif.agent.core.effects.journal`의 Protocol(`BlockingJournal`, `ProcessLocalJournal`, `OwnedJournal`, `BatchingJournal`, `DispatchDeadlineJournal`, `SettlementTrackingJournal`, `SettledCallsDiscarding`, `ClosableJournal`)이 정합니다. 따로 읽던 함수 `is_blocking`·`is_volatile`·`declares_durability`·`is_process_local`·`declares_process_locality`·`declares_dispatch_limit`·`owner_pid_of`·`batch_writer`·`dispatch_limit_of`·`settlement_check`·`discard_settled_calls`는 없앴습니다.
 - 검증기·서명 검증기·주체 디렉터리·상태 로그·감사 싱크의 선택 멤버(`method`, `independent_of_generator`, `uses_evidence`, `symmetric`, `key_state`, `tenant_scoped`, `permissions_for`, `anchored`, `add_execution_guard`)도 선언했는데 형식이 틀리면 `DeclarationError`(`motif.agent.core.checks`, `TypeError`이자 `ValueError`)입니다. 전에는 `symmetric = 0`이나 `method = "deterministic"`을 조용히 기본값으로 읽었습니다. `None`은 선언하지 않은 것으로 봅니다.
 - `VerificationCalls`에 `principal`이 필수 멤버로 들어갔습니다. 검증기에 넘기는 호출 객체는 실행 주체를 가집니다. `HumanReviewVerifier`는 이 값으로 요청자를 대조하고, 없을 때 내던 `human_review_principal_missing`은 없앴습니다.
@@ -247,7 +259,7 @@
 
 ### 실행과 종료
 
-- 컨텍스트의 `Frame`은 바뀌는 목록을 갖지 않습니다. 호출 안에서 쥔 영수증은 `InvocationScope.held`에 두고, 에이전트 호출에 들어갈 때 복사합니다. 실행 엔진(`sdk/execution`, `sdk/agents`, `sdk/release`) 밖의 코드는 `frame_of`·`derived`·`services_of`를 쓰지 않습니다(`scripts/check_structure.py` `STR108`). HTTP 브리지는 `run_clients`·`require_run_active`(`sdk/execution/providers.py`)로 실행의 제공자를 읽습니다.
+- 컨텍스트의 `Frame`은 바뀌는 목록을 갖지 않습니다. 호출 안에서 쥔 영수증은 `InvocationScope.held`에 두고, 에이전트 호출에 들어갈 때 복사합니다. 실행 엔진(`sdk/execution`, `sdk/agents`, `sdk/release`) 밖의 코드는 `frame_of`·`derived`·`services_of`를 쓰지 않습니다(`scripts/check_structure.py` `STR108`). HTTP 브리지는 `run_clients`(`sdk/execution/providers.py`)로 실행의 제공자를 읽고, 끝난 실행에서는 `ProviderClients.client`가 `RunNotActive`로 거부합니다.
 - 런타임은 고정된 `RuntimeConfig`(`sdk/execution/config.py`) 하나에서 만들어집니다. `Runtime.local`은 인자를 이 값으로 묶어 `assemble_runtime`(`sdk/execution/assembly.py`)에 넘기고, 실행 엔진(`Kernel`, `ReleaseGate`, `ManagedEffect`, `AuditEmitter` 등)은 조립 모듈에서만 만듭니다(`scripts/check_structure.py` `STR107`). 넘긴 목록과 사전은 복사해 두므로 만든 뒤 원본을 바꿔도 런타임에 닿지 않습니다.
 - `motif.agent.sdk.testing.running()`은 연 런타임을 끝에서 닫습니다. `OutputGate`는 `aclose()`와 `async with`를 가지며, 스스로 만든 런타임만 닫고 `runtime=`으로 받은 런타임은 그대로 둡니다. `Runtime.development`와 `runtime=` 없는 `OutputGate`는 보안 설정·정책 층·등록부를 한 함수에서 만듭니다.
 - `App.run`과 `OutputGate.check`는 호출마다 새 이벤트 루프를 만들지 않고, 객체가 소유한 루프 하나(전용 스레드)에서 모든 동기 호출을 돌립니다. 여러 스레드가 같은 객체를 동시에 불러도 같은 루프를 씁니다. 동기로 쓴 객체는 `app.close()`·`gate.close()`로 닫고, 그 뒤 다른 루프에서 `aclose()`를 부르면 `SdkError`입니다(ADR 0008).
@@ -968,7 +980,7 @@
 | `motif.agent.sdk.backend` | `motif.agent.sdk.execution.backend` |
 | `motif.agent.sdk.context` | `motif.agent.sdk.execution.context` |
 | `motif.agent.sdk.decorators` | `motif.agent.sdk.agents.decorators` |
-| `motif.agent.sdk.delegation` | `motif.agent.sdk.agents.delegation` |
+| `motif.agent.sdk.delegation` | `motif.agent.sdk.execution.delegation` |
 | `motif.agent.sdk.development` | `motif.agent.sdk.execution.development` |
 | `motif.agent.sdk.gate` | `motif.agent.sdk.release.gate` |
 | `motif.agent.sdk.limits` | `motif.agent.sdk.execution.limits` |

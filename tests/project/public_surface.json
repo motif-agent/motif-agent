@@ -2510,8 +2510,10 @@
    "label:positional_or_keyword",
    "phase:positional_or_keyword",
    "bundle:positional_or_keyword",
+   "pending_revocations:positional_or_keyword=",
    ".denial_reason:method(self:positional_or_keyword,route:positional_or_keyword)",
-   ".effective_policy:method(self:positional_or_keyword)"
+   ".effective_policy:method(self:positional_or_keyword)",
+   ".pending_revocations:frozenset"
   ],
   "RevocationNotDurable": []
  },
@@ -3625,6 +3627,8 @@
    "label_verifier:positional_or_keyword=",
    "allow_symmetric_labels:positional_or_keyword=",
    "audit_principal_key:positional_or_keyword=",
+   "evidence_view:positional_or_keyword=",
+   "receipt_revocations:positional_or_keyword=",
    ".allow_development_keys:bool",
    ".allow_static_policy:bool",
    ".allow_symmetric_labels:bool",
@@ -3645,6 +3649,7 @@
    ".environment_evidence:NoneType",
    ".environment_id:NoneType",
    ".environment_verifier:NoneType",
+   ".evidence_view:NoneType",
    ".label_key:NoneType",
    ".label_signer:NoneType",
    ".label_verifier:NoneType",
@@ -3652,6 +3657,7 @@
    ".posture:SecurityPosture",
    ".principal_directory:NoneType",
    ".receipt_key:NoneType",
+   ".receipt_revocations:NoneType",
    ".receipt_signer:NoneType",
    ".receipt_verifier:NoneType"
   ],
@@ -3759,7 +3765,6 @@
   "VerifiedStream": [
    "sink:positional_or_keyword",
    "release_fn:positional_or_keyword",
-   "requires_assurance:keyword_only=",
    "chunk_size:keyword_only=",
    "max_buffer_bytes:keyword_only=",
    ".cancel:method(self:positional_or_keyword,reason:positional_or_keyword=)",
@@ -3971,6 +3976,8 @@
    "label_verifier:positional_or_keyword=",
    "allow_symmetric_labels:positional_or_keyword=",
    "audit_principal_key:positional_or_keyword=",
+   "evidence_view:positional_or_keyword=",
+   "receipt_revocations:positional_or_keyword=",
    ".allow_development_keys:bool",
    ".allow_static_policy:bool",
    ".allow_symmetric_labels:bool",
@@ -3991,6 +3998,7 @@
    ".environment_evidence:NoneType",
    ".environment_id:NoneType",
    ".environment_verifier:NoneType",
+   ".evidence_view:NoneType",
    ".label_key:NoneType",
    ".label_signer:NoneType",
    ".label_verifier:NoneType",
@@ -3998,6 +4006,7 @@
    ".posture:SecurityPosture",
    ".principal_directory:NoneType",
    ".receipt_key:NoneType",
+   ".receipt_revocations:NoneType",
    ".receipt_signer:NoneType",
    ".receipt_verifier:NoneType"
   ],

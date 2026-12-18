@@ -15,6 +15,7 @@ from motif.agent.kernel.environment import (
     EnvironmentVerifier,
     capabilities_of,
 )
+from motif.agent.kernel.evidence import EvidenceView
 from motif.agent.kernel.operation import OperationKind, Route
 from motif.agent.kernel.permission import PrincipalDirectory, ServicePurpose
 from motif.agent.kernel.permission_value import Permission
@@ -22,6 +23,7 @@ from motif.agent.kernel.policy.view import BundlePhase
 from motif.agent.kernel.principal import AllowedDelegations, DelegationProofVerifier
 from motif.agent.kernel.signing import SignatureVerifier, Signer
 from motif.agent.platform.authorization import ApprovalLedger
+from motif.agent.ports.verification import RevocationView
 from motif.agent.sdk.errors import SdkError
 
 MODULE = "sdk/security/config.py"
@@ -34,6 +36,7 @@ DEVELOPMENT_LABEL_KEY = b"local-development-label-key-not-secret"
 MIN_SIGNING_KEY_BYTES = 32
 ENVIRONMENT_VARIABLE = "MOTIF_ENV"
 PRODUCTION = "production"
+PRODUCTION_NAMES = frozenset({PRODUCTION, "prod", "prd", "live"})
 
 
 class SecurityPosture(StrEnum):
@@ -146,6 +149,8 @@ class SecurityConfig:
     label_verifier: SignatureVerifier | None = None
     allow_symmetric_labels: bool = False
     audit_principal_key: bytes | None = field(default=None, repr=False)
+    evidence_view: EvidenceView | None = None
+    receipt_revocations: RevocationView | None = None
 
     @classmethod
     def development(cls) -> "SecurityConfig":
@@ -182,7 +187,8 @@ def fail(module: str, item: str, reason: str) -> NoReturn:
 
 
 def production_environment() -> bool:
-    return os.environ.get(ENVIRONMENT_VARIABLE, "").strip().lower() == PRODUCTION
+    """Whether MOTIF_ENV names production: 'production' or an alias such as 'prod'."""
+    return os.environ.get(ENVIRONMENT_VARIABLE, "").strip().lower() in PRODUCTION_NAMES
 
 
 def require_secure_posture(target: object) -> SecurityReport:

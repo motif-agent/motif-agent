@@ -41,15 +41,6 @@ async def test_a_verified_stream_writes_only_after_the_release() -> None:
     assert stream.state is StreamState.FINISHED
 
 
-async def test_a_passthrough_stream_writes_at_once_and_closes() -> None:
-    sink = ListSink()
-    stream = VerifiedStream(sink, releasing(), requires_assurance=False)
-    await stream.feed(b"raw")
-    assert sink.content == b"raw"
-    outcome = await stream.finish()
-    assert (outcome.released, outcome.reason, sink.closed) == (True, "passthrough", True)
-
-
 async def test_a_buffer_over_its_limit_aborts_the_stream() -> None:
     sink = ListSink()
     stream = VerifiedStream(sink, releasing(), max_buffer_bytes=3)

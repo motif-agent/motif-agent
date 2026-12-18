@@ -2,7 +2,8 @@ from typing import TYPE_CHECKING, Any
 
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.context import Context
-from motif.agent.sdk.execution.providers import ProviderClients, require_run_active, run_clients
+from motif.agent.sdk.execution.lifecycle import RunNotActive
+from motif.agent.sdk.execution.providers import ProviderClients, run_clients
 
 if TYPE_CHECKING:
     import httpx2
@@ -31,20 +32,15 @@ def clients_of(ctx: Any) -> ProviderClients:
     return clients
 
 
-def _require_active(ctx: Context) -> None:
-    try:
-        require_run_active(ctx)
-    except SdkError as error:
-        raise SdkError(
-            f"{MODULE}: client: {error}; make clients inside the run, before it closes"
-        ) from None
-
-
 def client(ctx: Any, provider: str, **options: Any) -> "httpx2.AsyncClient":
     """A mediated client for a registered provider; the run closes it when it ends."""
     clients = clients_of(ctx)
-    _require_active(_run_context(ctx))
-    opened: httpx2.AsyncClient = clients.client(ctx, provider, **options)
+    try:
+        opened: httpx2.AsyncClient = clients.client(_run_context(ctx), provider, **options)
+    except RunNotActive as error:
+        raise SdkError(
+            f"{MODULE}: client: {error}; make clients inside the run, before it closes"
+        ) from None
     return opened
 
 

@@ -47,11 +47,12 @@ BundleValidator = Callable[[PolicyBundle], str | None]
 
 @dataclass(frozen=True)
 class PolicyView:
-    """The holder's bundle, phase and version label, read together under one lock."""
+    """The holder's bundle, phase, version label and pending revocations, read under one lock."""
 
     label: str
     phase: BundlePhase
     bundle: PolicyBundle | None
+    pending_revocations: frozenset[tuple[str, int]] = frozenset()
 
     def __post_init__(self) -> None:
         require_nonempty_text(MODULE, "label", self.label)

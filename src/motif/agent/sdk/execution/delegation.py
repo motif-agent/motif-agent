@@ -4,21 +4,20 @@ from typing import Any
 from motif.agent.kernel.audit import AuditEventType
 from motif.agent.kernel.principal import MAX_DELEGATION_DEPTH
 from motif.agent.platform.ids import new_id
-from motif.agent.sdk.agents.agent_calls import deny
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import RunIdActive, SdkError
 from motif.agent.sdk.execution.frame import Frame, derived, frame_of
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS
+from motif.agent.sdk.execution.runs import DELEGATED_RUN_SEPARATOR
 from motif.agent.sdk.execution.scopes import Delegations
 
-MODULE = "sdk/agents/delegation.py"
+MODULE = "sdk/execution/delegation.py"
 
 PARENT_RUN_ATTRIBUTE = "parent_run"
 DELEGATE_UNIT = "delegate"
 DELEGATION_NOT_DECLARED = "delegation_not_declared"
 DELEGATION_DEPTH_EXCEEDED = "delegation_depth_exceeded"
 MAX_RUN_ID_ATTEMPTS = 1000
-DELEGATED_RUN_SEPARATOR = "~"
 
 
 def _free_run_id(frame: Frame, name: str, state: Delegations) -> str:
@@ -51,7 +50,7 @@ async def delegate_run(
     elif state.depth >= MAX_DELEGATION_DEPTH:
         reason = DELEGATION_DEPTH_EXCEEDED
     if reason is not None:
-        raise await deny(frame, f"delegate:{spec.node_id}", reason)
+        raise await frame.deny(f"delegate:{spec.node_id}", reason)
     run_id = _free_run_id(frame, spec.name, state)
     operation_id = new_id()
     unit = {"operation_id": operation_id, "parent_operation_id": frame.scope_operation_id}
@@ -85,6 +84,5 @@ async def delegate_run(
 
 
 __all__ = [
-    "DELEGATED_RUN_SEPARATOR",
     "delegate_run",
 ]

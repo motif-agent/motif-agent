@@ -38,8 +38,6 @@ DISCLOSURE_KINDS = frozenset(
     }
 )
 
-PRODUCTION_ALIASES = frozenset({"prod", "prd", "live"})
-
 DECLARED_NON_PRODUCTION = frozenset({"development", "dev", "local", "test", "testing", "ci"})
 
 SERVER_LAUNCHERS = frozenset({"gunicorn", "uvicorn", "hypercorn", "daphne", "granian"})
@@ -47,8 +45,6 @@ SERVER_LAUNCHERS = frozenset({"gunicorn", "uvicorn", "hypercorn", "daphne", "gra
 
 def _development_risk() -> str | None:
     value = os.environ.get(ENVIRONMENT_VARIABLE, "").strip().lower()
-    if value in PRODUCTION_ALIASES:
-        return f"{ENVIRONMENT_VARIABLE}={value!r} looks like production"
     if value in DECLARED_NON_PRODUCTION:
         return None
     launcher = os.path.basename(sys.argv[0]) if sys.argv else ""
@@ -80,7 +76,8 @@ def refuse_development_in_production(config: "SecurityConfig") -> None:
         fail(
             MODULE,
             "posture",
-            f"{ENVIRONMENT_VARIABLE}={PRODUCTION} does not allow the DEVELOPMENT posture "
+            f"{ENVIRONMENT_VARIABLE}={os.environ.get(ENVIRONMENT_VARIABLE, '').strip()} does not "
+            "allow the DEVELOPMENT posture "
             "(App.development, Runtime.development, SecurityConfig.development, OutputGate "
             "without runtime=); build a SECURE runtime with App.secure(...) or "
             "Runtime.local(security=SecurityConfig(...)) and pass it to OutputGate(runtime=...)",

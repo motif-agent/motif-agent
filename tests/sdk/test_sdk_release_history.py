@@ -62,7 +62,7 @@ def withheld(reason: str) -> ReleaseResult:
 def test_a_ledger_keeps_every_distinct_release_it_was_given() -> None:
     ledger = ReleaseLedger()
     for number in range(PAST_THE_OLD_LIMIT):
-        ledger.record_released(f"digest-{number}")
+        ledger.record_released(f"digest-{number}", ())
     assert ledger.has_released("digest-0")
     assert ledger.has_released(f"digest-{PAST_THE_OLD_LIMIT - 1}")
     assert not ledger.has_released("digest-other")
@@ -73,7 +73,7 @@ def test_a_repeated_release_holds_nothing_new() -> None:
     ledger = ReleaseLedger()
     first = ledger.record_withheld(withheld("blocked"))
     for _ in range(10_000):
-        ledger.record_released("same")
+        ledger.record_released("same", ())
         assert ledger.record_withheld(withheld("blocked")) is first
     assert len(ledger) == 2
 
@@ -88,7 +88,7 @@ def test_a_withheld_result_matches_only_the_object_the_ledger_returned() -> None
 
 def test_a_full_ledger_refuses_another_release_instead_of_forgetting_one() -> None:
     ledger = ReleaseLedger(2)
-    ledger.record_released("a")
+    ledger.record_released("a", ())
     ledger.require_room("run")
     ledger.record_withheld(withheld("b"))
     with pytest.raises(ReleaseHistoryFull, match="already decided 2 distinct results"):

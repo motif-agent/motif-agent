@@ -22,6 +22,7 @@ from motif.agent.sdk import (
 )
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.execution.runtime import services_of
+from motif.agent.sdk.release.gate import GateMode
 
 
 async def echo_model(request: dict[str, Any]) -> dict[str, Any]:
@@ -122,7 +123,7 @@ def test_the_summary_can_be_silenced(capsys: pytest.CaptureFixture[str]) -> None
 def test_the_summary_shows_diagnostics_and_unenforced_releases(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    app = development(mode="report")
+    app = development(mode=GateMode.REPORT)
 
     @app.check("answer.cited")
     def cited(value: Any, evidence: list[Any]) -> str:

@@ -79,10 +79,9 @@ def assemble_runtime(config: RuntimeConfig) -> RuntimeParts:
         diagnostic_records=config.diagnostic_records,
         open_runs=open_runs,
         max_evidence_records=config.limits.max_evidence_records,
+        evidence_view=security.evidence_view,
+        revocations=security.receipt_revocations,
     )
-    if security.policy_holder is not None:
-        security.policy_holder.attach(authority)
-        security.policy_holder.attach(issuer)
     mediation = assemble_mediation(
         settings,
         assembly,
@@ -97,7 +96,7 @@ def assemble_runtime(config: RuntimeConfig) -> RuntimeParts:
         profile=config.profile,
     )
     kernel = mediation.kernel
-    assembly.bind(kernel)
+    assembly.bind(kernel, authority, issuer)
     return RuntimeParts(
         settings=settings,
         assembly=assembly,

@@ -36,10 +36,10 @@ from motif.agent.sdk.release.verification import (
     blocked_by,
     combine_verdicts,
     declared_context,
-    identity_of,
     is_shortfall,
     released_unenforced,
 )
+from motif.agent.sdk.security.signing import identity_of
 
 MODULE = "sdk/execution/receipts.py"
 
@@ -348,8 +348,8 @@ async def decide_release(frame: Frame, value: Any, evidence: Sequence[Any] = ())
     )
     result = released_unenforced(judged, subject) if unenforced else judged
     if result.decision is ReleaseDecision.RELEASE:
-        frame.invocation.releases.record_released(subject.digest)
-        frame.run.releases.record_released(subject.digest)
+        frame.invocation.releases.record_released(subject.digest, evidence_snapshots)
+        frame.run.releases.record_released(subject.digest, evidence_snapshots)
     return _kept(frame, result)
 
 

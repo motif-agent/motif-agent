@@ -5,7 +5,7 @@ from types import MappingProxyType
 from typing import Self
 
 from motif.agent._internal.runtime.runs.run_identity import RunIdentity
-from motif.agent.kernel.digest import digest_of_bytes
+from motif.agent.kernel.digest import Snapshot, digest_of_bytes
 from motif.agent.kernel.effects.ids import EffectIds
 from motif.agent.kernel.principal import PrincipalContext
 from motif.agent.kernel.receipts import Receipt
@@ -55,7 +55,7 @@ class ReleaseLedger:
 
     def __init__(self, limit: int = DEFAULT_MAX_RELEASE_RECORDS) -> None:
         self._limit = limit
-        self._released: set[str] = set()
+        self._released: dict[str, tuple[Snapshot, ...]] = {}
         self._withheld: dict[ReleaseResult, ReleaseResult] = {}
         self.last: ReleaseResult | None = None
 
@@ -69,11 +69,15 @@ class ReleaseLedger:
                 "results; raise RuntimeLimits.max_release_records or split the work into runs"
             )
 
-    def record_released(self, digest: str) -> None:
-        self._released.add(digest)
+    def record_released(self, digest: str, evidence: tuple[Snapshot, ...]) -> None:
+        self._released[digest] = evidence
 
     def has_released(self, digest: str) -> bool:
         return digest in self._released
+
+    def evidence_of(self, digest: str) -> tuple[Snapshot, ...]:
+        """The evidence the latest release of ``digest`` was judged with."""
+        return self._released.get(digest, ())
 
     def record_withheld(self, result: ReleaseResult) -> ReleaseResult:
         # Why: an equal result decided earlier is returned instead, so a repeat holds nothing new

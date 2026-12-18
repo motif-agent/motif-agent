@@ -6,6 +6,7 @@ from motif.agent import App, Module
 from motif.agent.kernel.operation import MediationDenied
 from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, SdkError
 from motif.agent.sdk.agents.nodes import node_spec_of
+from motif.agent.sdk.release.gate import GateMode
 
 
 def development() -> App:
@@ -256,7 +257,7 @@ def test_a_secure_runtime_is_not_built_without_signing_keys() -> None:
     settings = development_settings(
         audit=None,
         journal=None,
-        mode="enforce",
+        mode=GateMode.ENFORCE,
         require=(),
         revisable=(),
         runtime_options=None,

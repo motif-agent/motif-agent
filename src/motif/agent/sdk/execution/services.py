@@ -147,7 +147,9 @@ class RuntimeServices:
         return self._runs.abandon_suspended(external_id)
 
     def protection_facts(self) -> ProtectionFacts:
-        return self._assembly.protection_facts()
+        return self._assembly.protection_facts(
+            released_returns_checked=self.require_released_returns
+        )
 
     def release_basis(self) -> ReleaseBasis:
         return self._assembly.release_basis()

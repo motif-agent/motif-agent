@@ -350,7 +350,7 @@ class AuditEmitter:
                 entered = scope.activate(run_id, unit_id)
                 entered.__enter__()
                 active = entered
-            except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
+            except Exception as error:  # noqa: BLE001 -- trace link failures are recorded, never raised into the run
                 self._failures.record(ACTIVATE_SITE, subject_of(scope), error)
         if active is None:
             yield
@@ -370,7 +370,7 @@ class AuditEmitter:
                 active.__exit__(None, None, None)
             else:
                 active.__exit__(type(raised), raised, raised.__traceback__)
-        except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
+        except Exception as error:  # noqa: BLE001 -- trace link failures are recorded, never raised into the run
             if error is not raised:
                 self._failures.record(ACTIVATE_SITE, subject_of(self._trace_link), error)
 
@@ -408,7 +408,7 @@ class AuditEmitter:
             link.record_exchange(
                 current.run_id, current.operation_id, request, response, failure=failure
             )
-        except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
+        except Exception as error:  # noqa: BLE001 -- trace link failures are recorded, never raised into the run
             self._failures.record(EXCHANGE_SITE, subject_of(link), error)
 
     async def aauthorization_guard(self, operation: Operation) -> str | None:
@@ -585,7 +585,7 @@ class AuditEmitter:
             if parent_operation_id is not None:
                 return _trace_ids(link.link(run_id, parent_operation_id, run_id))
             return _trace_ids(link.link(run_id, run_id, None))
-        except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
+        except Exception as error:  # noqa: BLE001 -- trace link failures are recorded, never raised into the run
             self._failures.record(LINK_SITE, subject_of(link), error)
             return None
 
@@ -609,7 +609,6 @@ __all__ = [
     "AUDIT_UNAVAILABLE",
     "AuditDecision",
     "AuditEmitter",
-    "EventFields",
     "AuditWriteFailed",
     "FailureTally",
     "OperationAudit",

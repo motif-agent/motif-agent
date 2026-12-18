@@ -22,7 +22,6 @@ from motif.agent._internal.runtime.runs.run_identity import (
 from motif.agent.kernel.effects.errors import JournalUnavailable
 from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
 from motif.agent.ports.journal import journal_traits
-from motif.agent.sdk.agents.delegation import DELEGATED_RUN_SEPARATOR
 from motif.agent.sdk.errors import RunCapacityExceeded, RunIdActive, SdkError
 from motif.agent.sdk.execution.limits import RuntimeLimits
 from motif.agent.sdk.security.assembly import SecurityAssembly
@@ -31,6 +30,7 @@ from motif.agent.sdk.security.config import SecurityConfigurationError, Security
 MODULE = "sdk/execution/runs.py"
 
 CANCELLED_RUN_GRACE_SECONDS = 5.0
+DELEGATED_RUN_SEPARATOR = "~"
 DEFAULT_PRINCIPAL = PrincipalContext(
     requester=PrincipalRef("user", "local-user"),
     actor=PrincipalRef("agent", "local-agent"),
@@ -138,6 +138,7 @@ class RunAdmission:
         return identity
 
     def release(self, identity: RunIdentity) -> None:
+        """Drops the run's task; a run that never reached ``end`` retires, a suspended one stays."""
         with self._tasks_lock:
             if self._tasks.pop(identity.key, None) is not None or not self._tasks:
                 self._run_ended()
@@ -237,4 +238,8 @@ class RunAdmission:
             loop.call_soon_threadsafe(event.set)
 
 
-__all__ = ["DEFAULT_PRINCIPAL", "RunAdmission"]
+__all__ = [
+    "DEFAULT_PRINCIPAL",
+    "DELEGATED_RUN_SEPARATOR",
+    "RunAdmission",
+]

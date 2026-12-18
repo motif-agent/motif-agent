@@ -94,7 +94,6 @@ class VerifiedStream:
         sink: StreamSink,
         release_fn: Callable[[str], Awaitable[ReleaseResult]],
         *,
-        requires_assurance: bool = True,
         chunk_size: int = DEFAULT_CHUNK_SIZE,
         max_buffer_bytes: int = DEFAULT_MAX_BUFFER_BYTES,
     ) -> None:
@@ -102,7 +101,6 @@ class VerifiedStream:
         require_count(MODULE, "max_buffer_bytes", max_buffer_bytes, at_least=1)
         self._sink = sink
         self._release_fn = release_fn
-        self._requires_assurance = requires_assurance
         self._chunk_size = chunk_size
         self._max_buffer_bytes = max_buffer_bytes
         self._decoder = codecs.getincrementaldecoder("utf-8")("strict")
@@ -134,9 +132,6 @@ class VerifiedStream:
 
     async def feed(self, chunk: bytes) -> None:
         self._require_open()
-        if not self._requires_assurance:
-            await self._sink.write(chunk)
-            return
         self._buffered_bytes += len(chunk)
         if self._buffered_bytes > self._max_buffer_bytes:
             await self._fail("buffer_limit_exceeded")
@@ -148,10 +143,6 @@ class VerifiedStream:
     async def finish(self) -> StreamOutcome:
         self._require_open()
         self._finishing = True
-        if not self._requires_assurance:
-            self._state = StreamState.FINISHED
-            await self._sink.close()
-            return StreamOutcome(True, "passthrough")
         try:
             self._text_parts.append(self._decoder.decode(b"", final=True))
         except UnicodeDecodeError:

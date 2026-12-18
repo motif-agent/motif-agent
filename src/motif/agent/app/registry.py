@@ -15,6 +15,7 @@ from motif.agent.sdk.agents.tool_keys import KEYLESS_SCOPES, KeyScope, KeySource
 from motif.agent.sdk.agents.verifiers import FunctionVerifier
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.profile import Setting
+from motif.agent.sdk.security.signing import identity_of
 
 MODULE = "app/registry.py"
 RUN_ARGUMENTS = frozenset({"run_id", "principal"})
@@ -53,8 +54,8 @@ class Declarations:
         self.tools.append(declaration)
 
     def add_check(self, check: FunctionVerifier, owner: str) -> None:
-        identity = _identity(check)
-        if any(_identity(held) == identity for held in self.checks):
+        identity = identity_of(check)
+        if any(identity_of(held) == identity for held in self.checks):
             raise SdkError(
                 f"{MODULE}: {owner}: check '{check.verifier_id}' for dimension "
                 f"'{check.dimension_id}' is already registered"
@@ -80,10 +81,6 @@ class Declarations:
         if role is not None and any(_role_of(held) == role for held in self.blocks):
             raise SdkError(f"{MODULE}: {owner}: block role '{role}' is already registered")
         self.blocks.append(function)
-
-
-def _identity(check: FunctionVerifier) -> tuple[str, str, str]:
-    return check.dimension_id, check.verifier_id, check.verifier_version
 
 
 def _role_of(function: Callable[..., Any]) -> str | None:

@@ -124,7 +124,7 @@ app = App.development(runtime_options={&quot;limits&quot;: limits})</code></pre>
 </tbody></table>
 <h2 id="environment">Environment and credentials</h2>
 <table><thead><tr><th scope="col">Input</th><th scope="col">When to supply it</th></tr></thead><tbody>
-<tr><th scope="row"><code>MOTIF_ENV=production</code></th><td>Set in deployments to refuse development runtime construction. For a local ASGI server, declare <code>MOTIF_ENV=development</code>.</td></tr>
+<tr><th scope="row"><code>MOTIF_ENV=production</code></th><td>Set in deployments to refuse development runtime construction. <code>prod</code>, <code>prd</code> and <code>live</code> (any case) refuse it the same way. For a local ASGI server, declare <code>MOTIF_ENV=development</code>.</td></tr>
 <tr><th scope="row">Provider credentials</th><td>Configure credentials with the SDK you use, for example <code>OPENAI_API_KEY</code> with the OpenAI client. A local model function needs none.</td></tr>
 <tr><th scope="row">Database DSN</th><td>Pass a PostgreSQL connection string to the journal when using the <code>postgres</code> extra. Initialize the schema and store the DSN with your service secrets.</td></tr>
 </tbody></table>

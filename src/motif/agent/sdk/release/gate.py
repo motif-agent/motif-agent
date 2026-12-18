@@ -33,6 +33,12 @@ class GateMode(StrEnum):
     REPORT = "report"
 
 
+def require_gate_mode(mode: object) -> GateMode:
+    if type(mode) is not GateMode:
+        raise SdkError(f"{MODULE}: mode: must be a GateMode member, got {mode!r}")
+    return mode
+
+
 @dataclass(frozen=True)
 class GateResult:
     decision: ReleaseDecision
@@ -67,8 +73,7 @@ class OutputGate:
         profile: Profile | None = None,
     ) -> None:
         """``profile`` configures the verifiers, as ``Runtime.local(profile=)`` does."""
-        if type(mode) is not GateMode:
-            raise SdkError(f"{MODULE}: mode: must be a GateMode member")
+        require_gate_mode(mode)
         self._normalize = normalize
         self._owns_runtime = runtime is None
         self._sync = SyncLoop("OutputGate")
@@ -227,4 +232,5 @@ __all__ = [
     "GateMode",
     "GateResult",
     "OutputGate",
+    "require_gate_mode",
 ]

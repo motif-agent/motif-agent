@@ -39,6 +39,8 @@ def convert(numeral: str, *, max_digits: int = MAX_DIGITS) -> Decimal | None:
 def normalize(value: Decimal) -> Decimal:
     """Whole values under ``PRECISION`` digits get exponent 0; others get their shortest form."""
     require_decimal(MODULE, "value", value)
+    if value.is_zero():
+        return Decimal(0)
     with localcontext(prec=PRECISION):
         if value.adjusted() >= PRECISION:
             return value.normalize()

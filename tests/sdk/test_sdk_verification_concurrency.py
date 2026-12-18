@@ -586,8 +586,6 @@ async def test_verifications_across_runs_share_the_runtime_bound() -> None:
     results = await asyncio.gather(*(one(f"r{i}") for i in range(6)))
     assert all(r.decision is ReleaseDecision.RELEASE for r in results)
     assert judge.peak == 3
-    assert services_of(runtime).verification_slots.peak == 3
-    assert services_of(runtime).verification_slots.in_flight == 0
     assert len(judge.calls) == 24
 
 
@@ -609,8 +607,8 @@ async def test_a_release_cancelled_while_waiting_for_a_slot_leaks_nothing() -> N
             await waiting
         judge.gate.set()
         assert (await held).decision is ReleaseDecision.RELEASE
-        assert services_of(runtime).verification_slots.in_flight == 0
-        assert (await waiter.release({"answer": 2})).decision is ReleaseDecision.RELEASE
+        again = await asyncio.wait_for(waiter.release({"answer": 2}), 5)
+        assert again.decision is ReleaseDecision.RELEASE
 
 
 INNER = "bench.inner"
@@ -677,7 +675,14 @@ class WaitingJudge(Judge):
                 self.everyone_arrived.set()
 
     async def __call__(self, content: bytes, operation: Operation) -> bytes:
-        await asyncio.to_thread(self.everyone_arrived.wait, 5)
+        with self.lock:
+            self.in_flight += 1
+            self.peak = max(self.peak, self.in_flight)
+        try:
+            await asyncio.to_thread(self.everyone_arrived.wait, 5)
+        finally:
+            with self.lock:
+                self.in_flight -= 1
         return json.dumps({"verdict": "pass"}).encode()
 
 
@@ -701,5 +706,4 @@ def test_verifications_on_different_event_loops_share_the_runtime_bound() -> Non
         thread.join(10)
     assert judge.everyone_arrived.is_set()
     assert decisions == [ReleaseDecision.RELEASE] * 3
-    assert services_of(runtime).verification_slots.peak == 1
-    assert services_of(runtime).verification_slots.in_flight == 0
+    assert judge.peak == 1

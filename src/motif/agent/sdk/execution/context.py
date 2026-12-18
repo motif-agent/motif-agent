@@ -13,10 +13,10 @@ from motif.agent.kernel.operation import OperationKind
 from motif.agent.kernel.principal import PrincipalContext
 from motif.agent.kernel.receipts import Verdict
 from motif.agent.kernel.release import ReleasePolicy, ReleaseResult
-from motif.agent.sdk.agents.delegation import delegate_run
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution import effect_calls
 from motif.agent.sdk.execution.adapters import MODEL_ACTION
+from motif.agent.sdk.execution.delegation import delegate_run
 from motif.agent.sdk.execution.frame import Frame, derived
 from motif.agent.sdk.execution.parallel import run_parallel
 from motif.agent.sdk.execution.receipts import decide_release, verify_receipts

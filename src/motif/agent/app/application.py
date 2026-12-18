@@ -14,7 +14,6 @@ from motif.agent.app.posture import (
     DEVELOPMENT_AUDIT_PATH,
     DEVELOPMENT_BANNER,
     AppSettings,
-    Mode,
     PostureRefused,
     SigningKeys,
     development_settings,
@@ -39,6 +38,7 @@ from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from motif.agent.sdk.execution.runtime import Runtime
 from motif.agent.sdk.execution.sync_loop import SyncLoop
 from motif.agent.sdk.profile import Profile
+from motif.agent.sdk.release.gate import GateMode
 from motif.agent.sdk.security.config import SecurityPosture
 
 MODULE = "app/application.py"
@@ -75,7 +75,7 @@ class App(Registrar):
         runtime_options: Mapping[str, Any] | None = None,
         security_options: Mapping[str, Any] | None = None,
         profile: Profile | None = None,
-        mode: Mode = "enforce",
+        mode: GateMode = GateMode.ENFORCE,
         summary: bool = True,
         trace: "TracerProvider | None" = None,
     ) -> None:
@@ -115,7 +115,7 @@ class App(Registrar):
         runtime_options: Mapping[str, Any] | None = None,
         security_options: Mapping[str, Any] | None = None,
         profile: Profile | None = None,
-        mode: Mode = "enforce",
+        mode: GateMode = GateMode.ENFORCE,
         summary: bool = True,
         trace: "TracerProvider | None" = None,
     ) -> "App":
@@ -139,7 +139,7 @@ class App(Registrar):
         *,
         audit: AuditSink | str | Path | None = DEVELOPMENT_AUDIT_PATH,
         journal: EffectJournal | None = None,
-        mode: Mode = "enforce",
+        mode: GateMode = GateMode.ENFORCE,
         require: Iterable[str] = (),
         revisable: Iterable[str] = (),
         runtime_options: Mapping[str, Any] | None = None,

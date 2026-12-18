@@ -52,7 +52,7 @@ business  motif.packs.business:pack  (motif-agent)
 <tr><th scope="row">Audit</th><td><code>.motif/audit.jsonl</code>; a write failure is counted.</td><td>Required; a write failure withholds the result.</td></tr>
 <tr><th scope="row">Effect journal</th><td>In memory, lost on exit.</td><td>Required and durable: a file or PostgreSQL.</td></tr>
 <tr><th scope="row">Agent returns</th><td>Any value.</td><td>Only what <code>ctx.release</code> decided in the run (<code>require_released_returns</code>), or <code>None</code>.</td></tr>
-<tr><th scope="row">Report mode</th><td><code>mode="report"</code> releases verification shortfalls and records them.</td><td>Refused.</td></tr>
+<tr><th scope="row">Report mode</th><td><code>mode=GateMode.REPORT</code> releases verification shortfalls and records them.</td><td>Refused.</td></tr>
 <tr><th scope="row">Output</th><td>A banner on standard error and a run summary on standard output, including released values.</td><td>A summary with decisions and value types only.</td></tr>
 <tr><th scope="row">Under <code>MOTIF_ENV=production</code></th><td>Refused.</td><td>Allowed.</td></tr>
 </tbody></table>

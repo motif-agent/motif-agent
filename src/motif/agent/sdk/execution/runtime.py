@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Self
 
@@ -212,12 +212,7 @@ class Runtime:
         return self._services.release_policy
 
     def security_report(self) -> SecurityReport:
-        services = self._services
-        facts = replace(
-            services.protection_facts(),
-            released_returns_checked=services.require_released_returns,
-        )
-        return build_security_report(facts)
+        return build_security_report(self._services.protection_facts())
 
     @property
     def closed(self) -> bool:

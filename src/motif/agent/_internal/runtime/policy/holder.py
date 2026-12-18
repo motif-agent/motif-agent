@@ -157,7 +157,9 @@ class PolicyHolder(DurableStateHolder):
         with self._lock:
             phase = self._phase()
             bundle = self._current
-        return PolicyView(_label_of(bundle, revoked=phase is BundlePhase.REVOKED), phase, bundle)
+            pending = frozenset(self._pending_durable)
+        label = _label_of(bundle, revoked=phase is BundlePhase.REVOKED)
+        return PolicyView(label, phase, bundle, pending)
 
     def effective_policy(self) -> EffectivePolicy | None:
         return self.view().effective_policy()

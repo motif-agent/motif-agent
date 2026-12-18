@@ -42,9 +42,11 @@ def test_object_without_report_is_refused() -> None:
 
 
 @pytest.mark.parametrize("value", ["prod", "PRD", " live "])
-def test_production_like_environment_warns(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+def test_a_production_alias_refuses_the_development_posture(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
     monkeypatch.setenv("MOTIF_ENV", value)
-    with pytest.warns(SdkWarning, match="MOTIF_ENV"):
+    with pytest.raises(SecurityConfigurationError, match="does not allow the DEVELOPMENT"):
         Runtime.development()
 
 

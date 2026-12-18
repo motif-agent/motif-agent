@@ -10,6 +10,7 @@ from motif.agent.kernel.audit import AuditEventType
 from motif.agent.kernel.effects.ids import EffectIds
 from motif.agent.kernel.operation import MediationDenied, Operation, Route
 from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
+from motif.agent.platform.ids import new_id
 from motif.agent.sdk.audit.emitter import RUN_IDENTITY_ATTRIBUTE, AuditWriteFailed
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
 from motif.agent.sdk.execution.scopes import AGENT_CALL_SPAN, RUN_SPAN, InvocationScope, RunScope
@@ -164,6 +165,17 @@ class Frame:
 
     def trace_scope(self, unit_id: str | None = None) -> AbstractContextManager[None]:
         return self.services.audit.trace_scope(self.run_id, unit_id or self.run_id)
+
+    async def deny(self, target: str, reason: str) -> MediationDenied:
+        """Audits a refusal the sdk decides itself and returns the error to raise."""
+        await self.audit(
+            AuditEventType.OPERATION_DENIED,
+            operation_id=new_id(),
+            parent_operation_id=self.scope_operation_id,
+            target=target,
+            reason_code=reason,
+        )
+        return MediationDenied(reason)
 
     async def audit(self, event_type: AuditEventType, **fields: Any) -> None:
         if event_type is not AuditEventType.RUN_STARTED:

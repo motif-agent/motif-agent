@@ -318,7 +318,7 @@ async def test_different_evidence_runs_the_check_again() -> None:
     assert calls == [1, 2]
 
 
-async def test_a_forwarded_release_that_needed_evidence_is_not_released_without_it() -> None:
+async def test_a_forwarded_release_is_judged_with_the_evidence_it_was_released_with() -> None:
     calls: list[int] = []
 
     @agent(requires=["safe.grounded"])
@@ -328,7 +328,7 @@ async def test_a_forwarded_release_that_needed_evidence_is_not_released_without_
     runtime = runtime_of([grounded_child, parent], [grounded(calls)])
     async with runtime.run("run-1") as ctx:
         result = await parent(ctx)
-    assert result.decision is ReleaseDecision.ABSTAIN
+    assert result.decision is ReleaseDecision.RELEASE
     assert calls == [1]
 
 

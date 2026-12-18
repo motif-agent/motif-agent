@@ -14,6 +14,7 @@ from motif.agent.kernel.clock import Clock
 from motif.agent.kernel.digest import canonical_json, snapshot_of
 from motif.agent.kernel.dimensions import AssuranceRegistry
 from motif.agent.kernel.effects.state import RecoveryMode
+from motif.agent.kernel.evidence import EvidenceView
 from motif.agent.kernel.labels import Declassifier, Destination, SecurityLabel
 from motif.agent.kernel.operation import Adapter, Operation, OperationKind, Route, Rule
 from motif.agent.kernel.policy.codec import layer_to_json
@@ -21,7 +22,7 @@ from motif.agent.kernel.policy.layers import PolicyLayer
 from motif.agent.kernel.receipts import declared_evidence_use
 from motif.agent.kernel.signing import HmacVerifier, SignatureVerifier, Signer
 from motif.agent.platform.clock import wall_clock
-from motif.agent.ports.verification import DiagnosticRecords, Verifier
+from motif.agent.ports.verification import DiagnosticRecords, RevocationView, Verifier
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of, route_text
 from motif.agent.sdk.agents.policy_scope import (
     AgentPolicyScope,
@@ -39,7 +40,6 @@ from motif.agent.sdk.execution.limits import RuntimeLimits
 from motif.agent.sdk.execution.providers import ProviderClients
 from motif.agent.sdk.profile import Profile
 from motif.agent.sdk.release.verification import RELEASE_TARGET
-from motif.agent.sdk.release.verification import identity_of as _identity_of
 from motif.agent.sdk.security.assembly import SecurityAssembly
 from motif.agent.sdk.security.config import (
     OUTBOUND_SOURCE_KINDS,
@@ -48,7 +48,7 @@ from motif.agent.sdk.security.config import (
     SecurityPosture,
     SigningPath,
 )
-from motif.agent.sdk.security.signing import HmacSigner, LabelIssuer, ReceiptIssuer
+from motif.agent.sdk.security.signing import HmacSigner, LabelIssuer, ReceiptIssuer, identity_of
 from motif.agent.sdk.security.validation import DISCLOSURE_KINDS
 
 if TYPE_CHECKING:
@@ -201,7 +201,7 @@ def group_by_dimension(verifiers: Sequence[Verifier]) -> dict[str, tuple[Verifie
     seen: set[tuple[str, str, str]] = set()
     grouped: dict[str, list[Verifier]] = {}
     for verifier in verifiers:
-        identity = _identity_of(verifier)
+        identity = identity_of(verifier)
         if identity in seen:
             raise SdkError(f"{MODULE}: verifiers: duplicate registration of {identity}")
         seen.add(identity)
@@ -218,9 +218,11 @@ def receipt_services(
     diagnostic_records: DiagnosticRecords | None,
     open_runs: OpenRuns,
     max_evidence_records: int,
+    evidence_view: EvidenceView | None,
+    revocations: RevocationView | None,
 ) -> tuple[ReceiptAuthority, ReceiptIssuer]:
-    qualified = frozenset(_identity_of(v) for v in verifiers)
-    evidence_blind = frozenset(_identity_of(v) for v in verifiers if not declared_evidence_use(v))
+    qualified = frozenset(identity_of(v) for v in verifiers)
+    evidence_blind = frozenset(identity_of(v) for v in verifiers if not declared_evidence_use(v))
     signer, receipt_verifier = _signing_pair(
         assembly.receipt_signing, in_use=assembly.receipts_in_use
     )
@@ -230,6 +232,8 @@ def receipt_services(
         clock=clock,
         qualified=qualified,
         policy_version=policy_version,
+        revocations=revocations,
+        evidence_view=evidence_view,
         open_runs=open_runs,
         max_evidence_records=max_evidence_records,
         evidence_blind=evidence_blind,

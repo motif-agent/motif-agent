@@ -38,7 +38,7 @@ class FailClosedRule:
     def __call__(self, operation: Operation) -> str | None:
         try:
             return self._rule(operation)
-        except Exception:  # noqa: BLE001 -- a check that raises reports the sink as unavailable
+        except Exception:  # noqa: BLE001 -- a rule that raises denies the operation as unavailable
             return f"{self._name}_unavailable"
 
 
@@ -88,7 +88,7 @@ class HolderRelease:
 class StaticRelease:
     def __init__(self, effective: EffectivePolicy, registry: AssuranceRegistry) -> None:
         self._effective = effective
-        self._basis = ReleaseBasis(effective.release_policy(registry), None)
+        self._basis = release_basis_of(effective, registry)
 
     def basis(self) -> ReleaseBasis:
         return self._basis
@@ -109,7 +109,10 @@ def release_source(
     if holder is None:
         if policy_layers is None:
             fail(MODULE, "policy_layers", "are required without a policy_holder")
-        return StaticRelease(combine(list(policy_layers)), registry)
+        static = StaticRelease(combine(list(policy_layers)), registry)
+        if static.basis().denial == RELEASE_POLICY_INVALID:
+            fail(MODULE, "policy_layers", f"the layers reference {_invalid_detail(static.basis())}")
+        return static
     release = HolderRelease(holder, registry)
     current = release.basis()
     if current.denial == RELEASE_POLICY_INVALID:

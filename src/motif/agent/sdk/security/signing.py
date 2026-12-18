@@ -5,7 +5,7 @@ from dataclasses import replace
 from datetime import timedelta
 
 from motif.agent._internal.runtime.labels import LabelAuthority
-from motif.agent.kernel.checks import require_count, require_nonempty_text
+from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.kernel.clock import Clock
 from motif.agent.kernel.digest import Snapshot
 from motif.agent.kernel.labels import (
@@ -41,7 +41,14 @@ from motif.agent.ports.verification import (
 )
 
 MODULE = "sdk/security/signing.py"
-DEFAULT_MAX_DIAGNOSTIC_ENTRIES = 1024
+
+
+type VerifierIdentity = tuple[str, str, str]
+
+
+def identity_of(verifier: Verifier) -> VerifierIdentity:
+    """The verifier's id, version and dimension, ordered as ``Receipt.verifier_identity``."""
+    return (verifier.verifier_id, verifier.verifier_version, verifier.dimension_id)
 
 
 class HmacSigner:
@@ -62,12 +69,10 @@ class ReceiptIssuer:
         *,
         ttl: timedelta,
         policy_version: str,
-        qualified: frozenset[tuple[str, str, str]],
+        qualified: frozenset[VerifierIdentity],
         diagnostic_records: DiagnosticRecords | None = None,
-        max_diagnostic_entries: int = DEFAULT_MAX_DIAGNOSTIC_ENTRIES,
-        evidence_blind: frozenset[tuple[str, str, str]] | None = None,
+        evidence_blind: frozenset[VerifierIdentity] | None = None,
     ) -> None:
-        require_count(MODULE, "max_diagnostic_entries", max_diagnostic_entries, at_least=1)
         require_nonempty_text(MODULE, "issuer_id", issuer_id)
         require_nonempty_text(MODULE, "policy_version", policy_version)
         self._issuer_id = issuer_id
@@ -80,7 +85,6 @@ class ReceiptIssuer:
         self._evidence_blind = evidence_blind
         self._diagnostics: dict[Receipt, tuple[Diagnostic, ...]] = {}
         self._diagnostics_lock = threading.Lock()
-        self._max_diagnostic_entries = max_diagnostic_entries
         self._diagnostic_records = diagnostic_records
 
     @property
@@ -106,7 +110,7 @@ class ReceiptIssuer:
         *,
         run_id: str | None = None,
     ) -> Receipt:
-        identity = (verifier.verifier_id, verifier.verifier_version, verifier.dimension_id)
+        identity = identity_of(verifier)
         if identity not in self._qualified:
             raise UnqualifiedVerifier(f"{MODULE}: verifier: {identity} is not qualified")
         if not self._uses_evidence(verifier, identity):
@@ -139,7 +143,7 @@ class ReceiptIssuer:
     def set_policy_version(self, policy_version: str) -> None:
         self._policy_version = policy_version
 
-    def _uses_evidence(self, verifier: Verifier, identity: tuple[str, str, str]) -> bool:
+    def _uses_evidence(self, verifier: Verifier, identity: VerifierIdentity) -> bool:
         if self._evidence_blind is None:
             return declared_evidence_use(verifier)
         return identity not in self._evidence_blind
@@ -151,15 +155,14 @@ class ReceiptIssuer:
             )
 
     def _keep_diagnostics(self, receipt: Receipt, diagnostics: tuple[Diagnostic, ...]) -> None:
+        # Why: the release gate reads these as why a receipt fell short, so they stay as long as
+        # the receipt can be judged and go only once it has expired; a count cap would drop them.
         with self._diagnostics_lock:
             for kept in tuple(self._diagnostics):
                 if kept.expires_at <= receipt.issued_at:
                     self._diagnostics.pop(kept, None)
-            if not diagnostics:
-                return
-            while len(self._diagnostics) >= self._max_diagnostic_entries:
-                del self._diagnostics[next(iter(self._diagnostics))]
-            self._diagnostics[receipt] = diagnostics
+            if diagnostics:
+                self._diagnostics[receipt] = diagnostics
 
     def seal(
         self,

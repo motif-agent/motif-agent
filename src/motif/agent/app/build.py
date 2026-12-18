@@ -2,25 +2,25 @@ import dataclasses
 import inspect
 import warnings
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
 from motif.agent.app.posture import AppSettings, PostureRefused
 from motif.agent.app.trace import with_trace
 from motif.agent.kernel.operation import Adapter, Route
-from motif.agent.kernel.policy.layers import PolicyLayer
 from motif.agent.platform.clock import wall_clock
 from motif.agent.ports.verification import Verifier
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError, SdkWarning
 from motif.agent.sdk.execution.adapters import JsonFunction
 from motif.agent.sdk.execution.development import (
-    DEVELOPMENT_LAYER,
     declared_registry,
     development_adapters,
+    development_release,
 )
 from motif.agent.sdk.execution.runtime import Runtime
+from motif.agent.sdk.release.gate import GateMode
 from motif.agent.sdk.security.config import SecurityConfig
 from motif.agent.sdk.security.validation import validate_settings
 
@@ -125,26 +125,23 @@ def build_development(settings: AppSettings, parts: AppParts) -> Runtime:
     required = settings.require
     revisable = settings.revisable
     _warn_unrequired(parts, set(required | revisable))
-    security = SecurityConfig.development()
-    if settings.mode == "report":
-        security = replace(security, allow_unenforced_release=True)
-    layer = PolicyLayer(
-        DEVELOPMENT_LAYER,
-        required_dimensions=required,
-        revisable_dimensions=revisable or None,
-    )
     adapters = _adapters(parts, options.pop("adapters", None))
-    registry = options.pop("registry", None) or declared_registry(
-        parts.agents, parts.checks, required | revisable
+    release = development_release(
+        parts.agents,
+        parts.checks,
+        require=required,
+        revisable=revisable,
+        enforce=settings.mode is GateMode.ENFORCE,
+        registry=options.pop("registry", None),
     )
     options.setdefault("policy_scope", DEVELOPMENT_POLICY_SCOPE)
     if options.get("clock") is None and not _simulates_latency(options):
         options["clock"] = wall_clock
     return Runtime.local(
-        registry=registry,
+        registry=release.registry,
         verifiers=parts.checks,
-        policy_layers=[layer],
-        security=security,
+        policy_layers=[release.layer],
+        security=release.security,
         adapters=adapters,
         journal=settings.journal,
         audit=settings.audit,

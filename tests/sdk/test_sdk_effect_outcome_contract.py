@@ -13,7 +13,7 @@ from motif.agent import App
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.core.digest import UnverifiableValue, exact_json, snapshot_of
 from motif.agent.core.effects.errors import EffectRecordExists, IllegalTransition
-from motif.agent.core.effects.journal import EffectMeta, is_volatile
+from motif.agent.core.effects.journal import EffectMeta, journal_traits
 from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.outcome import EffectOutcome
@@ -62,7 +62,7 @@ def local_runtime(
         policy_layers=[PolicyLayer(DEVELOPMENT_LAYER)],
         security=replace(
             SecurityConfig.development(),
-            allow_volatile_effect_journal=journal is None or is_volatile(journal),
+            allow_volatile_effect_journal=journal is None or not journal_traits(journal).durable,
         ),
         adapters={ROUTE: adapter},
         recovery=None if recovery is None else {ROUTE: recovery},

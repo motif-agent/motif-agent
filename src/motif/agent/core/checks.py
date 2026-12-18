@@ -1,4 +1,5 @@
-from typing import TypeGuard
+from collections.abc import Callable
+from typing import Any, TypeGuard, cast
 
 
 def is_count(value: object) -> TypeGuard[int]:
@@ -37,7 +38,41 @@ def require_flag(module: str, field: str, value: object) -> bool:
     return value
 
 
+class DeclarationError(TypeError, ValueError):
+    """An extension declares an optional member with a value of the wrong type."""
+
+
+def declared_member[Declared](
+    module: str, owner: object, member: str, *, kind: type[Declared], need: str
+) -> Declared | None:
+    """The declared member; None when absent or None; refused unless of ``kind`` (bool exactly)."""
+    value = getattr(owner, member, None)
+    if value is None:
+        return None
+    exact = type(value) is bool if kind is bool else isinstance(value, kind)
+    if not exact or (kind is int and isinstance(value, bool)):
+        raise DeclarationError(
+            f"{module}: {member}: {type(owner).__name__} declares {member}, which must be {need}"
+        )
+    return cast("Declared", value)
+
+
+def declared_callable(module: str, owner: object, member: str) -> Callable[..., Any] | None:
+    """The method ``owner`` declares as ``member``, None when absent, refused when not callable."""
+    value = getattr(owner, member, None)
+    if value is None:
+        return None
+    if not callable(value):
+        raise DeclarationError(
+            f"{module}: {member}: {type(owner).__name__} declares {member}, which must be a method"
+        )
+    return cast("Callable[..., Any]", value)
+
+
 __all__ = [
+    "DeclarationError",
+    "declared_member",
+    "declared_callable",
     "is_count",
     "is_nonempty_text",
     "require_count",

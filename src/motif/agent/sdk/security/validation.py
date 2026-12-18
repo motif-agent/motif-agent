@@ -4,7 +4,7 @@ import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from motif.agent.core.effects.journal import EffectJournal, declares_durability, is_volatile
+from motif.agent.core.effects.journal import EffectJournal, JournalContractError, journal_traits
 from motif.agent.core.mediation.authorization import ApprovedAdapter
 from motif.agent.core.mediation.kernel import OperationKind, Route
 from motif.agent.core.mediation.principal import ReplayGuard
@@ -387,14 +387,18 @@ def _validate_journal(
 
 
 def _validate_given_journal(config: SecurityConfig, journal: EffectJournal) -> None:
-    if not declares_durability(journal):
+    if getattr(journal, "durable", None) is None:
         fail(
             MODULE,
             "effect_journal",
             f"{type(journal).__name__} must declare durable = True or False; a journal that "
             "does not say whether it survives a restart is not assumed to",
         )
-    _validate_volatility(config, volatile=is_volatile(journal))
+    try:
+        traits = journal_traits(journal)
+    except JournalContractError as error:
+        fail(MODULE, "effect_journal", str(error))
+    _validate_volatility(config, volatile=not traits.durable)
 
 
 def _validate_volatility(config: SecurityConfig, *, volatile: bool) -> None:

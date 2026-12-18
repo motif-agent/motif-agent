@@ -331,11 +331,13 @@ async def test_an_abandoned_write_is_reported_as_journal_unavailable() -> None:
 class UnreferencedJournal:
     __slots__ = ()
     blocking = False
+    durable = False
 
 
 class UnreferencedBlockingJournal:
     __slots__ = ()
     blocking = True
+    durable = False
 
 
 def test_a_journal_without_weak_references_is_refused_rather_than_given_its_own_state() -> None:

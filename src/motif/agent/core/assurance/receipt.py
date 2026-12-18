@@ -6,8 +6,9 @@ from enum import StrEnum
 from typing import Any, Protocol
 
 from motif.agent.core.assurance.evidence import EvidenceStatus, EvidenceView
-from motif.agent.core.checks import require_count, require_nonempty_text
+from motif.agent.core.checks import declared_member, require_count, require_nonempty_text
 from motif.agent.core.digest import Snapshot, canonical_bytes, digest_of_bytes
+from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.core.mediation.reasons import RefusalReason
 from motif.agent.core.runs.clock import Clock
 from motif.agent.core.runs.run_identity import OpenRuns, RunNotOpen
@@ -165,6 +166,9 @@ class VerificationResult:
 
 
 class VerificationCalls(Protocol):
+    @property
+    def principal(self) -> PrincipalContext: ...
+
     async def invoke(self, resource: str, action: str, value: Any) -> Any: ...
 
     async def lookup(self, resource: str, action: str, value: Any) -> Any: ...
@@ -292,20 +296,26 @@ def _signed_field_types_hold(receipt: Receipt) -> bool:
 
 def declared_method(verifier: object) -> VerificationMethod:
     """The declared method, or MODEL_BASED when the verifier declares none."""
-    declared = getattr(verifier, "method", None)
-    if isinstance(declared, VerificationMethod):
-        return declared
-    return VerificationMethod.MODEL_BASED
+    declared = declared_member(
+        MODULE, verifier, "method", kind=VerificationMethod, need="a VerificationMethod"
+    )
+    return VerificationMethod.MODEL_BASED if declared is None else declared
 
 
 def declared_independence(verifier: object) -> bool:
     """True only when the verifier declares ``independent_of_generator = True``."""
-    return getattr(verifier, "independent_of_generator", None) is True
+    declared = declared_member(
+        MODULE, verifier, "independent_of_generator", kind=bool, need="True or False"
+    )
+    return declared is True
 
 
 def declared_evidence_use(verifier: object) -> bool:
     """False only when the verifier declares ``uses_evidence = False``."""
-    return getattr(verifier, "uses_evidence", None) is not False
+    return (
+        declared_member(MODULE, verifier, "uses_evidence", kind=bool, need="True or False")
+        is not False
+    )
 
 
 def context_digest_of(evidence: Sequence[Snapshot]) -> str:

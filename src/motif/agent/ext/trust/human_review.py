@@ -143,9 +143,7 @@ class HumanReviewVerifier:
         if len(reviews) > 1:
             return _undecided("human_review_ambiguous")
         review = reviews[0]
-        caller = getattr(calls, "principal", None)
-        if not isinstance(caller, PrincipalContext):
-            return _undecided("human_review_principal_missing")
+        caller = calls.principal
         if caller.requester != review.requester or caller.tenant_id != review.tenant_id:
             return _undecided("human_review_principal_mismatch")
         decision = self._ledger.decision_of(review.request_id)

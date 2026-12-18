@@ -1,9 +1,14 @@
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
-from motif.agent.core.checks import require_nonempty_text
+from motif.agent.core.checks import (
+    DeclarationError,
+    declared_callable,
+    declared_member,
+    require_nonempty_text,
+)
 from motif.agent.core.effects.errors import IllegalTransition
 from motif.agent.core.effects.ids import generation_id
 from motif.agent.core.effects.state import (
@@ -40,7 +45,7 @@ def require_legal_transition(
 
 
 class EffectJournal(Protocol):
-    """``durable`` is required; optional members are read with getattr by the helpers below."""
+    """The base contract; the optional capabilities below are read only by journal_traits."""
 
     durable: bool
 
@@ -70,76 +75,138 @@ class JournalWrite:
 JournalWriteMany = Callable[[Sequence[JournalWrite]], Sequence[Exception | None]]
 
 
-def is_blocking(journal: object) -> bool:
-    """True only when the journal declares ``blocking = True``; undeclared means non-blocking."""
-    return getattr(journal, "blocking", False) is True
+class BlockingJournal(Protocol):
+    """Its calls block, so the core runs them on one serial thread per journal."""
+
+    blocking: bool
 
 
-def is_volatile(journal: object) -> bool:
-    """True unless the journal declares ``durable = True``; undeclared is not durable."""
-    return getattr(journal, "durable", False) is not True
+class ProcessLocalJournal(Protocol):
+    """``process_local = True``: no other process writes it; undeclared means shared."""
+
+    process_local: bool
 
 
-def declares_durability(journal: object) -> bool:
-    """Whether the journal sets ``durable`` to a bool; the runtime refuses one that does not."""
-    return type(getattr(journal, "durable", None)) is bool
+class OwnedJournal(Protocol):
+    """Names the process that opened it, so a forked process is refused."""
+
+    @property
+    def owner_pid(self) -> int: ...
 
 
-def is_process_local(journal: object) -> bool:
-    """True only when the journal declares ``process_local = True``; undeclared means shared."""
-    return getattr(journal, "process_local", False) is True
+class BatchingJournal(Protocol):
+    """Writes up to ``max_batch`` records in one call."""
+
+    @property
+    def max_batch(self) -> int: ...
+
+    def write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]: ...
 
 
-def declares_process_locality(journal: object) -> bool:
-    """Whether the journal declares ``process_local`` at all, True or False."""
-    return hasattr(journal, "process_local")
+class DispatchDeadlineJournal(Protocol):
+    """A dispatch older than ``max_dispatch_seconds`` may be taken over by another process."""
+
+    max_dispatch_seconds: float
 
 
-def declares_dispatch_limit(journal: object) -> bool:
-    """Whether the journal sets ``max_dispatch_seconds``, before it is checked as a number."""
-    return getattr(journal, "max_dispatch_seconds", None) is not None
+class SettlementTrackingJournal(Protocol):
+    """Knows whether a dispatch has settled, so a shared journal never runs an effect twice."""
+
+    def dispatch_settled(self, effect_id: str) -> bool: ...
 
 
-def owner_pid_of(journal: object) -> int | None:
-    """The process that opened a process-local journal, or None when it declares none."""
-    owner = getattr(journal, "owner_pid", None)
-    return owner if type(owner) is int else None
+class SettledCallsDiscarding(Protocol):
+    """Forgets the settled per-call effects of a run when the run ends."""
+
+    def discard_settled_calls(self, run_key: str) -> int: ...
 
 
-def batch_writer(journal: object) -> tuple[JournalWriteMany | None, int]:
-    """The journal's ``write_many`` and batch size, or (None, 1) unless it batches two or more."""
-    write_many = getattr(journal, "write_many", None)
-    max_batch = getattr(journal, "max_batch", 1)
-    if not callable(write_many) or type(max_batch) is not int or max_batch < 2:
-        return None, 1
-    return write_many, max_batch
+class ClosableJournal(Protocol):
+    """Holds a resource the runtime closes when it closes."""
+
+    def close(self) -> None: ...
 
 
-def dispatch_limit_of(journal: object) -> float | None:
-    """The declared dispatch deadline in seconds; None when the journal declares none."""
+@dataclass(frozen=True)
+class JournalTraits:
+    durable: bool
+    blocking: bool
+    process_local: bool
+    declares_process_locality: bool
+    owner_pid: int | None
+    write_many: JournalWriteMany | None
+    max_batch: int
+    dispatch_limit: float | None
+    settled: Callable[[str], object] | None
+    discard_settled_calls: Callable[[str], int] | None
+    close: Callable[[], object] | None
+
+
+class JournalContractError(DeclarationError):
+    """A journal declares a capability member with a value the core cannot use."""
+
+
+def _refuse(journal: object, member: str, need: str) -> JournalContractError:
+    return JournalContractError(
+        f"{MODULE}: {member}: {type(journal).__name__} declares {member}, which must be {need}"
+    )
+
+
+def _declared[T](journal: object, member: str, kind: type[T], need: str) -> T | None:
+    try:
+        return declared_member(MODULE, journal, member, kind=kind, need=need)
+    except DeclarationError as error:
+        raise JournalContractError(str(error)) from None
+
+
+def _declared_callable(journal: object, member: str) -> Callable[..., Any] | None:
+    try:
+        return declared_callable(MODULE, journal, member)
+    except DeclarationError as error:
+        raise JournalContractError(str(error)) from None
+
+
+def journal_traits(journal: object) -> JournalTraits:
+    """Every capability the journal declares, refusing a declared member of the wrong type."""
+    # Why: getattr, not a runtime-checkable isinstance, so that a forwarding proxy keeps the
+    # capabilities of the journal it wraps; isinstance reads members statically and misses them.
+    durable = _declared(journal, "durable", bool, "True or False")
+    if durable is None:
+        raise _refuse(journal, "durable", "declared as True or False")
+    process_local = _declared(journal, "process_local", bool, "True or False")
+    owner_pid = _declared(journal, "owner_pid", int, "an int")
+    write_many = _declared_callable(journal, "write_many")
+    max_batch = 1
+    if write_many is not None:
+        declared_batch = getattr(journal, "max_batch", None)
+        if type(declared_batch) is not int or declared_batch < 1:
+            raise _refuse(journal, "max_batch", "an int of at least 1 beside write_many")
+        max_batch = declared_batch
+    dispatch_limit: float | None = None
     limit = getattr(journal, "max_dispatch_seconds", None)
-    if limit is None:
-        return None
-    if isinstance(limit, bool) or not isinstance(limit, int | float) or not 0 < limit < math.inf:
-        raise ValueError(
-            f"{MODULE}: max_dispatch_seconds: the journal must declare a positive finite number"
-        )
-    return float(limit)
-
-
-def settlement_check(journal: object) -> Callable[[str], object] | None:
-    """The journal's ``dispatch_settled``; None means every dispatch counts as settled."""
-    settled = getattr(journal, "dispatch_settled", None)
-    return settled if callable(settled) else None
-
-
-def discard_settled_calls(journal: object, run_key: str) -> int:
-    """Forget the settled per-call effects of ``run_key``; 0 when the journal keeps them."""
-    discard = getattr(journal, "discard_settled_calls", None)
-    if not callable(discard):
-        return 0
-    discarded: object = discard(run_key)
-    return discarded if type(discarded) is int else 0
+    if limit is not None:
+        if (
+            isinstance(limit, bool)
+            or not isinstance(limit, int | float)
+            or not 0 < limit < math.inf
+        ):
+            raise _refuse(journal, "max_dispatch_seconds", "a positive finite number")
+        dispatch_limit = float(limit)
+    settled = _declared_callable(journal, "dispatch_settled")
+    discard = _declared_callable(journal, "discard_settled_calls")
+    return JournalTraits(
+        durable=durable,
+        blocking=_declared(journal, "blocking", bool, "True or False") is True,
+        process_local=process_local is True,
+        declares_process_locality=process_local is not None,
+        owner_pid=owner_pid,
+        write_many=write_many if max_batch > 1 else None,
+        max_batch=max_batch,
+        dispatch_limit=dispatch_limit,
+        settled=settled,
+        discard_settled_calls=discard,
+        close=_declared_callable(journal, "close"),
+    )
 
 
 @dataclass(frozen=True)
@@ -191,21 +258,21 @@ def _intent_of(journal: EffectJournal, effect_id: str) -> tuple[Route, str]:
 
 
 __all__ = [
+    "BatchingJournal",
+    "BlockingJournal",
+    "ClosableJournal",
+    "DispatchDeadlineJournal",
     "EffectJournal",
     "EffectMeta",
     "EffectSlot",
+    "JournalContractError",
+    "JournalTraits",
     "JournalWrite",
-    "batch_writer",
-    "declares_dispatch_limit",
-    "declares_durability",
-    "declares_process_locality",
-    "discard_settled_calls",
-    "dispatch_limit_of",
+    "OwnedJournal",
+    "ProcessLocalJournal",
+    "SettledCallsDiscarding",
+    "SettlementTrackingJournal",
     "effect_slot",
-    "is_blocking",
-    "is_process_local",
-    "is_volatile",
-    "owner_pid_of",
+    "journal_traits",
     "require_legal_transition",
-    "settlement_check",
 ]

@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 
-from motif.agent.core.effects.journal import is_volatile
+from motif.agent.core.effects.journal import journal_traits
 from motif.agent.core.mediation.kernel import Operation
 from motif.agent.sdk import (
     OperationKind,
@@ -43,7 +43,7 @@ def test_the_inventory_reports_what_the_runtime_was_built_with() -> None:
     assert isinstance(inventory, RuntimeInventory)
     assert inventory.routes == frozenset({ROUTE})
     assert inventory.components.adapters == {ROUTE: live}
-    assert is_volatile(inventory.journal)
+    assert not journal_traits(inventory.journal).durable
     assert inventory.analysis.registered_routes == frozenset({ROUTE})
     assert inventory.release_basis == runtime.inventory().release_basis
 

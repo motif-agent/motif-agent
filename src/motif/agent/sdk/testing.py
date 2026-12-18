@@ -10,6 +10,7 @@ from motif.agent.core.assurance.receipt import VerificationCalls, VerificationRe
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.core.digest import snapshot_of
 from motif.agent.sdk.execution.context import Context
+from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from motif.agent.sdk.execution.runtime import Runtime
 
 MODULE = "sdk/testing.py"
@@ -57,6 +58,8 @@ async def running(*providers: Any, name: str = "test", **options: Any) -> AsyncI
 
 
 class _NoCalls:
+    principal = DEFAULT_PRINCIPAL
+
     async def invoke(self, resource: str, action: str, value: Any) -> Any:
         raise AssertionError(f"{MODULE}: calls: the verifier invoked {resource}.{action}")
 

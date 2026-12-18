@@ -27,6 +27,7 @@ from motif.agent.ext.trust.human_review import (
 T0 = datetime(2026, 3, 1, tzinfo=UTC)
 REQUESTER = PrincipalRef("user", "alice")
 REVIEWER = PrincipalRef("user", "bob")
+NOBODY = PrincipalRef("user", "nobody")
 PRINCIPAL = PrincipalContext(REQUESTER, REQUESTER, REQUESTER, "tenant-a")
 
 
@@ -39,6 +40,8 @@ class Clock:
 
 
 class NoCalls:
+    principal = PrincipalContext(NOBODY, NOBODY, NOBODY, "tenant-none")
+
     async def invoke(self, resource: str, action: str, value: Any) -> Any:
         raise AssertionError("human review must not call out")
 
@@ -248,12 +251,3 @@ async def test_an_approval_is_used_only_by_a_run_of_the_same_requester_and_tenan
         CallsAs(PRINCIPAL), snapshot_of(value), (evidence_for(request_id),)
     )
     assert own.verdict is Verdict.PASS
-
-
-async def test_a_caller_without_a_principal_is_undecided() -> None:
-    harness = Harness()
-    request_id = harness.approve("v")
-    result = await harness.verifier.verify(NoCalls(), snapshot_of("v"), (evidence_for(request_id),))
-    assert result.verdict is Verdict.UNKNOWN
-    assert [d.code for d in result.diagnostics] == ["human_review_principal_missing"]
-    assert await harness.verify("v", evidence_for(request_id)) == (Verdict.PASS, ())

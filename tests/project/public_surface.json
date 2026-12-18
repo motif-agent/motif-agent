@@ -1581,7 +1581,8 @@
    "args:var_positional",
    "kwargs:var_keyword",
    ".invoke:method(self:positional_or_keyword,resource:positional_or_keyword,action:positional_or_keyword,value:positional_or_keyword)",
-   ".lookup:method(self:positional_or_keyword,resource:positional_or_keyword,action:positional_or_keyword,value:positional_or_keyword)"
+   ".lookup:method(self:positional_or_keyword,resource:positional_or_keyword,action:positional_or_keyword,value:positional_or_keyword)",
+   ".principal:property"
   ],
   "VerificationMethod": [
    "values:var_positional",
@@ -1750,6 +1751,25 @@
   ]
  },
  "motif.agent.core.effects.journal": {
+  "BatchingJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword",
+   ".max_batch:property",
+   ".write_many:method(self:positional_or_keyword,writes:positional_or_keyword)"
+  ],
+  "BlockingJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
+  "ClosableJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword",
+   ".close:method(self:positional_or_keyword)"
+  ],
+  "DispatchDeadlineJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword"
+  ],
   "EffectJournal": [
    "args:var_positional",
    "kwargs:var_keyword",
@@ -1775,45 +1795,50 @@
    ".next_id:property",
    ".restartable:property"
   ],
+  "JournalContractError": "callable",
+  "JournalTraits": [
+   "durable:positional_or_keyword",
+   "blocking:positional_or_keyword",
+   "process_local:positional_or_keyword",
+   "declares_process_locality:positional_or_keyword",
+   "owner_pid:positional_or_keyword",
+   "write_many:positional_or_keyword",
+   "max_batch:positional_or_keyword",
+   "dispatch_limit:positional_or_keyword",
+   "settled:positional_or_keyword",
+   "discard_settled_calls:positional_or_keyword",
+   "close:positional_or_keyword"
+  ],
   "JournalWrite": [
    "effect_id:positional_or_keyword",
    "state:positional_or_keyword",
    "meta:positional_or_keyword=",
    ".meta:NoneType"
   ],
-  "batch_writer": [
-   "journal:positional_or_keyword"
+  "OwnedJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword",
+   ".owner_pid:property"
   ],
-  "declares_dispatch_limit": [
-   "journal:positional_or_keyword"
+  "ProcessLocalJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword"
   ],
-  "declares_durability": [
-   "journal:positional_or_keyword"
+  "SettledCallsDiscarding": [
+   "args:var_positional",
+   "kwargs:var_keyword",
+   ".discard_settled_calls:method(self:positional_or_keyword,run_key:positional_or_keyword)"
   ],
-  "declares_process_locality": [
-   "journal:positional_or_keyword"
-  ],
-  "discard_settled_calls": [
-   "journal:positional_or_keyword",
-   "run_key:positional_or_keyword"
-  ],
-  "dispatch_limit_of": [
-   "journal:positional_or_keyword"
+  "SettlementTrackingJournal": [
+   "args:var_positional",
+   "kwargs:var_keyword",
+   ".dispatch_settled:method(self:positional_or_keyword,effect_id:positional_or_keyword)"
   ],
   "effect_slot": [
    "journal:positional_or_keyword",
    "base_id:positional_or_keyword"
   ],
-  "is_blocking": [
-   "journal:positional_or_keyword"
-  ],
-  "is_process_local": [
-   "journal:positional_or_keyword"
-  ],
-  "is_volatile": [
-   "journal:positional_or_keyword"
-  ],
-  "owner_pid_of": [
+  "journal_traits": [
    "journal:positional_or_keyword"
   ],
   "require_legal_transition": [
@@ -1821,9 +1846,6 @@
    "effect_id:positional_or_keyword",
    "current:positional_or_keyword",
    "state:positional_or_keyword"
-  ],
-  "settlement_check": [
-   "journal:positional_or_keyword"
   ]
  },
  "motif.agent.core.effects.state": {
@@ -3944,7 +3966,8 @@
    "args:var_positional",
    "kwargs:var_keyword",
    ".invoke:method(self:positional_or_keyword,resource:positional_or_keyword,action:positional_or_keyword,value:positional_or_keyword)",
-   ".lookup:method(self:positional_or_keyword,resource:positional_or_keyword,action:positional_or_keyword,value:positional_or_keyword)"
+   ".lookup:method(self:positional_or_keyword,resource:positional_or_keyword,action:positional_or_keyword,value:positional_or_keyword)",
+   ".principal:property"
   ],
   "VerificationFailed": [
    "dimension:positional_or_keyword",

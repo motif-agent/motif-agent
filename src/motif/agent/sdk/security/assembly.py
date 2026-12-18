@@ -4,7 +4,7 @@ from typing import NoReturn
 
 from motif.agent.core.assurance.registry import AssuranceRegistry
 from motif.agent.core.effects.errors import JournalUnavailable
-from motif.agent.core.effects.journal import EffectJournal, is_volatile
+from motif.agent.core.effects.journal import EffectJournal, journal_traits
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.mediation.authorization import ApprovalRule, approved
 from motif.agent.core.mediation.environment import EnvironmentRule
@@ -181,7 +181,7 @@ class SecurityAssembly:
 
     @property
     def volatile_journal(self) -> bool:
-        return self.journal_in_use and is_volatile(self.journal)
+        return self.journal_in_use and not journal_traits(self.journal).durable
 
     @property
     def journal_in_use(self) -> bool:

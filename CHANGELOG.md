@@ -282,6 +282,8 @@
 
 - 첫 실행 전 저널 복구(`FirstRecovery`, `sdk/execution/recovery.py`)는 한 번만 돌고, 여러 이벤트 루프에서 동시에 들어온 실행이 모두 그 복구가 끝날 때까지 기다립니다. 복구가 실패하면 기다리던 실행과 이후 실행이 모두 `JournalRecoveryFailed`(`SdkError`, 원인 예외를 `__cause__`로 가짐)이고, `runtime.recover_effects()`(또는 `JournaledBackend.arecover_interrupted()`)가 성공해야 실행이 다시 열립니다. 기다리던 실행이 취소돼도 복구는 계속되고, 복구 작업이 취소되면 다음 실행이 다시 시작합니다. 런타임을 닫을 때는 진행 중인 복구를 기다린 뒤 저널을 닫습니다. 전에는 완료 표시를 복구 전에 해서, 복구가 실패하거나 늦어지면 다른 실행이 복구 없이 진행했습니다.
 - `max_verifications_in_flight`는 런타임 전체의 상한입니다. 여러 이벤트 루프(스레드마다 `asyncio.run` 등)에서 실행해도 동시에 도는 검증 수가 이 값을 넘지 않습니다(`SharedSemaphore`, `platform/loops.py`). 전에는 루프마다 세마포어를 따로 두어 루프 세 개면 상한 1이 3이 되었습니다. `ThreadedAuditSink`의 `max_pending`도 루프를 합쳐 셉니다.
+- 정책 변경(`policy.changed`)을 쓰는 중이면 다른 이벤트 루프의 이벤트도 그 기록이 끝날 때까지 기다립니다. 정책 변경 기록 잠금이 루프마다 따로 있었고 대기열이 비었는지만 보아서, 다른 루프의 이벤트가 새 정책 버전으로 `policy.changed`보다 먼저 기록될 수 있었습니다(`ThreadedAuditSink`가 아닌 싱크).
+- HTTP 브리지의 루프별 전송을 닫을 때 하나가 실패하거나 취소돼도 나머지 전송을 모두 닫고, 첫 실패를 냅니다. 전에는 나머지가 닫히지 않은 채 다시 닫을 수도 없었습니다.
 - `App.close()`와 `OutputGate.close()`는 `aclose()`가 실패해도 루프 스레드를 멈추고 루프를 닫은 뒤 그 예외를 냅니다. 닫기 전에 루프에 남은 호출을 취소하고(그 호출을 기다리던 동기 호출은 `SdkError`), 비동기 생성기와 기본 실행기도 닫습니다. 실패한 뒤 다시 `close()`를 부르면 새 루프에서 `aclose()`를 다시 돌립니다. 전에는 `aclose()`가 실패하면 루프와 스레드가 그대로 남았습니다.
 
 ### 기록과 저장

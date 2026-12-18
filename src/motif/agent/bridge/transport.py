@@ -307,8 +307,14 @@ class _LoopTransports:
         if self._closed:
             return
         self._closed = True
+        failures: list[BaseException] = []
         for transport in (self.direct, *self.proxied.values()):
-            await transport.aclose()
+            try:
+                await transport.aclose()
+            except BaseException as failure:  # noqa: BLE001 -- every transport is closed; the first failure is raised after
+                failures.append(failure)
+        if failures:
+            raise failures[0]
 
 
 class EnvironmentTransport(httpx2.AsyncBaseTransport):

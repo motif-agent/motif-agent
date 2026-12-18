@@ -12,7 +12,7 @@
 - 호출마다 새 루프(`asyncio.run`): 지금 방식.
 - 동기 API를 없앱니다.
 - 호출마다 런타임을 만들고 닫습니다.
-- 객체가 `asyncio.Runner`(Python 3.11+) 하나를 소유하고 모든 동기 호출을 그 루프에서 돌립니다.
+- 객체가 이벤트 루프 하나를 소유하고 모든 동기 호출을 그 루프에서 돌립니다.
 
 ## Why Insufficient
 
@@ -27,13 +27,13 @@
 | 생성 | 닫는 쪽 |
 |---|---|
 | 인자로 받은 런타임·Transport·Provider | 호출자 |
-| 객체가 스스로 만든 런타임·Transport·Provider·Runner | 만든 객체 |
+| 객체가 스스로 만든 런타임·Transport·Provider·동기 호출용 이벤트 루프 | 만든 객체 |
 
-`App`과 `OutputGate`는 첫 동기 호출에서 `asyncio.Runner`를 하나 만들고, 이후 동기 호출을 모두 그 루프에서 돌립니다. `close()`가 그 루프에서 `aclose()`를 돌린 뒤 Runner를 닫습니다. 동기 호출을 한 뒤에는 `aclose()`를 쓸 수 없고 `close()`로 닫습니다. 실행 중인 이벤트 루프 안에서 동기 API를 부르면 지금처럼 거부합니다. `App`의 상태는 `CONFIGURING → ACTIVE → CLOSED`(또는 `CONFIGURING → CLOSED`)이며, 닫힌 뒤 등록과 실행은 `RuntimeClosed`입니다.
+`App`과 `OutputGate`는 첫 동기 호출에서 전용 스레드에서 도는 이벤트 루프 하나(`SyncLoop`, `sdk/execution/sync_loop.py`)를 만들고, 이후 동기 호출을 모두 그 루프에서 돌립니다. 호출한 스레드는 결과를 기다리기만 하므로 동기 API를 어느 스레드에서 불러도 루프는 하나입니다. `close()`가 그 루프에서 `aclose()`를 돌린 뒤 루프를 멈추고 닫습니다. 동기 호출을 한 뒤에는 `aclose()`를 쓸 수 없고 `close()`로 닫습니다. 실행 중인 이벤트 루프 안에서 동기 API를 부르면 지금처럼 거부합니다. `App`의 상태는 `CONFIGURING → ACTIVE → CLOSED`(또는 `CONFIGURING → CLOSED`)이며, 닫힌 뒤 등록과 실행은 `RuntimeClosed`입니다.
 
 ## Complexity Cost
 
-- `App`·`OutputGate`에 Runner 필드와 `close()`가 하나씩 늘어납니다.
+- `App`·`OutputGate`에 `SyncLoop` 필드와 `close()`가 하나씩 늘어나고, 첫 동기 호출 때 객체마다 루프 스레드가 하나 생깁니다.
 - 동기와 비동기 사용을 섞을 수 없다는 규칙이 문서에 하나 늘어납니다.
 
 ## Verification
@@ -43,4 +43,4 @@
 
 ## Removal Criteria
 
-동기 API를 없애기로 하면 Runner와 `close()`도 함께 없앱니다.
+동기 API를 없애기로 하면 `SyncLoop`과 `close()`도 함께 없앱니다.

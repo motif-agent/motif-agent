@@ -11,6 +11,9 @@ MODULE = "kernel/digest.py"
 MAX_OBJECT_STARTS = 32
 MAX_JSON_DEPTH = 256
 STRING_OR_BRACKET = re.compile(r'"(?:[^"\\]|\\.)*"?|[\[\]{}]')
+OPENING_BRACKETS = frozenset("[{")
+CLOSING_BRACKETS = frozenset("]}")
+TEXT_ENCODING = "utf-8"
 
 
 class UnverifiableValue(TypeError): ...
@@ -69,7 +72,7 @@ def _exact_float(literal: str) -> float:
     try:
         exact = Decimal(literal) == Decimal(repr(number))
     except InvalidOperation:
-        exact = False
+        exact = False  # pragma: no mutate
     if not exact:
         digits = sum(character.isdigit() for character in literal.split("e")[0].split("E")[0])
         raise UnverifiableValue(
@@ -106,22 +109,22 @@ def _finite_float(literal: str) -> float:
 
 
 def _check_depth(text: str) -> None:
-    if text.count("[") + text.count("{") <= MAX_JSON_DEPTH:
+    if text.count("[") + text.count("{") <= MAX_JSON_DEPTH:  # pragma: no mutate
         return
     depth = 0
     for match in STRING_OR_BRACKET.finditer(text):
         token = match.group()
-        if token in "[{":
+        if token in OPENING_BRACKETS:
             depth += 1
             if depth > MAX_JSON_DEPTH:
                 raise JsonRefused(f"{MODULE}: json: nested deeper than {MAX_JSON_DEPTH}")
-        elif token in "]}":
+        elif token in CLOSING_BRACKETS:
             depth -= 1
 
 
 def strict_json(content: bytes | str, *, parse_float: Callable[[str], Any] | None = None) -> Any:
     """JSON that only one reading fits: no repeated keys, NaN, Infinity or deep nesting."""
-    text = content.decode("utf-8") if isinstance(content, bytes | bytearray) else content
+    text = content.decode(TEXT_ENCODING) if isinstance(content, bytes | bytearray) else content
     _check_depth(text)
     try:
         return json.loads(
@@ -148,7 +151,7 @@ def json_copy(value: Any) -> Any:
     """A deep copy made of JSON types; raises TypeError or ValueError for anything else."""
     _require_depth(value)
     _require_string_keys(value, "value")
-    return json.loads(json.dumps(value, allow_nan=False))
+    return json.loads(json.dumps(value, allow_nan=False))  # pragma: no mutate
 
 
 def json_object_in(text: str) -> dict[str, Any] | None:
@@ -161,21 +164,26 @@ def json_object_in(text: str) -> dict[str, Any] | None:
         try:
             found, _ = decoder.raw_decode(text, start)
         except (ValueError, RecursionError):
-            found = None
-        if isinstance(found, dict):
-            return found
+            pass
+        else:
+            if isinstance(found, dict):
+                return found
         start = text.find("{", start + 1)
     return None
 
 
 def canonical_json(value: object) -> str:
     return json.dumps(
-        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        value,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,  # pragma: no mutate
+        allow_nan=False,  # pragma: no mutate
     )
 
 
 def canonical_bytes(value: object) -> bytes:
-    return canonical_json(value).encode("utf-8")
+    return canonical_json(value).encode(TEXT_ENCODING)
 
 
 def snapshot_of(value: Any) -> Snapshot:

@@ -53,18 +53,14 @@ def within(segment: str, refusal: Refused) -> Refused:
 def decimal_text(value: Decimal) -> str:
     exponent = value.as_tuple().exponent
     if isinstance(exponent, int) and abs(exponent) <= MAX_FIXED_POINT_EXPONENT:
-        return format(value, "f")
+        return format(value, "f")  # pragma: no mutate
     return str(value)
 
 
 def converted(value: Any) -> Any:  # noqa: C901, PLR0912 -- an ordered isinstance dispatch; the order decides the branch
     kind: Any = type(value)
-    if kind is str or kind is int or kind is float or kind is bool or value is None:
-        return value
     if kind is dict:
         return converted_mapping(value)
-    if kind is list or kind is tuple:
-        return converted_items(value)
     if isinstance(value, Enum):
         return converted(value.value)
     if isinstance(value, JSON_SCALARS):

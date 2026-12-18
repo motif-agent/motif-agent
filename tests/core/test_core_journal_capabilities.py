@@ -77,15 +77,16 @@ def capability_warnings(record: list[warnings.WarningMessage]) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    ("journal", "reason"),
+    ("journal_type", "reason"),
     [
-        (SharedJournal(), "SharedJournal is shared"),
-        (DeadlineJournal(), "DeadlineJournal declares max_dispatch_seconds"),
+        (SharedJournal, "SharedJournal is shared"),
+        (DeadlineJournal, "DeadlineJournal declares max_dispatch_seconds"),
     ],
 )
 async def test_a_journal_that_cannot_settle_dispatches_is_named_once(
-    journal: InMemoryJournal, reason: str
+    journal_type: type[InMemoryJournal], reason: str
 ) -> None:
+    journal = journal_type()
     unknown(journal, "e1", "e2")
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")

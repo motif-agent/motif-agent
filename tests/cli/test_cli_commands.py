@@ -1052,6 +1052,19 @@ def test_pack_list_reports_a_missing_extra_without_failing(
     assert "motif.agent.motif_test_absent_module" in ko["error"]
 
 
+def test_pack_list_without_packs_says_how_to_install_them(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from motif.agent.app import pack as pack_module
+
+    monkeypatch.setattr(pack_module, "entry_points", lambda group: ())
+    assert main(["pack", "list"]) == 0
+    assert capsys.readouterr().out == (
+        "no packs installed; install the packs you use as extras of the core, "
+        "such as pip install 'motif-agent[ko,pdf]' or 'motif-agent[all]'\n"
+    )
+
+
 TYPED_APP = """
 from dataclasses import dataclass
 from datetime import datetime

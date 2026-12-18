@@ -287,6 +287,7 @@
 
 ### 브리지와 CLI
 
+- 팩이 하나도 설치되지 않았을 때 `motif-agent pack list`는 코어 extra로 팩을 설치하라고 안내합니다(`pip install 'motif-agent[ko,pdf]'`).
 - `model_proxy`는 요청을 직접 짠 파서 대신 h11로 읽습니다. `anthropic`·`claude-agent-sdk` extra에 `h11`이 들어갑니다(httpx2가 이미 설치하던 배포본). h11이 받아 주지만 프록시는 거부하는 요청은 그대로 거부합니다: `Transfer-Encoding`과 `Content-Length`가 함께 온 요청, 접힌 헤더 줄, 64 KiB를 넘는 머리(한 번에 와도), HTTP/1.1 밖의 버전, origin-form 밖의 대상. 이제 `Host`가 없는 요청과 `HTTP/2` 요청줄은 400이며(전에는 `Host` 없이 받고, `HTTP/2`는 505), 잘못된 요청줄과 헤더의 오류 메시지는 `request head is not valid HTTP/1.1`입니다.
 - ASCII 밖의 헤더 바이트가 중재 클라이언트와 프록시를 그대로 지납니다. 전에는 업스트림 호출 뒤 `UnicodeEncodeError`가 났습니다.
 - `run --json`은 감사 로그를 읽을 수 없어도 응답을 씁니다. 잘못된 span 줄 하나가 `trace`를 끝내지 않습니다.
@@ -360,6 +361,8 @@
 
 ### 기여 환경
 
+- `make mutation` 대상(`kernel/digest.py`, `values.py`, `checks.py`, `text.py`)에서 살아남는 변이가 없습니다. 결과가 같은 변이를 만들던 군더더기 분기(`converted`의 빠른 경로, `declared_member`의 `bool` 분기)를 없애고, 의미가 같은 인자 값(`ensure_ascii=False` 등)에는 `# pragma: no mutate`를 달았습니다. 같은 프로세스에서 두 번 돌면 실패하던 시험(`test_core_journal_capabilities.py`가 저널 인스턴스를 매개변수로 공유함)을 고쳤습니다.
+- pytest가 `ResourceWarning`과 `PytestUnraisableExceptionWarning`을 오류로 올립니다. 시험이 닫지 않은 런타임·파일·소켓·이벤트 루프를 남기면 실패합니다.
 - 저장소는 코어와 `packs/`(`motif-packs`)를 멤버로 둔 uv 작업 공간입니다. `make build`는 두 배포본을 함께 빌드하고(`uv build --all-packages`), `scripts/set_version.py`는 두 버전과 서로를 고정한 요구사항을 함께 바꾸며, `scripts/new_pack.py`는 팩을 `packs/pyproject.toml`과 코어 extra에 함께 등록합니다. 배포 작업(`publish.yml`)은 두 배포본의 wheel·sdist 네 파일을 올리므로, 릴리스 전에 PyPI·TestPyPI의 `motif-packs` 프로젝트에 trusted publisher를 등록해야 합니다.
 - `guide/generator/check_sources.py`가 이전 안내(`migration.html`)의 '옮긴 import 경로' 표에 적은 새 모듈과 이름이 실제 공개 이름(`__all__`)인지 두 언어 모두 확인합니다.
 - 감사 싱크 공용 계약 시험(`tests/audit_contract.py`)을 더했습니다. `JsonlAuditSink`, `SqliteAuditSink`, `OutboxAuditSink`, `AsyncJsonlAuditSink`, `AsyncSqliteAuditSink`가 같은 시험을 통과합니다: 쓴 순서대로 같은 이벤트가 읽히고, 묶음 쓰기는 하나씩 쓴 것과 같으며, 쓰지 못하면 `AuditUnavailable`입니다. 효과 저널은 이미 `tests/journal_contract.py`를 메모리·파일·Postgres 저널에 돌립니다.

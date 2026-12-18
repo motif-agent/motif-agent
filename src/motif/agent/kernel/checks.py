@@ -49,12 +49,11 @@ def declared_member[Declared](
     value = getattr(owner, member, None)
     if value is None:
         return None
-    exact = type(value) is bool if kind is bool else isinstance(value, kind)
-    if not exact or (kind is int and isinstance(value, bool)):
+    if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
         raise DeclarationError(
             f"{module}: {member}: {type(owner).__name__} declares {member}, which must be {need}"
         )
-    return cast("Declared", value)
+    return value
 
 
 def declared_callable(module: str, owner: object, member: str) -> Callable[..., Any] | None:
@@ -66,7 +65,7 @@ def declared_callable(module: str, owner: object, member: str) -> Callable[..., 
         raise DeclarationError(
             f"{module}: {member}: {type(owner).__name__} declares {member}, which must be a method"
         )
-    return cast("Callable[..., Any]", value)
+    return cast("Callable[..., Any]", value)  # pragma: no mutate
 
 
 __all__ = [

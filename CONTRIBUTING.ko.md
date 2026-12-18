@@ -671,6 +671,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
   - `asyncio_mode = "auto"`, fixture 루프는 함수 단위입니다.
   - 대상은 `tests`와 `packs`이고, `pythonpath = ["scripts"]`라서 테스트가 검사 스크립트를 import할 수 있습니다.
   - `--strict-markers`라서 등록하지 않은 marker는 실패합니다.
+  - `filterwarnings`가 `ResourceWarning`과 `PytestUnraisableExceptionWarning`을 오류로 올립니다. 닫지 않은 런타임, 파일, 소켓, 이벤트 루프가 남으면 그 테스트가 실패합니다.
 - **커버리지**: `motif.agent`와 `motif.packs`, 분기 커버리지, 85% 미만이면 실패. `assert_never(` 줄은 셈에서 뺍니다(`exclude_also`).
 
 ### 14.4 `scripts/check_naming.py`

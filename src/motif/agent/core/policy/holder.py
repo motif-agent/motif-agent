@@ -5,7 +5,7 @@ from enum import StrEnum
 from functools import partial
 from typing import Any, Protocol, assert_never
 
-from motif.agent.core.checks import is_count, require_nonempty_text, require_text
+from motif.agent.core.checks import declared_callable, is_count, require_nonempty_text, require_text
 from motif.agent.core.digest import digest_of_bytes
 from motif.agent.core.mediation.kernel import ExecutionGuard, Operation, Route
 from motif.agent.core.mediation.reasons import RefusalReason
@@ -79,7 +79,7 @@ class PolicyVersionSink(Protocol):
 
 def register_execution_guard(sink: object, guard: ExecutionGuard) -> None:
     """Hand ``guard`` to a sink that declares ``add_execution_guard``; others only get versions."""
-    register = getattr(sink, "add_execution_guard", None)
+    register = declared_callable(MODULE, sink, "add_execution_guard")
     if register is not None:
         register(guard)
 

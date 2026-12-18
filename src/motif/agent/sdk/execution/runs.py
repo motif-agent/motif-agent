@@ -9,7 +9,7 @@ from types import MappingProxyType
 from typing import Any
 
 from motif.agent.core.effects.errors import JournalUnavailable
-from motif.agent.core.effects.journal import owner_pid_of
+from motif.agent.core.effects.journal import journal_traits
 from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.core.runs.run_identity import (
     RUN_CAPACITY_EXCEEDED,
@@ -78,7 +78,7 @@ def require_journal_in_this_process(security: SecurityAssembly) -> None:
     if not security.journal_in_use:
         return
     journal = security.journal
-    owner = owner_pid_of(journal)
+    owner = journal_traits(journal).owner_pid
     if owner is not None and owner != os.getpid():
         raise JournalUnavailable(
             f"{MODULE}: run: the effect journal {type(journal).__name__} was opened "

@@ -19,12 +19,7 @@ from motif.agent.core.audit import AuditEventType
 from motif.agent.core.checks import require_flag
 from motif.agent.core.digest import Snapshot
 from motif.agent.core.effects.access import discard_settled_calls_off_loop
-from motif.agent.core.effects.journal import (
-    EffectJournal,
-    discard_settled_calls,
-    is_process_local,
-    is_volatile,
-)
+from motif.agent.core.effects.journal import EffectJournal
 from motif.agent.core.mediation.kernel import Operation, Route
 from motif.agent.core.mediation.labels import (
     DeclassificationGrant,
@@ -300,12 +295,14 @@ class RuntimeServices:
 
     def unclaim_run(self, identity: RunIdentity) -> None:
         self._runs.release(identity)
-        discard_settled_calls(self.journal, identity.key)
+        discard = self.effects.traits.discard_settled_calls
+        if discard is not None:
+            discard(identity.key)
 
     async def _unclaim_run_off_loop(self, identity: RunIdentity) -> None:
         """Like unclaim_run, with a blocking journal's cleanup kept off the event loop."""
         self._runs.release(identity)
-        await discard_settled_calls_off_loop(self.journal, identity.key)
+        await discard_settled_calls_off_loop(self.journal, self.effects.traits, identity.key)
 
     def run_is_open(self, key: str) -> bool:
         return self._runs.is_open(key)
@@ -315,8 +312,8 @@ class RuntimeServices:
         # effect it holds before the first run was left by a process that stopped. A memory journal
         # cannot outlive its process, and a shared one may still be dispatching the effect
         # elsewhere, so those are recovered only when an operator calls recover_effects.
-        journal = self.journal
-        if self._journal_recovered or is_volatile(journal) or not is_process_local(journal):
+        traits = self.effects.traits
+        if self._journal_recovered or not traits.durable or not traits.process_local:
             return
         self._journal_recovered = True
         recovered = await self.effects.arecover()
@@ -419,10 +416,10 @@ class RuntimeServices:
         self._released = True
 
     async def _close_journal(self) -> None:
-        closing = getattr(self.journal, "close", None)
-        if self._journal_closed or not callable(closing):
+        closing = self.effects.traits.close
+        if self._journal_closed or closing is None:
             return
-        await self.effects.read_journal(lambda journal: closing())
+        await self.effects.read_journal(lambda _: closing())
         self._journal_closed = True
 
     def _release_ended(self, releasing: "asyncio.Future[None]") -> None:

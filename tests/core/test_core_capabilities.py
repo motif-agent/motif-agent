@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import pytest
@@ -9,18 +9,13 @@ from motif.agent.core.assurance.receipt import (
     declared_independence,
     declared_method,
 )
+from motif.agent.core.checks import DeclarationError
 from motif.agent.core.effects.ids import call_effect_prefix, generation_id
 from motif.agent.core.effects.journal import (
     EffectMeta,
+    JournalContractError,
     JournalWrite,
-    batch_writer,
-    declares_durability,
-    discard_settled_calls,
-    dispatch_limit_of,
-    is_blocking,
-    is_process_local,
-    is_volatile,
-    settlement_check,
+    journal_traits,
 )
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.state import EffectState, RecoveryMode
@@ -71,31 +66,43 @@ class Declaring:
 
 
 class Loose:
-    blocking = "yes"
-    durable = 0
-    process_local = 1
-    max_batch = True
-    max_dispatch_seconds = None
+    tenant_scoped = "yes"
+
+    def permissions_for(
+        self, principal: PrincipalRef, tenant_id: TenantId
+    ) -> frozenset[Permission]:
+        return frozenset()
+
     symmetric = 0
     method = "deterministic"
     independent_of_generator = 1
     uses_evidence = 0
     anchored = "true"
 
-    def write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]:
-        return ()
-
 
 def test_an_object_that_declares_nothing_gets_the_safe_defaults() -> None:
     plain = Plain()
-    assert is_blocking(plain) is False
-    assert is_process_local(plain) is False
-    assert is_volatile(plain) is True
-    assert declares_durability(plain) is False
-    assert batch_writer(plain) == (None, 1)
-    assert dispatch_limit_of(plain) is None
-    assert settlement_check(plain) is None
-    assert discard_settled_calls(plain, "run") == 0
+    with pytest.raises(
+        JournalContractError, match="Plain declares durable, which must be declared"
+    ):
+        journal_traits(plain)
+
+    class OnlyDurable:
+        durable = True
+
+    traits = journal_traits(OnlyDurable())
+    assert (traits.blocking, traits.process_local, traits.declares_process_locality) == (
+        False,
+        False,
+        False,
+    )
+    assert (traits.write_many, traits.max_batch, traits.dispatch_limit) == (None, 1, None)
+    assert (traits.settled, traits.discard_settled_calls, traits.close, traits.owner_pid) == (
+        None,
+        None,
+        None,
+        None,
+    )
     assert is_symmetric(plain) is True
     assert key_state_of(plain, "tag") is None
     assert declared_method(plain) is VerificationMethod.MODEL_BASED
@@ -107,14 +114,14 @@ def test_an_object_that_declares_nothing_gets_the_safe_defaults() -> None:
 
 def test_declared_capabilities_are_read_through_their_helper() -> None:
     declaring = Declaring()
-    assert is_blocking(declaring) is True
-    assert is_process_local(declaring) is True
-    assert is_volatile(declaring) is True
-    assert batch_writer(declaring) == (declaring.write_many, 4)
-    assert dispatch_limit_of(declaring) == 2.0
-    check = settlement_check(declaring)
-    assert check is not None and check("done") is True and check("open") is False
-    assert discard_settled_calls(declaring, "run") == 3
+    traits = journal_traits(declaring)
+    assert (traits.blocking, traits.process_local, traits.durable) == (True, True, False)
+    assert (traits.write_many, traits.max_batch) == (declaring.write_many, 4)
+    assert traits.dispatch_limit == 2.0
+    assert traits.settled is not None and traits.settled("done") is True
+    assert traits.settled("open") is False
+    assert traits.discard_settled_calls is not None
+    assert traits.discard_settled_calls("run") == 3
     assert is_symmetric(declaring) is False
     assert declared_method(declaring) is VerificationMethod.DETERMINISTIC
     assert declared_independence(declaring) is True
@@ -124,27 +131,92 @@ def test_declared_capabilities_are_read_through_their_helper() -> None:
     assert declaring.guards == [guard]
 
 
-def test_a_value_that_is_not_exactly_the_declaration_keeps_the_default() -> None:
-    loose = Loose()
-    assert is_blocking(loose) is False
-    assert is_process_local(loose) is False
-    assert is_volatile(loose) is True
-    assert declares_durability(loose) is False
-    assert batch_writer(loose) == (None, 1)
-    assert dispatch_limit_of(loose) is None
-    assert is_symmetric(loose) is True
-    assert declared_method(loose) is VerificationMethod.MODEL_BASED
-    assert declared_independence(loose) is False
-    assert declared_evidence_use(loose) is True
-    assert is_anchored(loose) is False
+@pytest.mark.parametrize(
+    ("member", "value"),
+    [
+        ("durable", 0),
+        ("blocking", "yes"),
+        ("process_local", 1),
+        ("owner_pid", "42"),
+        ("max_batch", True),
+        ("max_batch", 0),
+        ("write_many", "not a method"),
+        ("dispatch_settled", True),
+        ("discard_settled_calls", 3),
+    ],
+)
+def test_a_journal_member_declared_with_the_wrong_type_is_refused(
+    member: str, value: object
+) -> None:
+    class Wrong(Declaring):
+        durable = True
+
+    journal = Wrong()
+    setattr(journal, member, value)
+    with pytest.raises(JournalContractError, match=f"Wrong declares {member}, which must be"):
+        journal_traits(journal)
+
+
+def test_write_many_without_max_batch_is_refused() -> None:
+    class NoBatchSize:
+        durable = True
+
+        def write_many(self, writes: Sequence[JournalWrite]) -> Sequence[Exception | None]:
+            return ()
+
+    with pytest.raises(JournalContractError, match="max_batch"):
+        journal_traits(NoBatchSize())
+
+
+@pytest.mark.parametrize(
+    ("read", "member"),
+    [
+        (is_symmetric, "symmetric"),
+        (declared_method, "method"),
+        (declared_independence, "independent_of_generator"),
+        (declared_evidence_use, "uses_evidence"),
+        (is_anchored, "anchored"),
+        (isolates_tenants, "tenant_scoped"),
+    ],
+)
+def test_a_value_that_is_not_exactly_the_declaration_is_refused(
+    read: Callable[[Any], object], member: str
+) -> None:
+    with pytest.raises(DeclarationError, match=f"Loose declares {member}, which must be"):
+        read(Loose())
+
+
+@pytest.mark.parametrize(
+    ("read", "member"),
+    [
+        (lambda owner: key_state_of(owner, "tag"), "key_state"),
+        (
+            lambda owner: register_execution_guard(owner, lambda operation: None),
+            "add_execution_guard",
+        ),
+        (tenant_lookup, "permissions_for"),
+    ],
+)
+def test_a_declared_method_that_cannot_be_called_is_refused(
+    read: Callable[[Any], object], member: str
+) -> None:
+    class NotCallable:
+        pass
+
+    owner = NotCallable()
+    setattr(owner, member, "not a method")
+    with pytest.raises(
+        DeclarationError, match=f"NotCallable declares {member}, which must be a method"
+    ):
+        read(owner)
 
 
 def test_the_built_in_implementations_declare_their_capabilities() -> None:
     journal = InMemoryJournal()
-    assert is_process_local(journal) is True
-    assert is_blocking(journal) is False
-    assert is_volatile(journal) is True
-    assert discard_settled_calls(journal, "run") == 0
+    traits = journal_traits(journal)
+    assert (traits.process_local, traits.blocking, traits.durable) == (True, False, False)
+    assert traits.discard_settled_calls is not None
+    assert traits.discard_settled_calls("run") == 0
     assert is_symmetric(HmacVerifier(b"k")) is True
     assert key_state_of(HmacVerifier(b"k"), "tag") is not None
 
@@ -152,10 +224,11 @@ def test_the_built_in_implementations_declare_their_capabilities() -> None:
 @pytest.mark.parametrize("limit", [0, -1, True, "1", float("nan"), float("inf")])
 def test_a_journal_that_declares_a_bad_dispatch_limit_is_refused(limit: object) -> None:
     class Bad:
+        durable = True
         max_dispatch_seconds = limit
 
-    with pytest.raises(ValueError, match="max_dispatch_seconds"):
-        dispatch_limit_of(Bad())
+    with pytest.raises(JournalContractError, match="max_dispatch_seconds"):
+        journal_traits(Bad())
 
 
 def test_discarding_settled_calls_keeps_a_generation_chain_that_is_still_open() -> None:
@@ -169,7 +242,7 @@ def test_discarding_settled_calls_keeps_a_generation_chain_that_is_still_open() 
     for state in (EffectState.AUTHORIZED, EffectState.DISPATCHED, EffectState.FAILED):
         journal.append(base, state)
     journal.begin(retried, meta)
-    assert discard_settled_calls(journal, "run") == 0
+    assert journal.discard_settled_calls("run") == 0
     assert journal.state_of(base) is EffectState.FAILED
     assert journal.state_of(retried) is EffectState.INTENT_RECORDED
 
@@ -193,20 +266,19 @@ class SharedJournal(InMemoryJournal):
 
 
 def test_a_proxied_journal_keeps_its_declared_capabilities() -> None:
-    journal = Forwarding(SharedJournal())
-    assert is_blocking(journal) is True
-    assert is_volatile(journal) is False
-    assert is_process_local(journal) is False
-    assert dispatch_limit_of(journal) == 5.0
-    check = settlement_check(journal)
-    assert check is not None and check("e1") is False
-    assert discard_settled_calls(Forwarding(InMemoryJournal()), "run") == 0
+    traits = journal_traits(Forwarding(SharedJournal()))
+    assert (traits.blocking, traits.durable, traits.process_local) == (True, True, False)
+    assert traits.dispatch_limit == 5.0
+    assert traits.settled is not None and traits.settled("e1") is False
+    discard = journal_traits(Forwarding(InMemoryJournal())).discard_settled_calls
+    assert discard is not None and discard("run") == 0
 
 
 def test_capabilities_are_seen_through_a_forwarding_proxy() -> None:
     declaring = Forwarding(Declaring())
-    assert batch_writer(declaring)[1] == 4
-    assert discard_settled_calls(declaring, "run") == 3
+    traits = journal_traits(declaring)
+    assert traits.max_batch == 4
+    assert traits.discard_settled_calls is not None and traits.discard_settled_calls("run") == 3
     assert is_symmetric(declaring) is False
     assert key_state_of(Forwarding(HmacVerifier(b"k")), "tag") is not None
     assert declared_method(declaring) is VerificationMethod.DETERMINISTIC

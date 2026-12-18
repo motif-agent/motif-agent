@@ -2,6 +2,10 @@ import hmac
 from collections.abc import Callable
 from typing import Protocol
 
+from motif.agent.core.checks import declared_callable, declared_member
+
+MODULE = "core/signing.py"
+
 
 class Signer(Protocol):
     def sign(self, payload: bytes) -> str: ...
@@ -39,13 +43,15 @@ def hmac_matches(key: bytes, payload: bytes, tag: str) -> bool:
 
 def is_symmetric(verifier: object) -> bool:
     """False only when the verifier declares ``symmetric = False``."""
-    return getattr(verifier, "symmetric", True) is not False
+    return (
+        declared_member(MODULE, verifier, "symmetric", kind=bool, need="True or False") is not False
+    )
 
 
 def key_state_of(verifier: object, tag: str) -> object | None:
     """What decides whether the verifier still accepts the key of ``tag``; None forbids caching."""
-    declared = getattr(verifier, "key_state", None)
-    if not callable(declared):
+    declared = declared_callable(MODULE, verifier, "key_state")
+    if declared is None:
         return None
     try:
         state: object = declared(tag)

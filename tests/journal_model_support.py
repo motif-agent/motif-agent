@@ -13,8 +13,8 @@ from motif.agent.core.effects.journal import (
     EffectJournal,
     EffectMeta,
     JournalWrite,
-    batch_writer,
     effect_slot,
+    journal_traits,
 )
 from motif.agent.core.effects.state import LEGAL_TRANSITIONS, EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
@@ -132,10 +132,10 @@ class JournalMachine(RuleBasedStateMachine):
             with pytest.raises(IllegalTransition):
                 self.journal.append(self.named(name), state)
 
-    @precondition(lambda self: batch_writer(self.harness.journal)[0] is not None)
+    @precondition(lambda self: journal_traits(self.harness.journal).write_many is not None)
     @rule(writes=WRITES)
     def write_many(self, writes: list[tuple[str, str, object]]) -> None:
-        write_many, _ = batch_writer(self.journal)
+        write_many = journal_traits(self.journal).write_many
         assert write_many is not None
         batch: list[JournalWrite] = []
         expected: list[bool] = []

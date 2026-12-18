@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
 
+from motif.agent.core.checks import declared_member
+
 MODULE = "core/state_log.py"
 
 GENESIS_RECORD = "genesis"
@@ -41,7 +43,7 @@ class StateLog(Protocol):
 
 def is_anchored(log: object) -> bool:
     """True only when the log declares ``anchored = True``."""
-    return getattr(log, "anchored", False) is True
+    return declared_member(MODULE, log, "anchored", kind=bool, need="True or False") is True
 
 
 @dataclass(frozen=True)

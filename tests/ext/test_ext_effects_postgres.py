@@ -7,7 +7,7 @@ from typing import Any
 import psycopg
 import pytest
 
-from motif.agent.core.effects.journal import EffectMeta, is_volatile
+from motif.agent.core.effects.journal import EffectMeta
 from motif.agent.core.effects.state import EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.ext.storage.postgres import PostgresEffectJournal
@@ -129,7 +129,7 @@ def test_the_renew_interval_must_be_below_the_lease() -> None:
 
 def test_the_postgres_journal_declares_itself_durable() -> None:
     assert PostgresEffectJournal.durable is True
-    assert is_volatile(PostgresEffectJournal) is False
+    assert PostgresEffectJournal.durable is True
 
 
 def test_discarding_settled_calls_without_a_database_keeps_them_and_warns(

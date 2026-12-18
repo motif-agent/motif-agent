@@ -20,13 +20,10 @@ from motif.agent.core.effects.journal import (
     EffectJournal,
     EffectMeta,
     EffectSlot,
+    JournalTraits,
     JournalWrite,
-    declares_dispatch_limit,
-    declares_process_locality,
-    dispatch_limit_of,
     effect_slot,
-    is_process_local,
-    settlement_check,
+    journal_traits,
 )
 from motif.agent.core.effects.outcome import (
     AsyncTransitionHook,
@@ -55,16 +52,16 @@ class JournalCapabilityWarning(UserWarning):
     """A journal declares capabilities that weaken a guarantee the core gives with them."""
 
 
-def _settlement_gap(journal: object) -> tuple[str, bool] | None:
+def _settlement_gap(traits: JournalTraits) -> tuple[str, bool] | None:
     """Why every dispatch would count as settled, and whether the journal itself declares it."""
-    if settlement_check(journal) is not None:
+    if traits.settled is not None:
         return None
-    if declares_dispatch_limit(journal):
+    if traits.dispatch_limit is not None:
         return "declares max_dispatch_seconds", True
-    if not is_process_local(journal):
+    if not traits.process_local:
         # Why: an undeclared journal is presumed shared, but one that never records (the closed
         # journal of a runtime without tools) never reaches the check; it is named on first use.
-        return "is shared (not process_local)", declares_process_locality(journal)
+        return "is shared (not process_local)", traits.declares_process_locality
     return None
 
 
@@ -79,21 +76,26 @@ class ManagedEffect:
     ) -> None:
         self._kernel = kernel
         self._journal = journal
+        self._traits = journal_traits(journal)
         self._recovery = dict(recovery)
         self._transitions = Transitions(on_transition)
         self._executor_id = f"managed-effect:{secrets.token_hex(EXECUTOR_ID_BYTES)}"
-        self._access = JournalAccess(journal)
+        self._access = JournalAccess(journal, self._traits)
         self._dispatcher = Dispatcher(
-            kernel, self._access, self._transitions, dispatch_limit=dispatch_limit_of(journal)
+            kernel, self._access, self._transitions, dispatch_limit=self._traits.dispatch_limit
         )
         self._in_flight = in_flight_for(journal)
-        self._settlement_gap = _settlement_gap(journal)
+        self._settlement_gap = _settlement_gap(self._traits)
         if self._settlement_gap is not None and self._settlement_gap[1]:
             self._warn_settlement_gap(stacklevel=3)
 
     @property
     def journal(self) -> EffectJournal:
         return self._journal
+
+    @property
+    def traits(self) -> JournalTraits:
+        return self._traits
 
     async def read_journal[R](self, read: Callable[[EffectJournal], R]) -> R:
         return await self._access.read(partial(read, self._journal))
@@ -290,7 +292,7 @@ class ManagedEffect:
         # hold the slot, so only a process-local journal may abandon it.
         return (
             closing_path(slot.history) == (EffectState.ABANDONED,)
-            and is_process_local(self._journal)
+            and self._traits.process_local
             and holders <= 0
         )
 
@@ -313,7 +315,7 @@ class ManagedEffect:
         await self._transitions.announce(effect_id, state, route)
 
     async def _dispatch_settled(self, effect_id: str) -> bool:
-        settled = settlement_check(self._journal)
+        settled = self._traits.settled
         if settled is None:
             if self._settlement_gap is not None:
                 self._warn_settlement_gap(stacklevel=4)

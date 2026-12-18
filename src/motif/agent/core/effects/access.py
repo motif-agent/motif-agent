@@ -2,13 +2,7 @@ from collections.abc import Callable
 from functools import partial
 
 from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
-from motif.agent.core.effects.journal import (
-    EffectJournal,
-    JournalWrite,
-    batch_writer,
-    discard_settled_calls,
-    is_blocking,
-)
+from motif.agent.core.effects.journal import EffectJournal, JournalTraits, JournalWrite
 from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_thread_for
 
 MODULE = "core/effects/access.py"
@@ -17,12 +11,10 @@ MODULE = "core/effects/access.py"
 class JournalAccess:
     """Runs journal calls inline, or on the journal's serial thread when it blocks."""
 
-    def __init__(self, journal: EffectJournal) -> None:
+    def __init__(self, journal: EffectJournal, traits: JournalTraits) -> None:
         self._journal = journal
-        self._offload: SerialThread | None = (
-            serial_thread_for(journal) if is_blocking(journal) else None
-        )
-        self._write_many, self._max_batch = batch_writer(journal)
+        self._offload: SerialThread | None = serial_thread_for(journal) if traits.blocking else None
+        self._write_many, self._max_batch = traits.write_many, traits.max_batch
 
     async def read[R](self, work: Callable[[], R]) -> R:
         if self._offload is None:
@@ -57,14 +49,17 @@ class JournalAccess:
             self._journal.append(write.effect_id, write.state)
 
 
-async def discard_settled_calls_off_loop(journal: object, run_key: str) -> int:
-    """discard_settled_calls on the journal's serial thread when it blocks; 0 if that fails."""
-    if not is_blocking(journal):
-        return discard_settled_calls(journal, run_key)
+async def discard_settled_calls_off_loop(
+    journal: object, traits: JournalTraits, run_key: str
+) -> int:
+    """Forget the settled calls of ``run_key``, off the loop if the journal blocks; 0 on failure."""
+    discard = traits.discard_settled_calls
+    if discard is None:
+        return 0
+    if not traits.blocking:
+        return discard(run_key)
     try:
-        return await serial_thread_for(journal).call(
-            partial(discard_settled_calls, journal, run_key)
-        )
+        return await serial_thread_for(journal).call(partial(discard, run_key))
     except Exception:  # noqa: BLE001 -- forgetting settled calls is housekeeping; keep the records
         return 0
 

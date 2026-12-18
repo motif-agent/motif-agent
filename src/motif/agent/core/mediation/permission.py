@@ -3,7 +3,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Protocol
 
-from motif.agent.core.checks import require_nonempty_text
+from motif.agent.core.checks import declared_callable, declared_member, require_nonempty_text
 from motif.agent.core.mediation.kernel import ExecutionMode, Operation, discard_pending
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.core.mediation.principal import (
@@ -83,8 +83,7 @@ class StaticDirectory:
 
 def tenant_lookup(directory: object) -> Callable[[PrincipalRef, TenantId], object] | None:
     """The directory's ``permissions_for``, or None when it does not answer per tenant."""
-    scoped = getattr(directory, "permissions_for", None)
-    return scoped if callable(scoped) else None
+    return declared_callable(MODULE, directory, "permissions_for")
 
 
 def permissions_in_tenant(
@@ -106,7 +105,9 @@ def isolates_tenants(directory: PrincipalDirectory) -> bool:
     """True only for a per-tenant directory that declares ``tenant_scoped = True``."""
     if tenant_lookup(directory) is None:
         return False
-    return getattr(directory, "tenant_scoped", False) is True
+    return (
+        declared_member(MODULE, directory, "tenant_scoped", kind=bool, need="True or False") is True
+    )
 
 
 @dataclass(frozen=True)

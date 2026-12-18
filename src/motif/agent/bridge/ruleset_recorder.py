@@ -1,8 +1,8 @@
 import re
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass
-from typing import Any, Literal, NamedTuple
+from dataclasses import astuple, dataclass
+from typing import Any, Literal
 
 from motif.agent.bridge.contract import RequestRefused
 from motif.agent.bridge.ruleset import (
@@ -12,7 +12,7 @@ from motif.agent.bridge.ruleset import (
     ToolRules,
     compile_pattern,
 )
-from motif.agent.kernel.checks import require_count
+from motif.agent.kernel.checks import require_count, require_nonempty_text
 
 MODULE = "bridge/ruleset_recorder.py"
 DEFAULT_MAX_ENTRIES = 1000
@@ -20,18 +20,27 @@ MAX_NAME_LENGTH = 256
 NAMED_FACTS = frozenset({"nested_key", "nested_object", "server_tool"})
 
 
-class Fact(NamedTuple):
+@dataclass(frozen=True, order=True)
+class Fact:
     kind: str
     method: str
     path: str
     name: str = ""
     inner: str = ""
 
+    def __post_init__(self) -> None:
+        for field in ("kind", "method", "path"):
+            require_nonempty_text(MODULE, field, getattr(self, field))
+
 
 @dataclass(frozen=True)
 class SegmentRule:
     find: str
     replace_with: str
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "find", self.find)
+        require_nonempty_text(MODULE, "replace_with", self.replace_with)
 
 
 GeneralizeRule = str | SegmentRule
@@ -132,7 +141,7 @@ class RuleRecorder:
 
     def _admit(self, found: set[Fact]) -> None:
         for fact in sorted(found):
-            if any(len(part) > MAX_NAME_LENGTH for part in fact):
+            if any(len(part) > MAX_NAME_LENGTH for part in astuple(fact)):
                 raise RequestRefused(
                     f"{MODULE}: recorder: name is longer than {MAX_NAME_LENGTH} characters"
                 )

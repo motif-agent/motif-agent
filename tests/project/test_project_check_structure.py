@@ -230,3 +230,25 @@ def test_only_the_run_engine_reads_frames() -> None:
     assert [finding.code for finding in outside] == ["STR108"]
     inside = checker.engine_access_outside(checker.ROOT / "x.py", "sdk/agents/x.py", source)
     assert list(inside) == []
+
+
+def test_allow_list_entries_that_nothing_needs_are_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(checker, "FRIENDS", {"owner.py": {"reader.py": "r", "other.py": "r"}})
+    monkeypatch.setattr(checker, "MODULE_STATE", {"owner.py:_SEEN": "r", "state.py:_SEEN": "r"})
+    monkeypatch.setattr(checker, "SHARED_FUNCTION_NAMES", {"split": "r", "gone": "r"})
+    exporter = "def split():\n    pass\n\n\n__all__ = ['split']\n"
+    modules = trees(
+        owner=OWNER,
+        reader=READER,
+        other="def quiet():\n    pass\n",
+        state="_SEEN = set()\n",
+        exporter=exporter,
+        helper="def split():\n    pass\n",
+    )
+    assert checker.unused_entries(modules) == [
+        "FRIENDS: owner.py: other.py reads nothing private of owner.py; remove the entry",
+        "MODULE_STATE: owner.py:_SEEN is not mutable module state; remove the entry",
+        "SHARED_FUNCTION_NAMES: gone is no longer exported by two modules; remove the entry",
+    ]

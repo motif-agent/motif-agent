@@ -303,9 +303,9 @@ class RuntimeServices:
         return self._runs.is_open(key)
 
     async def _recover_left_effects(self) -> Mapping[str, EffectState]:
-        """A durable process-local journal is locked to one process, so what it left unfinished
-        before the first run was left by a process that stopped; other journals are recovered
-        only when an operator calls recover_effects."""
+        # Why: a durable process-local journal is locked to one process, so what it left
+        # unfinished before the first run was left by a process that stopped. Other journals
+        # are recovered only when an operator calls recover_effects.
         recovered = await self.effects.arecover()
         if recovered:
             logging.getLogger(__name__).warning(

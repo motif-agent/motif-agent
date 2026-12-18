@@ -29,7 +29,7 @@
 | 인자로 받은 런타임·Transport·Provider | 호출자 |
 | 객체가 스스로 만든 런타임·Transport·Provider·동기 호출용 이벤트 루프 | 만든 객체 |
 
-`App`과 `OutputGate`는 첫 동기 호출에서 전용 스레드에서 도는 이벤트 루프 하나(`SyncLoop`, `sdk/execution/sync_loop.py`)를 만들고, 이후 동기 호출을 모두 그 루프에서 돌립니다. 호출한 스레드는 결과를 기다리기만 하므로 동기 API를 어느 스레드에서 불러도 루프는 하나입니다. `close()`가 그 루프에서 `aclose()`를 돌린 뒤 루프를 멈추고 닫습니다. 동기 호출을 한 뒤에는 `aclose()`를 쓸 수 없고 `close()`로 닫습니다. 실행 중인 이벤트 루프 안에서 동기 API를 부르면 지금처럼 거부합니다. `App`의 상태는 `CONFIGURING → ACTIVE → CLOSED`(또는 `CONFIGURING → CLOSED`)이며, 닫힌 뒤 등록과 실행은 `RuntimeClosed`입니다.
+`App`과 `OutputGate`는 첫 동기 호출에서 전용 스레드에서 도는 이벤트 루프 하나(`SyncLoop`, `sdk/execution/sync_loop.py`)를 만들고, 이후 동기 호출을 모두 그 루프에서 돌립니다. 호출한 스레드는 결과를 기다리기만 하므로 동기 API를 어느 스레드에서 불러도 루프는 하나입니다. `close()`가 그 루프에서 `aclose()`를 돌린 뒤, `aclose()`가 실패해도 남은 호출을 취소하고 루프를 멈추고 닫습니다. 실패한 `close()`는 다시 부를 수 있고, 그때 새 루프에서 `aclose()`를 다시 돌립니다. 동기 호출을 한 뒤에는 `aclose()`를 쓸 수 없고 `close()`로 닫습니다. 실행 중인 이벤트 루프 안에서 동기 API를 부르면 지금처럼 거부합니다. `App`의 상태는 `CONFIGURING → ACTIVE → CLOSED`(또는 `CONFIGURING → CLOSED`)이며, 닫힌 뒤 등록과 실행은 `RuntimeClosed`입니다.
 
 ## Complexity Cost
 

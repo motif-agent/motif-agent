@@ -1,7 +1,6 @@
 import asyncio
 import json
 import threading
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -255,13 +254,16 @@ async def test_a_start_record_past_the_timeout_refuses_the_run_before_any_step(
 ) -> None:
     harness, log, sink = faulty(tmp_path, write_timeout=0.05)
 
-    def slow_start(event: AuditEvent) -> None:
-        if str(event.event_type) == "run.started":
-            time.sleep(0.3)
+    stalled = threading.Event()
 
-    log.before = slow_start
+    def stall_start(event: AuditEvent) -> None:
+        if str(event.event_type) == "run.started":
+            stalled.wait(STALL_LIMIT_SECONDS)
+
+    log.before = stall_start
     with pytest.raises(AuditWriteFailed, match="run.started"):
         await harness.run("hi")
+    stalled.set()
     await sink.aclose()
     assert harness.tool_calls == []
     assert harness.app.runtime.suspended_runs() == ()

@@ -662,21 +662,34 @@ def test_the_in_flight_bound_must_be_positive() -> None:
         RuntimeLimits(max_verifications_in_flight=0)
 
 
-class SlowJudge(Judge):
+class WaitingJudge(Judge):
+    def __init__(self, runs: int) -> None:
+        super().__init__()
+        self.runs = runs
+        self.arrived = 0
+        self.lock = threading.Lock()
+        self.everyone_arrived = threading.Event()
+
+    def arrive(self) -> None:
+        with self.lock:
+            self.arrived += 1
+            if self.arrived == self.runs:
+                self.everyone_arrived.set()
+
     async def __call__(self, content: bytes, operation: Operation) -> bytes:
-        await asyncio.sleep(0.02)
+        await asyncio.to_thread(self.everyone_arrived.wait, 5)
         return json.dumps({"verdict": "pass"}).encode()
 
 
 def test_verifications_on_different_event_loops_share_the_runtime_bound() -> None:
     verifiers = [judged(i) for i in range(3)]
-    runtime = bounded_runtime(
-        verifiers, SlowJudge(), 1, require=[v.dimension_id for v in verifiers]
-    )
+    judge = WaitingJudge(runs=3)
+    runtime = bounded_runtime(verifiers, judge, 1, require=[v.dimension_id for v in verifiers])
     decisions: list[ReleaseDecision] = []
 
     async def one(name: str) -> None:
         async with runtime.run(name) as ctx:
+            judge.arrive()
             decisions.append((await ctx.release({"answer": name})).decision)
 
     threads = [
@@ -686,6 +699,7 @@ def test_verifications_on_different_event_loops_share_the_runtime_bound() -> Non
         thread.start()
     for thread in threads:
         thread.join(10)
+    assert judge.everyone_arrived.is_set()
     assert decisions == [ReleaseDecision.RELEASE] * 3
     assert services_of(runtime).verification_slots.peak == 1
     assert services_of(runtime).verification_slots.in_flight == 0

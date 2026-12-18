@@ -265,6 +265,10 @@
 - 저널의 `max_dispatch_seconds`는 NaN과 무한대를 거부합니다.
 - 다른 프로세스와 공유하는(또는 `max_dispatch_seconds`를 밝힌) 저널에 `dispatch_settled`가 없으면, 그 검사에 기대는 첫 순간에 `JournalCapabilityWarning`(`core.effects`)을 냅니다. 그런 저널에서는 진행 중인 dispatch를 끝난 것으로 보아 한 번만 실행한다는 보장이 약해집니다. 다음 메이저에서 오류로 바꿀 예정입니다.
 
+- 첫 실행 전 저널 복구(`FirstRecovery`, `sdk/execution/recovery.py`)는 한 번만 돌고, 여러 이벤트 루프에서 동시에 들어온 실행이 모두 그 복구가 끝날 때까지 기다립니다. 복구가 실패하면 기다리던 실행과 이후 실행이 모두 `JournalRecoveryFailed`(`SdkError`, 원인 예외를 `__cause__`로 가짐)이고, `runtime.recover_effects()`(또는 `JournaledBackend.arecover_interrupted()`)가 성공해야 실행이 다시 열립니다. 기다리던 실행이 취소돼도 복구는 계속되고, 복구 작업이 취소되면 다음 실행이 다시 시작합니다. 런타임을 닫을 때는 진행 중인 복구를 기다린 뒤 저널을 닫습니다. 전에는 완료 표시를 복구 전에 해서, 복구가 실패하거나 늦어지면 다른 실행이 복구 없이 진행했습니다.
+- `max_verifications_in_flight`는 런타임 전체의 상한입니다. 여러 이벤트 루프(스레드마다 `asyncio.run` 등)에서 실행해도 동시에 도는 검증 수가 이 값을 넘지 않습니다(`SharedSemaphore`, `platform/loops.py`). 전에는 루프마다 세마포어를 따로 두어 루프 세 개면 상한 1이 3이 되었습니다. `ThreadedAuditSink`의 `max_pending`도 루프를 합쳐 셉니다.
+- `App.close()`와 `OutputGate.close()`는 `aclose()`가 실패해도 루프 스레드를 멈추고 루프를 닫은 뒤 그 예외를 냅니다. 닫기 전에 루프에 남은 호출을 취소하고(그 호출을 기다리던 동기 호출은 `SdkError`), 비동기 생성기와 기본 실행기도 닫습니다. 실패한 뒤 다시 `close()`를 부르면 새 루프에서 `aclose()`를 다시 돌립니다. 전에는 `aclose()`가 실패하면 루프와 스레드가 그대로 남았습니다.
+
 ### 기록과 저장
 
 - `JsonlAuditSink`는 크래시로 잘린 마지막 줄이 감사 기록이 아니면 다음 기록을 쓰기 전에 잘라 냅니다. 전에는 잘린 조각을 줄로 마감해서, 그 뒤로 `events_for_run`이 그 로그를 늘 거부했습니다. 줄바꿈만 빠진 온전한 기록은 남깁니다.

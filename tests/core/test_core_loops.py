@@ -46,16 +46,22 @@ class Peak:
 def test_a_shared_semaphore_holds_one_limit_across_event_loops() -> None:
     semaphore = SharedSemaphore(2)
     peak = Peak()
+    attempts = 12
+    arrived = Peak()
+    everyone_arrived = threading.Event()
 
     async def hold() -> None:
+        arrived.change(1)
+        if arrived.now == attempts:
+            everyone_arrived.set()
         async with semaphore.held():
             peak.change(1)
-            await asyncio.sleep(0.02)
+            await asyncio.to_thread(everyone_arrived.wait, 5)
             peak.change(-1)
 
     def on_its_own_loop() -> None:
         async def many() -> None:
-            await asyncio.gather(*(hold() for _ in range(4)))
+            await asyncio.gather(*(hold() for _ in range(attempts // 3)))
 
         asyncio.run(many())
 
@@ -64,6 +70,7 @@ def test_a_shared_semaphore_holds_one_limit_across_event_loops() -> None:
         thread.start()
     for thread in threads:
         thread.join(10)
+    assert everyone_arrived.is_set()
     assert peak.peak == 2
     assert not semaphore.locked()
 

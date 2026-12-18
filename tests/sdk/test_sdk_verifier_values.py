@@ -4,8 +4,8 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.assurance.receipt import VerificationCalls
-from motif.agent.core.digest import Snapshot, snapshot_of
+from motif.agent.kernel.digest import Snapshot, snapshot_of
+from motif.agent.ports.verification import VerificationCalls
 from motif.agent.sdk import (
     MODEL_ACTION,
     Context,

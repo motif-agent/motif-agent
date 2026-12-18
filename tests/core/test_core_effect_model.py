@@ -11,12 +11,12 @@ from hypothesis.stateful import RuleBasedStateMachine, invariant, precondition, 
 
 from hypothesis_support import run_machine
 from journal_contract import SETTLE_STATES, Behaviour, Remote, rig
-from motif.agent.core.effects.errors import EffectRecordExists, JournalUnavailable, RetryNotSafe
-from motif.agent.core.effects.journal import EffectJournal
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.effects.outcome import EffectOutcome
-from motif.agent.core.effects.state import LEGAL_TRANSITIONS, EffectState, RecoveryMode
+from motif.agent.adapters.journal.memory import InMemoryJournal
 from motif.agent.ext.storage.journal import FileEffectJournal
+from motif.agent.kernel.effects.errors import EffectRecordExists, JournalUnavailable, RetryNotSafe
+from motif.agent.kernel.effects.outcome import EffectOutcome
+from motif.agent.kernel.effects.state import LEGAL_TRANSITIONS, EffectState, RecoveryMode
+from motif.agent.ports.journal import EffectJournal
 
 S = EffectState
 BASES = ("e1", "e2")

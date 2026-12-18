@@ -2,7 +2,7 @@ import json
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, Protocol
 
-from motif.agent.core.digest import json_object_in
+from motif.agent.kernel.digest import json_object_in
 from motif.agent.sdk.errors import install_hint
 
 MODULE = "ext/integrations/providers/openai.py"

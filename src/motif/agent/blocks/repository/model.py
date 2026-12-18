@@ -7,8 +7,8 @@ from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
 from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid, invoke_provider
-from motif.agent.core.checks import require_count
-from motif.agent.core.digest import json_object_in
+from motif.agent.kernel.checks import require_count
+from motif.agent.kernel.digest import json_object_in
 from motif.agent.sdk import MODEL_ACTION, Context, OperationKind, VerificationCalls
 
 MODULE = "blocks/repository/model.py"

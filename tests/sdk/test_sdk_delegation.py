@@ -2,17 +2,12 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.assurance.registry import AssuranceRegistry
-from motif.agent.core.audit import AuditEventType
-from motif.agent.core.mediation.kernel import MediationDenied, Operation, OperationKind
-from motif.agent.core.mediation.labels import (
-    ClassificationLevel,
-    Destination,
-    LabelError,
-    SecurityLabel,
-)
-from motif.agent.core.mediation.principal import MAX_DELEGATION_DEPTH
-from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.kernel.audit import AuditEventType
+from motif.agent.kernel.dimensions import AssuranceRegistry
+from motif.agent.kernel.labels import ClassificationLevel, Destination, LabelError, SecurityLabel
+from motif.agent.kernel.operation import MediationDenied, Operation, OperationKind
+from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.kernel.principal import MAX_DELEGATION_DEPTH
 from motif.agent.sdk import (
     MODEL_ACTION,
     Context,

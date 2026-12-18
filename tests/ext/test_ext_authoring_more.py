@@ -2,8 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from motif.agent.core.digest import digest_of_bytes
-from motif.agent.core.mediation.authorization import (
+from motif.agent._internal.runtime.authorization import (
     ApprovalError,
     ApprovalLedger,
     ApprovalRequirement,
@@ -11,12 +10,6 @@ from motif.agent.core.mediation.authorization import (
     Decision,
     grant_payload,
 )
-from motif.agent.core.mediation.environment import Capability, EnvironmentVerifier, evidence_payload
-from motif.agent.core.mediation.kernel import Operation, OperationKind
-from motif.agent.core.mediation.permission_value import Permission
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef, delegation_payload
-from motif.agent.core.policy.bundle import PolicyBundle, RelaxationApproval, RiskTier
-from motif.agent.core.policy.codec import relaxation_payload, signed_bytes
 from motif.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
 from motif.agent.ext.trust.authoring import (
     ApprovalIssuer,
@@ -25,6 +18,13 @@ from motif.agent.ext.trust.authoring import (
     approve_relaxation,
     seal,
 )
+from motif.agent.kernel.digest import digest_of_bytes
+from motif.agent.kernel.environment import Capability, EnvironmentVerifier, evidence_payload
+from motif.agent.kernel.operation import Operation, OperationKind
+from motif.agent.kernel.permission_value import Permission
+from motif.agent.kernel.policy.bundle import PolicyBundle, RelaxationApproval, RiskTier
+from motif.agent.kernel.policy.codec import relaxation_payload, signed_bytes
+from motif.agent.kernel.principal import PrincipalContext, PrincipalRef, delegation_payload
 
 T0 = datetime(2026, 2, 1, tzinfo=UTC)
 ALICE = PrincipalRef("user", "alice")

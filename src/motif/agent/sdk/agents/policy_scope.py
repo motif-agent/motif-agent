@@ -3,8 +3,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from motif.agent.core.assurance.registry import AssuranceRegistry
-from motif.agent.core.policy.layers import PolicyLayer, combine
+from motif.agent.kernel.dimensions import AssuranceRegistry
+from motif.agent.kernel.policy.layers import PolicyLayer, combine
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError, SdkWarning
 from motif.agent.sdk.security.release_basis import ReleaseBasis

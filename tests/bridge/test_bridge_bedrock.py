@@ -21,7 +21,7 @@ from motif.agent.bridge.bedrock_boto import (
 )
 from motif.agent.bridge.contract import HTTP_ACTION, RequestRefused, ResponseTooLarge
 from motif.agent.bridge.ruleset import Endpoint, Ruleset
-from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.kernel.operation import OperationKind
 
 HOST = "bedrock-runtime.us-east-1.amazonaws.com"
 ORIGINS = (f"https://{HOST}",)

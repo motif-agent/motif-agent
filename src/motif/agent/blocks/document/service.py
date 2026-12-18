@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.blocks.repository.provider import ResponseInvalid
-from motif.agent.core.digest import digest_of_bytes
+from motif.agent.kernel.digest import digest_of_bytes
 
 MODULE = "blocks/document/service.py"
 

@@ -9,7 +9,7 @@ from motif.agent.blocks import date as dates
 from motif.agent.blocks.date import DateInvalid, DateVerifier, ResolvedDate
 from motif.agent.blocks.date.service import resolve_by_iso
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.kernel.operation import MediationDenied
 from motif.agent.sdk import Verdict
 
 TODAY = date(2026, 11, 29)

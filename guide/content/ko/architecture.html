@@ -14,12 +14,15 @@
 <h2 id="packages">패키지 층</h2>
 <p><code>motif.agent</code> 아래 코드는 층으로 나뉩니다. 각 층은 아래층에서만 import하고, 어기면 <code>scripts/check_boundary.py</code>가 CI를 실패시킵니다. 그래서 위층의 변경이 아래층의 동작을 바꾸지 못합니다.</p>
 <table><thead><tr><th scope="col">층</th><th scope="col">패키지</th><th scope="col">담는 것</th></tr></thead><tbody>
-<tr><th scope="row">0</th><td><code>core</code></td><td>중재 커널, 정책, 검증과 공개 게이트, 효과 저널과 상태 기계, 감사 이벤트, 서명. 표준 라이브러리만 쓰고 파일·네트워크 I/O가 없습니다.</td></tr>
-<tr><th scope="row">1</th><td><code>contracts</code>, <code>sdk</code></td><td>팩이 함께 쓰는 값 계약과 런타임: <code>Runtime</code>, <code>Context</code>, 데코레이터, <code>OutputGate</code>, 스트리밍, 백엔드.</td></tr>
-<tr><th scope="row">2</th><td><code>blocks</code>, <code>bridge</code>, <code>ext</code></td><td>표준 블록, SDK·HTTP 브리지, 저장소, 감사 싱크, 신뢰 도구, 프레임워크 연동.</td></tr>
-<tr><th scope="row">3</th><td><code>devtools</code>, <code>recipes</code></td><td>매니페스트와 개발 도구, 블록을 조합한 레시피.</td></tr>
-<tr><th scope="row">4</th><td><code>app</code></td><td>대부분의 애플리케이션이 쓰는 조립 API: <code>App</code>, <code>Module</code>, <code>Pack</code>.</td></tr>
-<tr><th scope="row">5</th><td><code>cli</code></td><td><code>motif-agent</code> 명령.</td></tr>
+<tr><th scope="row">0</th><td><code>kernel</code></td><td>시각, 파일·네트워크 I/O, 잠금, asyncio 없이 값과 판단만 담습니다: 연산과 경로, principal과 권한, 정책 묶음, 영수증과 공개 정책의 값, 효과 상태와 합법 전이, 감사 이벤트, 서명 바이트.</td></tr>
+<tr><th scope="row">1</th><td><code>ports</code></td><td>바깥 구현이 맞추는 Protocol: 효과 저널(기본 계약과 선택 능력), 감사 싱크, 검증기, 정책 버전 싱크, 상태 로그.</td></tr>
+<tr><th scope="row">2</th><td><code>adapters</code></td><td><code>ports</code>의 기본 구현. 지금은 메모리 저널 <code>InMemoryJournal</code>입니다.</td></tr>
+<tr><th scope="row">3</th><td><code>_internal</code></td><td>상태를 가진 실행 엔진: 중재 커널, 승인 원장, 영수증 권한과 공개 게이트, 정책 홀더, 실행 식별과 수명주기, 효과 디스패치. 어느 릴리스에서든 바뀔 수 있습니다.</td></tr>
+<tr><th scope="row">4</th><td><code>contracts</code>, <code>sdk</code></td><td>팩이 함께 쓰는 값 계약과 런타임: <code>Runtime</code>, <code>Context</code>, 데코레이터, <code>OutputGate</code>, 스트리밍, 백엔드.</td></tr>
+<tr><th scope="row">5</th><td><code>blocks</code>, <code>bridge</code>, <code>ext</code></td><td>표준 블록, SDK·HTTP 브리지, 저장소, 감사 싱크, 신뢰 도구, 프레임워크 연동.</td></tr>
+<tr><th scope="row">6</th><td><code>devtools</code>, <code>recipes</code></td><td>매니페스트와 개발 도구, 블록을 조합한 레시피.</td></tr>
+<tr><th scope="row">7</th><td><code>app</code></td><td>대부분의 애플리케이션이 쓰는 조립 API: <code>App</code>, <code>Module</code>, <code>Pack</code>.</td></tr>
+<tr><th scope="row">8</th><td><code>cli</code></td><td><code>motif-agent</code> 명령.</td></tr>
 </tbody></table>
 <p><code>motif.packs</code> 아래 팩은 이 모든 층 위에 있고, 코어를 <code>contracts</code>, <code>sdk</code>, <code>blocks</code>, <code>bridge</code>, <code>Pack</code>으로만 import합니다. 코어는 팩을 import하지 않습니다. 어떤 모듈이 지원되는 계약인지는 별개의 문제이며, <a href="#stability">API 안정성</a>의 등급이 정합니다.</p>
 

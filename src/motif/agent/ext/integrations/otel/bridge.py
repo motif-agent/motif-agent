@@ -6,8 +6,6 @@ from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.core.checks import require_count
 from motif.agent.ext.integrations.otel import _scope
 from motif.agent.ext.integrations.otel.loader import load_api
 from motif.agent.ext.integrations.otel.mapping import (
@@ -39,6 +37,8 @@ from motif.agent.ext.integrations.otel.mapping import (
     span_name,
 )
 from motif.agent.ext.redaction import observable
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
+from motif.agent.kernel.checks import require_count
 from motif.agent.sdk.audit.emitter import RUN_END_EVENTS, FailureTally
 
 if TYPE_CHECKING:

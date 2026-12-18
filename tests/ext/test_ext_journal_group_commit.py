@@ -11,18 +11,14 @@ from typing import Any
 import pytest
 
 from forking_support import FORKING, in_forked_child
-from motif.agent.core.digest import canonical_json, digest_of_bytes, snapshot_of
-from motif.agent.core.effects.errors import (
-    EffectAlreadyRecorded,
-    IllegalTransition,
-    JournalUnavailable,
+from motif.agent._internal.runtime.effects.managed import ManagedEffect
+from motif.agent._internal.runtime.mediation import Kernel
+from motif.agent._internal.runtime.runs.offload import (
+    SerialThread,
+    WorkAbandoned,
+    serial_thread_for,
 )
-from motif.agent.core.effects.journal import EffectMeta, JournalWrite
-from motif.agent.core.effects.managed import ManagedEffect
-from motif.agent.core.effects.state import EffectState, RecoveryMode
-from motif.agent.core.mediation.kernel import Kernel, Operation, OperationKind
-from motif.agent.core.runs.offload import SerialThread, WorkAbandoned, serial_thread_for
-from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
 from motif.agent.ext.storage.anchor import FileHeadAnchor
 from motif.agent.ext.storage.chainlog import AnchorStatus
 from motif.agent.ext.storage.errors import (
@@ -33,6 +29,15 @@ from motif.agent.ext.storage.errors import (
 )
 from motif.agent.ext.storage.journal import FileEffectJournal
 from motif.agent.ext.storage.ledger import FileRecordingLedger
+from motif.agent.kernel.digest import canonical_json, digest_of_bytes, snapshot_of
+from motif.agent.kernel.effects.errors import (
+    EffectAlreadyRecorded,
+    IllegalTransition,
+    JournalUnavailable,
+)
+from motif.agent.kernel.effects.state import EffectState, RecoveryMode
+from motif.agent.kernel.operation import Operation, OperationKind
+from motif.agent.ports.journal import EffectMeta, JournalWrite
 from motif.agent.sdk.execution.development import VirtualClock
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from waiting import run_ready_tasks
@@ -144,8 +149,8 @@ def test_only_the_refused_writes_of_a_batch_fail(tmp_path: Path) -> None:
         type(None),
         IllegalTransition,
     ]
-    assert str(outcomes[1]) == "core/effects/memory.py: effect: 'same' already has a record"
-    assert str(outcomes[2]) == "core/effects/memory.py: effect: 'old' already has a record"
+    assert str(outcomes[1]) == "adapters/journal/memory.py: effect: 'same' already has a record"
+    assert str(outcomes[2]) == "adapters/journal/memory.py: effect: 'old' already has a record"
     assert "'same' cannot go from intent_recorded to dispatched" in str(outcomes[3])
     assert "'old' cannot go from dispatched to authorized" in str(outcomes[7])
     assert journal.history("same") == (EffectState.INTENT_RECORDED,)
@@ -579,7 +584,9 @@ async def test_grouped_calls_respect_the_limit_and_fail_together() -> None:
     work.short = True
     with pytest.raises(RuntimeError, match="0 outcomes returned for 1 items"):
         await thread.call_grouped(work.many, "k")
-    with pytest.raises(ValueError, match="core/runs/offload.py: limit: must be at least 1"):
+    with pytest.raises(
+        ValueError, match="_internal/runtime/runs/offload.py: limit: must be at least 1"
+    ):
         await thread.call_grouped(work.many, "k", limit=0)
 
 

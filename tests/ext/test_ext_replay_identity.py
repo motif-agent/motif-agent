@@ -6,9 +6,6 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.digest import canonical_json, digest_of_bytes
-from motif.agent.core.mediation.kernel import Operation, OperationKind
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.ext.replay.recording import (
     FileRecordVault,
     Recorder,
@@ -18,6 +15,9 @@ from motif.agent.ext.replay.recording import (
     Replayer,
     ReplayMiss,
 )
+from motif.agent.kernel.digest import canonical_json, digest_of_bytes
+from motif.agent.kernel.operation import Operation, OperationKind
+from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
 
 T0 = datetime(2026, 5, 1, tzinfo=UTC)
 READERS = frozenset({"replay"})

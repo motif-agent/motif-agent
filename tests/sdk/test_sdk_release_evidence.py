@@ -7,28 +7,23 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.assurance.evidence import EvidenceStatus
-from motif.agent.core.assurance.receipt import (
+from motif.agent._internal.runtime.receipts import ReceiptAuthority
+from motif.agent._internal.runtime.release import ReleaseGate
+from motif.agent._internal.runtime.runs.run_identity import OpenRuns
+from motif.agent.kernel.digest import Snapshot, snapshot_of
+from motif.agent.kernel.evidence import EvidenceStatus
+from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.kernel.receipts import (
     EMPTY_CONTEXT,
     Receipt,
-    ReceiptAuthority,
     ReceiptState,
     Verdict,
-    VerificationCalls,
     context_digest_of,
     signed_receipt_bytes,
 )
-from motif.agent.core.assurance.release import (
-    ReleaseDecision,
-    ReleaseGate,
-    ReleasePolicy,
-    ReleaseResult,
-    Requirement,
-)
-from motif.agent.core.digest import Snapshot, snapshot_of
-from motif.agent.core.policy.layers import PolicyLayer
-from motif.agent.core.runs.run_identity import OpenRuns
-from motif.agent.core.signing import HmacVerifier
+from motif.agent.kernel.release import ReleaseDecision, ReleasePolicy, ReleaseResult, Requirement
+from motif.agent.kernel.signing import HmacVerifier
+from motif.agent.ports.verification import VerificationCalls
 from motif.agent.sdk import (
     Context,
     OutputGate,

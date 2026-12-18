@@ -7,7 +7,6 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
-from motif.agent.core.checks import require_count
 from motif.agent.ext.integrations.otel import _scope
 from motif.agent.ext.integrations.otel.loader import load_api
 from motif.agent.ext.integrations.otel.mapping import (
@@ -16,6 +15,7 @@ from motif.agent.ext.integrations.otel.mapping import (
     OUTPUT_ATTRIBUTE,
 )
 from motif.agent.ext.redaction import Redactor, observable
+from motif.agent.kernel.checks import require_count
 from motif.agent.sdk.audit.emitter import FailureTally
 
 if TYPE_CHECKING:

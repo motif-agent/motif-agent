@@ -6,8 +6,8 @@ import pytest
 
 from app_support import Recorded, secure_kwargs, security_for
 from motif.agent import App
-from motif.agent.core.assurance.registry import AssuranceRegistry
-from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent.adapters.journal.memory import InMemoryJournal
+from motif.agent.kernel.dimensions import AssuranceRegistry
 from motif.agent.sdk import Runtime, SdkWarning
 from motif.agent.sdk.security.config import SecurityConfigurationError, require_secure_posture
 

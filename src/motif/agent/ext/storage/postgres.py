@@ -7,23 +7,24 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from motif.agent.core.checks import require_count, require_nonempty_text
-from motif.agent.core.effects.errors import (
+from motif.agent._internal.runtime.runs import forking
+from motif.agent.ext import forked_connections
+from motif.agent.kernel.checks import require_count, require_nonempty_text
+from motif.agent.kernel.effects.errors import (
     EffectAlreadyRecorded,
     IllegalTransition,
     JournalUnavailable,
 )
-from motif.agent.core.effects.ids import GENERATION_SEPARATOR, call_run_key, generation_id
-from motif.agent.core.effects.journal import EffectMeta, require_legal_transition
-from motif.agent.core.effects.state import (
+from motif.agent.kernel.effects.ids import GENERATION_SEPARATOR, call_run_key, generation_id
+from motif.agent.kernel.effects.state import (
     DISCARDABLE_CALL_STATES,
     UNFINISHED_STATES,
     EffectState,
     RecoveryMode,
 )
-from motif.agent.core.mediation.kernel import OperationKind
-from motif.agent.core.runs import forking
-from motif.agent.ext import forked_connections
+from motif.agent.kernel.effects.transitions import require_legal_transition
+from motif.agent.kernel.operation import OperationKind
+from motif.agent.ports.journal import EffectMeta
 from motif.agent.sdk.errors import install_hint
 
 MODULE = "ext/storage/postgres.py"

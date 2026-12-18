@@ -2,7 +2,7 @@ from collections.abc import Sequence
 
 from motif.agent.blocks.context.service import Measure, Packed, packed
 from motif.agent.blocks.repository.search import Document
-from motif.agent.core.checks import is_count, require_count
+from motif.agent.kernel.checks import is_count, require_count
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/context/block.py"

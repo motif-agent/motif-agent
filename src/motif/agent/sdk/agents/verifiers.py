@@ -3,13 +3,9 @@ import inspect
 from collections.abc import Awaitable, Callable
 from typing import Any, cast
 
-from motif.agent.core.assurance.receipt import (
-    Diagnostic,
-    Verdict,
-    VerificationCalls,
-    VerificationResult,
-)
-from motif.agent.core.digest import Snapshot
+from motif.agent.kernel.digest import Snapshot
+from motif.agent.kernel.receipts import Diagnostic, Verdict, VerificationResult
+from motif.agent.ports.verification import VerificationCalls
 from motif.agent.sdk.agents.nodes import NodeKind, NodeSpec, location_of, mark_node, node_id_of
 from motif.agent.sdk.agents.verifier_shape import is_mediated
 from motif.agent.sdk.errors import SdkError

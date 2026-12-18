@@ -7,7 +7,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
 
-from motif.agent.core.mediation.kernel import OperationKind, Route
+from motif.agent.kernel.operation import OperationKind, Route
 from motif.agent.sdk.agents.nodes import NodeKind, NodeSpec, node_spec_of, route_text
 from motif.agent.sdk.execution.runtime import Runtime
 

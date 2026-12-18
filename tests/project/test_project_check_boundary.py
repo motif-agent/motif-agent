@@ -289,7 +289,7 @@ def test_a_run_time_import_must_name_its_module(source: str) -> None:
 @pytest.mark.parametrize(
     ("path", "source", "target"),
     [
-        (checker.CORE / "core" / "example.py", 'import_module("motif.agent.app")', "app"),
+        (checker.CORE / "kernel" / "example.py", 'import_module("motif.agent.app")', "app"),
         (checker.CORE / "blocks" / "example.py", '__import__("motif.agent.cli.commands")', "cli"),
     ],
 )
@@ -460,7 +460,7 @@ def layer_problems_in(source: str, path: Path) -> tuple[list[str], set[tuple[str
 @pytest.mark.parametrize(
     ("path", "source"),
     [
-        (checker.CORE / "core" / "example.py", "from motif.agent.sdk import Context\n"),
+        (checker.CORE / "kernel" / "example.py", "from motif.agent.sdk import Context\n"),
         (checker.CORE / "sdk" / "example.py", "import motif.agent.app.pack\n"),
         (checker.CORE / "blocks" / "example.py", "from motif.agent.ext.replay import Vault\n"),
         (checker.CORE / "ext" / "example.py", "from motif.agent.cli.commands import main\n"),
@@ -479,7 +479,7 @@ def test_a_part_of_the_core_does_not_import_its_own_or_a_higher_layer(
     [
         (
             checker.CORE / "sdk" / "example.py",
-            "from motif.agent.core.effects.state import EffectState\n",
+            "from motif.agent.kernel.effects.state import EffectState\n",
         ),
         (checker.CORE / "app" / "example.py", "from motif.agent.devtools.app import AgentApp\n"),
         (checker.CORE / "blocks" / "pii" / "example.py", "from motif.agent.blocks import common\n"),
@@ -560,8 +560,11 @@ PACK_TEST_FILE = ROOT / "packs" / "language" / "ko" / "tests" / "test_example.py
 @pytest.mark.parametrize(
     ("source", "target"),
     [
-        ("from motif.agent.core.values import json_value", "motif.agent.core.values.json_value"),
-        ("import motif.agent.core.digest", "motif.agent.core.digest"),
+        (
+            "from motif.agent.kernel.values import json_value",
+            "motif.agent.kernel.values.json_value",
+        ),
+        ("import motif.agent.kernel.digest", "motif.agent.kernel.digest"),
         ("from motif.agent import App", "motif.agent.App"),
         ("from motif.agent.app.pack import find_packs", "motif.agent.app.pack.find_packs"),
         ("from motif.agent.ext.fileio import read_bytes", "motif.agent.ext.fileio.read_bytes"),
@@ -686,3 +689,43 @@ def test_a_pack_outside_the_integration_group_runs_each_tool_call_apart(
     found = list(checker.tool_scope_problems(PACK_FILE, ast.parse(source), "ko"))
     assert len(found) == reported
     assert all("key_scope='call'" in problem for problem in found)
+
+
+@pytest.mark.parametrize(
+    ("path", "source"),
+    [
+        (checker.CORE / "kernel" / "example.py", "import threading\n"),
+        (checker.CORE / "kernel" / "effects" / "example.py", "from time import monotonic\n"),
+        (checker.CORE / "ports" / "example.py", "import asyncio\n"),
+        (checker.CORE / "kernel" / "example.py", "data = open('x').read()\n"),
+    ],
+)
+def test_kernel_and_ports_stay_pure(path: Path, source: str) -> None:
+    [reported] = checker.purity_problems(path, ast.parse(source))
+    assert reported.endswith(checker.PURE_RULE)
+
+
+@pytest.mark.parametrize(
+    ("path", "source"),
+    [
+        (checker.CORE / "kernel" / "example.py", "from datetime import datetime\n"),
+        (checker.CORE / "sdk" / "example.py", "import threading\n"),
+        (checker.CORE / "_internal" / "assembly.py", "import motif.agent.adapters.journal\n"),
+        (checker.CORE / "_internal" / "runtime" / "x.py", "from motif.agent import ports\n"),
+    ],
+)
+def test_purity_leaves_other_imports_alone(path: Path, source: str) -> None:
+    assert list(checker.purity_problems(path, ast.parse(source))) == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import motif.agent.adapters\n",
+        "from motif.agent.adapters.journal.memory import InMemoryJournal\n",
+    ],
+)
+def test_the_runtime_imports_no_adapter(source: str) -> None:
+    path = checker.CORE / "_internal" / "runtime" / "example.py"
+    [reported] = checker.purity_problems(path, ast.parse(source))
+    assert reported.endswith(checker.RUNTIME_RULE)

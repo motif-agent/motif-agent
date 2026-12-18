@@ -1,4 +1,4 @@
-from motif.agent.core.effects.state import EffectState
+from motif.agent.kernel.effects.state import EffectState
 from motif.agent.sdk.audit.emitter import AuditWriteFailed
 from motif.agent.sdk.errors import EffectError, recorded_certainty
 

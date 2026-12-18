@@ -3,8 +3,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.ext.audit.jsonl import read_audit_log
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
 
 MODULE = "devtools/trace.py"
 

@@ -4,7 +4,7 @@ from typing import Any
 
 from motif.agent.blocks.common import BlockInvalid
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, read_within_attempts
-from motif.agent.core.checks import require_nonempty_text
+from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.sdk import Context
 
 MODULE = "blocks/generate/service.py"

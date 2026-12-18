@@ -9,10 +9,6 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Protocol
 
-from motif.agent.core.checks import require_count, require_nonempty_text
-from motif.agent.core.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
-from motif.agent.core.mediation.kernel import Adapter, Operation, Route
-from motif.agent.core.runs.clock import Clock
 from motif.agent.ext.fileio import (
     OWNER_ONLY_DIRECTORY,
     NotOwnFile,
@@ -22,6 +18,10 @@ from motif.agent.ext.fileio import (
     replace_file,
 )
 from motif.agent.ext.redaction import redacted, withheld
+from motif.agent.kernel.checks import require_count, require_nonempty_text
+from motif.agent.kernel.clock import Clock
+from motif.agent.kernel.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
+from motif.agent.kernel.operation import Adapter, Operation, Route
 
 MODULE = "ext/replay/recording.py"
 

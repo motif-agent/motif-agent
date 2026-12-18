@@ -4,19 +4,22 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Self
 
-from motif.agent.core.assurance.receipt import Diagnostic, DiagnosticRecords, Verifier
-from motif.agent.core.assurance.registry import AssuranceRegistry
-from motif.agent.core.assurance.release import ReleaseGate, ReleasePolicy
-from motif.agent.core.audit import AsyncAuditSink, AuditSink, EventObserver, TraceLink
-from motif.agent.core.effects.journal import EffectJournal
-from motif.agent.core.effects.managed import ManagedEffect
-from motif.agent.core.effects.state import EffectState, RecoveryMode
-from motif.agent.core.mediation.kernel import Adapter, Route, Rule
-from motif.agent.core.mediation.labels import Declassifier, Destination, SecurityLabel
-from motif.agent.core.mediation.principal import PrincipalContext
-from motif.agent.core.policy.layers import PolicyLayer
-from motif.agent.core.runs.clock import Clock, wall_clock
-from motif.agent.core.runs.run_identity import OpenRuns, RunSequence
+from motif.agent._internal.runtime.clock import wall_clock
+from motif.agent._internal.runtime.effects.managed import ManagedEffect
+from motif.agent._internal.runtime.release import ReleaseGate
+from motif.agent._internal.runtime.runs.run_identity import OpenRuns, RunSequence
+from motif.agent.kernel.clock import Clock
+from motif.agent.kernel.dimensions import AssuranceRegistry
+from motif.agent.kernel.effects.state import EffectState, RecoveryMode
+from motif.agent.kernel.labels import Declassifier, Destination, SecurityLabel
+from motif.agent.kernel.operation import Adapter, Route, Rule
+from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.kernel.principal import PrincipalContext
+from motif.agent.kernel.receipts import Diagnostic
+from motif.agent.kernel.release import ReleasePolicy
+from motif.agent.ports.audit import AsyncAuditSink, AuditSink, EventObserver, TraceLink
+from motif.agent.ports.journal import EffectJournal
+from motif.agent.ports.verification import DiagnosticRecords, Verifier
 from motif.agent.sdk.agents.policy_scope import PolicyScopeMode
 from motif.agent.sdk.audit.emitter import AuditEmitter
 from motif.agent.sdk.audit.observation import ResultObserver

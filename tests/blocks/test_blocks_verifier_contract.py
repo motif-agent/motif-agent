@@ -34,7 +34,7 @@ from motif.agent.blocks.reconcile.service import reconciled
 from motif.agent.blocks.repository.master import MasterProvider, MasterQuery, MasterRecord
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
-from motif.agent.core.values import json_value
+from motif.agent.kernel.values import json_value
 from motif.agent.sdk import Verdict
 
 BLOCKS = motif.agent.blocks.__name__

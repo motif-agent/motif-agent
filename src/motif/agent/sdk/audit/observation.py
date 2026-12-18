@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
 
-from motif.agent.core.checks import require_nonempty_text
+from motif.agent.kernel.checks import require_nonempty_text
 
 MODULE = "sdk/audit/observation.py"
 

@@ -11,13 +11,6 @@ from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel
 
 from block_fakes import running
-from motif.agent.core.digest import UnverifiableValue
-from motif.agent.core.effects.errors import DefinitelyNotExecuted
-from motif.agent.core.effects.ids import EffectIds
-from motif.agent.core.effects.outcome import EffectOutcome
-from motif.agent.core.effects.state import EffectState
-from motif.agent.core.mediation.kernel import MODEL_ACTION, Operation, OperationKind
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.ext.integrations.langchain import (
     LangChainModel,
     LangChainTool,
@@ -25,6 +18,13 @@ from motif.agent.ext.integrations.langchain import (
     chat_model_adapter,
     tool_adapter,
 )
+from motif.agent.kernel.digest import UnverifiableValue
+from motif.agent.kernel.effects.errors import DefinitelyNotExecuted
+from motif.agent.kernel.effects.ids import EffectIds
+from motif.agent.kernel.effects.outcome import EffectOutcome
+from motif.agent.kernel.effects.state import EffectState
+from motif.agent.kernel.operation import MODEL_ACTION, Operation, OperationKind
+from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
 from motif.agent.recipes.tool_execution import run_tool
 from motif.agent.sdk import Context as SdkContext
 from motif.agent.sdk import block

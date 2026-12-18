@@ -4,31 +4,24 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
-from motif.agent.core.assurance.receipt import (
-    DiagnosticRecords,
-    ReceiptAuthority,
-    Verifier,
-    declared_evidence_use,
-)
-from motif.agent.core.assurance.registry import AssuranceRegistry
-from motif.agent.core.assurance.release import ReleaseGate
-from motif.agent.core.digest import canonical_json, snapshot_of
-from motif.agent.core.effects.managed import ManagedEffect
-from motif.agent.core.effects.state import RecoveryMode
-from motif.agent.core.mediation.kernel import Adapter, Kernel, Operation, OperationKind, Route, Rule
-from motif.agent.core.mediation.labels import (
-    Declassifier,
-    Destination,
-    DisclosureRule,
-    LabelAuthority,
-    LabelTracker,
-    SecurityLabel,
-)
-from motif.agent.core.policy.codec import layer_to_json
-from motif.agent.core.policy.layers import PolicyLayer
-from motif.agent.core.runs.clock import Clock, wall_clock
-from motif.agent.core.runs.run_identity import OpenRuns, RunSequence
-from motif.agent.core.signing import HmacVerifier, SignatureVerifier, Signer
+from motif.agent._internal.runtime.clock import wall_clock
+from motif.agent._internal.runtime.effects.managed import ManagedEffect
+from motif.agent._internal.runtime.labels import DisclosureRule, LabelAuthority, LabelTracker
+from motif.agent._internal.runtime.mediation import Kernel
+from motif.agent._internal.runtime.receipts import ReceiptAuthority
+from motif.agent._internal.runtime.release import ReleaseGate
+from motif.agent._internal.runtime.runs.run_identity import OpenRuns, RunSequence
+from motif.agent.kernel.clock import Clock
+from motif.agent.kernel.digest import canonical_json, snapshot_of
+from motif.agent.kernel.dimensions import AssuranceRegistry
+from motif.agent.kernel.effects.state import RecoveryMode
+from motif.agent.kernel.labels import Declassifier, Destination, SecurityLabel
+from motif.agent.kernel.operation import Adapter, Operation, OperationKind, Route, Rule
+from motif.agent.kernel.policy.codec import layer_to_json
+from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.kernel.receipts import declared_evidence_use
+from motif.agent.kernel.signing import HmacVerifier, SignatureVerifier, Signer
+from motif.agent.ports.verification import DiagnosticRecords, Verifier
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of, route_text
 from motif.agent.sdk.agents.policy_scope import (
     AgentPolicyScope,

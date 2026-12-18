@@ -4,8 +4,8 @@ from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
 from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid, invoke_provider
-from motif.agent.core.checks import require_nonempty_text
-from motif.agent.core.values import json_value
+from motif.agent.kernel.checks import require_nonempty_text
+from motif.agent.kernel.values import json_value
 from motif.agent.sdk import Context, OperationKind, VerificationCalls
 
 MODULE = "blocks/repository/master.py"

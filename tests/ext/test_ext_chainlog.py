@@ -4,17 +4,17 @@ from pathlib import Path
 
 import pytest
 
-from motif.agent.core.effects.journal import EffectMeta, journal_traits
-from motif.agent.core.effects.state import EffectState, RecoveryMode
-from motif.agent.core.mediation.kernel import OperationKind
-from motif.agent.core.mediation.principal import AdmitRefusal
-from motif.agent.core.state_log import StateMode
+from motif.agent._internal.runtime.state_log import StateMode
 from motif.agent.ext.replay.guard import FileReplayGuard, ReplayStateInvalid
 from motif.agent.ext.storage.anchor import FileHeadAnchor
 from motif.agent.ext.storage.chainlog import AnchorFault, AnchorStatus, record_opening
 from motif.agent.ext.storage.errors import AnchorMissing, JournalCorrupt
 from motif.agent.ext.storage.journal import FileEffectJournal
 from motif.agent.ext.storage.state_log import FileStateLog, StateLogCorrupt, state_log_anchor_fault
+from motif.agent.kernel.effects.state import EffectState, RecoveryMode
+from motif.agent.kernel.operation import OperationKind
+from motif.agent.kernel.principal import AdmitRefusal
+from motif.agent.ports.journal import EffectMeta, journal_traits
 
 KEY = b"k" * 32
 META = EffectMeta((OperationKind.TOOL_CALL, "r", "a"), "0" * 64, RecoveryMode.NONE)

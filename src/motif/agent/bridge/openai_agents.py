@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from motif.agent.bridge.http import client
 from motif.agent.bridge.tools import MediatedContext, MediatedTool, ToolNames, described_tools
-from motif.agent.core.digest import strict_json
+from motif.agent.kernel.digest import strict_json
 from motif.agent.sdk.errors import install_hint
 
 MODULE = "bridge/openai_agents.py"

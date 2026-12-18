@@ -7,7 +7,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from hypothesis_support import examples
-from motif.agent.core.digest import (
+from motif.agent.kernel.digest import (
     MAX_JSON_DEPTH,
     JsonRefused,
     UnverifiableValue,
@@ -15,7 +15,7 @@ from motif.agent.core.digest import (
     exact_json,
     strict_json,
 )
-from motif.agent.core.values import json_value
+from motif.agent.kernel.values import json_value
 
 JSON = st.recursive(
     st.none()
@@ -143,7 +143,7 @@ def test_json_value_converts_or_refuses_with_a_type_error(value: Any) -> None:
     try:
         converted = json_value(value)
     except TypeError as refusal:
-        assert str(refusal).startswith("core/values.py: value")
+        assert str(refusal).startswith("kernel/values.py: value")
         return
     assert json_value(converted) == converted
 

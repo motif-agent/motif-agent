@@ -6,11 +6,11 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Literal, Protocol
 
-from motif.agent.core.checks import require_nonempty_text
-from motif.agent.core.digest import canonical_bytes, strict_json
-from motif.agent.core.effects.outcome import MediatedContext as MediatedContext
-from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
-from motif.agent.core.values import json_value
+from motif.agent.kernel.checks import require_nonempty_text
+from motif.agent.kernel.digest import canonical_bytes, strict_json
+from motif.agent.kernel.effects.outcome import MediatedContext as MediatedContext
+from motif.agent.kernel.operation import Adapter, Operation, OperationKind, Route
+from motif.agent.kernel.values import json_value
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import encode
 from motif.agent.sdk.schema import parameters_schema

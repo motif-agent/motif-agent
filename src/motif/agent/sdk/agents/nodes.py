@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from motif.agent.core.mediation.kernel import Route
-from motif.agent.core.mediation.permission_value import Permission
+from motif.agent.kernel.operation import Route
+from motif.agent.kernel.permission_value import Permission
 from motif.agent.sdk.errors import SdkError
 
 NODE_SPEC_ATTRIBUTE = "__agent_node__"

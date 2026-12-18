@@ -6,9 +6,9 @@ from datetime import datetime
 from types import ModuleType
 from typing import TYPE_CHECKING, cast
 
-from motif.agent.core.checks import is_nonempty_text, require_nonempty_text
-from motif.agent.core.runs.clock import Clock
-from motif.agent.core.signing import FIXED_KEY_STATE
+from motif.agent.kernel.checks import is_nonempty_text, require_nonempty_text
+from motif.agent.kernel.clock import Clock
+from motif.agent.kernel.signing import FIXED_KEY_STATE
 from motif.agent.sdk.errors import install_hint
 
 MODULE = "ext/trust/asymmetric.py"

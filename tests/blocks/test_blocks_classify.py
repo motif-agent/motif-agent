@@ -14,7 +14,7 @@ from motif.agent.blocks.classify import (
 )
 from motif.agent.blocks.common import MAX_TEXT_CHARS
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.kernel.operation import MediationDenied
 from motif.agent.sdk import Verdict
 
 LABELS = (Label("refund", "money back"), Label("delivery"), Label("other"))

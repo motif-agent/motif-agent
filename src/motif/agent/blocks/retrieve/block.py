@@ -9,7 +9,7 @@ from motif.agent.blocks.repository.search import (
     search_documents,
 )
 from motif.agent.blocks.retrieve.service import scoring_at_least
-from motif.agent.core.checks import require_count, require_nonempty_text
+from motif.agent.kernel.checks import require_count, require_nonempty_text
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/retrieve/block.py"

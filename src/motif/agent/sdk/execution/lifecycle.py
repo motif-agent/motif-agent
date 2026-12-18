@@ -4,7 +4,13 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
-from motif.agent.core.runs.run_lifecycle import RunEvent, RunPhase, RunSnapshot, apply, initial
+from motif.agent._internal.runtime.runs.run_lifecycle import (
+    RunEvent,
+    RunPhase,
+    RunSnapshot,
+    apply,
+    initial,
+)
 from motif.agent.sdk.errors import SdkError
 
 MODULE = "sdk/execution/lifecycle.py"

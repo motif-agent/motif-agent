@@ -3,7 +3,7 @@ from typing import Any, cast
 import pytest
 
 from motif.agent import App, Module
-from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.kernel.operation import MediationDenied
 from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, SdkError
 from motif.agent.sdk.agents.nodes import node_spec_of
 

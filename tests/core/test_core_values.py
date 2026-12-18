@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.core.values import Refused, json_object, json_value
+from motif.agent.kernel.values import Refused, json_object, json_value
 
 
 def test_json_object_returns_the_object_form() -> None:
@@ -11,7 +11,7 @@ def test_json_object_returns_the_object_form() -> None:
 
 
 def test_json_object_refuses_a_value_without_an_object_form() -> None:
-    with pytest.raises(TypeError, match=r"core/values.py: value: list has no JSON object form"):
+    with pytest.raises(TypeError, match=r"kernel/values.py: value: list has no JSON object form"):
         json_object([1])
 
 
@@ -25,11 +25,11 @@ def test_a_refused_dataclass_field_is_named_by_its_path() -> None:
         inner: Inner
 
     with pytest.raises(
-        TypeError, match=r"^core/values.py: value\.inner\.raw: bytes has no JSON form$"
+        TypeError, match=r"^kernel/values.py: value\.inner\.raw: bytes has no JSON form$"
     ):
         json_value(Outer(Inner(b"x")))
     with pytest.raises(
-        TypeError, match=r"^core/values.py: value: a set must hold mutually comparable items$"
+        TypeError, match=r"^kernel/values.py: value: a set must hold mutually comparable items$"
     ):
         json_value({1, "a"})
 

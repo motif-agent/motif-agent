@@ -13,8 +13,8 @@ from motif.agent.bridge.tools import (
     described_tools,
     tool_names,
 )
-from motif.agent.core.checks import require_nonempty_text
-from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.kernel.checks import require_nonempty_text
+from motif.agent.kernel.operation import MediationDenied
 
 MODULE = "bridge/claude_agent.py"
 PRE_TOOL_USE = "PreToolUse"

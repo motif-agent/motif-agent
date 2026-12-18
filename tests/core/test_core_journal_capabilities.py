@@ -3,14 +3,15 @@ from pathlib import Path
 
 import pytest
 
-from motif.agent.core.effects.errors import RetryNotSafe
-from motif.agent.core.effects.journal import EffectJournal, EffectMeta
-from motif.agent.core.effects.managed import JournalCapabilityWarning, ManagedEffect
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.effects.state import EffectState, RecoveryMode
-from motif.agent.core.mediation.kernel import Kernel, OperationKind
+from motif.agent._internal.runtime.effects.managed import JournalCapabilityWarning, ManagedEffect
+from motif.agent._internal.runtime.mediation import Kernel
+from motif.agent.adapters.journal.memory import InMemoryJournal
 from motif.agent.ext.storage.journal import FileEffectJournal
 from motif.agent.ext.storage.postgres import PostgresEffectJournal
+from motif.agent.kernel.effects.errors import RetryNotSafe
+from motif.agent.kernel.effects.state import EffectState, RecoveryMode
+from motif.agent.kernel.operation import OperationKind
+from motif.agent.ports.journal import EffectJournal, EffectMeta
 from motif.agent.sdk.security.assembly import ClosedEffectJournal
 
 S = EffectState

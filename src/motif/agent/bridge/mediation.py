@@ -12,9 +12,9 @@ from motif.agent.bridge.contract import (
     holding,
     without_token,
 )
-from motif.agent.core.digest import strict_json
-from motif.agent.core.effects.outcome import MediatedContext
-from motif.agent.core.mediation.kernel import Route
+from motif.agent.kernel.digest import strict_json
+from motif.agent.kernel.effects.outcome import MediatedContext
+from motif.agent.kernel.operation import Route
 
 REQUEST_TOKEN_BYTES = 16
 DEFAULT_MEDIATED_BYTES = 32 * 1024 * 1024

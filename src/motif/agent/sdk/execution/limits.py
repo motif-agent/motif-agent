@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 
-from motif.agent.core.assurance.receipt import DEFAULT_MAX_EVIDENCE_RECORDS
-from motif.agent.core.checks import require_count
-from motif.agent.core.mediation.kernel import DEFAULT_MAX_OUTSTANDING_PERMITS
+from motif.agent._internal.runtime.mediation import DEFAULT_MAX_OUTSTANDING_PERMITS
+from motif.agent._internal.runtime.receipts import DEFAULT_MAX_EVIDENCE_RECORDS
+from motif.agent.kernel.checks import require_count
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.scopes import DEFAULT_MAX_RELEASE_RECORDS
 

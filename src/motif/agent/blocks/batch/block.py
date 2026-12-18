@@ -18,8 +18,8 @@ from motif.agent.blocks.common import (
     require_bounded_count,
 )
 from motif.agent.blocks.repository.model import ModelProvider
-from motif.agent.core.checks import require_count
-from motif.agent.core.digest import canonical_json
+from motif.agent.kernel.checks import require_count
+from motif.agent.kernel.digest import canonical_json
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/batch/block.py"

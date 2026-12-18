@@ -5,7 +5,7 @@ from motif.agent.blocks.answer.service import ANSWER_PROMPT, Answer, answer_by_m
 from motif.agent.blocks.common import MAX_TEXT_CHARS, require_bounded_count, require_bounded_text
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.repository.search import Document
-from motif.agent.core.checks import require_nonempty_text
+from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/answer/block.py"

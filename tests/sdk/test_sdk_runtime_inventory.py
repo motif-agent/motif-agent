@@ -2,8 +2,8 @@ from dataclasses import replace
 
 import pytest
 
-from motif.agent.core.effects.journal import journal_traits
-from motif.agent.core.mediation.kernel import Operation
+from motif.agent.kernel.operation import Operation
+from motif.agent.ports.journal import journal_traits
 from motif.agent.sdk import (
     OperationKind,
     PolicyLayer,

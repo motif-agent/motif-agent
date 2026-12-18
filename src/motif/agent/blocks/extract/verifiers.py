@@ -3,7 +3,7 @@ from typing import Any
 
 from motif.agent.blocks.citations import EvidenceConflict, evidence_documents, evidence_key
 from motif.agent.blocks.common import EVIDENCE_CONFLICT, EVIDENCE_MISSING, part_of
-from motif.agent.core.checks import is_count
+from motif.agent.kernel.checks import is_count
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 
 EVIDENCE_ID = "evidence_id"

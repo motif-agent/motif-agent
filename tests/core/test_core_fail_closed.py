@@ -6,12 +6,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.digest import JsonRefused, exact_json, snapshot_of, strict_json
-from motif.agent.core.effects.errors import JournalUnavailable
-from motif.agent.core.effects.managed import ManagedEffect
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.effects.state import EffectState
-from motif.agent.core.mediation.authorization import (
+from motif.agent._internal.runtime.authorization import (
     ApprovalError,
     ApprovalLedger,
     ApprovalRequirement,
@@ -19,30 +14,11 @@ from motif.agent.core.mediation.authorization import (
     Decision,
     grant_payload,
 )
-from motif.agent.core.mediation.environment import EnvironmentEvidence, EnvironmentVerifier
-from motif.agent.core.mediation.kernel import Kernel, MediationDenied, Operation, OperationKind
-from motif.agent.core.mediation.labels import (
-    ClassificationLevel,
-    DeclassificationGrant,
-    Declassifier,
-    LabelAuthority,
-    LabelError,
-    SecurityLabel,
-    declassification_payload,
-)
-from motif.agent.core.mediation.permission_value import Permission
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
-from motif.agent.core.mediation.reasons import RefusalReason
-from motif.agent.core.policy.bundle import (
-    BundleRejected,
-    BundleRejection,
-    PolicyBundle,
-    RelaxationApproval,
-)
-from motif.agent.core.policy.codec import decode_bundle, encode_bundle, signed_bytes
-from motif.agent.core.policy.holder import PolicyHolder
-from motif.agent.core.policy.layers import PolicyLayer
-from motif.agent.core.runs.run_identity import (
+from motif.agent._internal.runtime.effects.managed import ManagedEffect
+from motif.agent._internal.runtime.labels import LabelAuthority
+from motif.agent._internal.runtime.mediation import Kernel
+from motif.agent._internal.runtime.policy.holder import PolicyHolder
+from motif.agent._internal.runtime.runs.run_identity import (
     MAX_SEQUENCE,
     AdmittedRun,
     ExternalRunId,
@@ -50,10 +26,35 @@ from motif.agent.core.runs.run_identity import (
     RunIdentity,
     RunSequence,
 )
-from motif.agent.core.signing import HmacVerifier, hmac_tag
-from motif.agent.core.state_log import StateMode
-from motif.agent.core.text import shortened
+from motif.agent._internal.runtime.state_log import StateMode
+from motif.agent.adapters.journal.memory import InMemoryJournal
 from motif.agent.ext.storage.state_log import FileStateLog
+from motif.agent.kernel.digest import JsonRefused, exact_json, snapshot_of, strict_json
+from motif.agent.kernel.effects.errors import JournalUnavailable
+from motif.agent.kernel.effects.state import EffectState
+from motif.agent.kernel.environment import EnvironmentEvidence, EnvironmentVerifier
+from motif.agent.kernel.labels import (
+    ClassificationLevel,
+    DeclassificationGrant,
+    Declassifier,
+    LabelError,
+    SecurityLabel,
+    declassification_payload,
+)
+from motif.agent.kernel.operation import MediationDenied, Operation, OperationKind
+from motif.agent.kernel.permission_value import Permission
+from motif.agent.kernel.policy.bundle import (
+    BundleRejected,
+    BundleRejection,
+    PolicyBundle,
+    RelaxationApproval,
+)
+from motif.agent.kernel.policy.codec import decode_bundle, encode_bundle, signed_bytes
+from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
+from motif.agent.kernel.reasons import RefusalReason
+from motif.agent.kernel.signing import HmacVerifier, hmac_tag
+from motif.agent.kernel.text import shortened
 
 KEY = b"k" * 32
 START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -278,7 +279,7 @@ def test_a_revocation_the_log_cannot_hold_is_refused_before_it_fails_the_log(
         state_mode=StateMode.BOOTSTRAP,
     )
     holder.offer(bundle())
-    with pytest.raises(ValueError, match=f"core/policy/holder.py: revoke: {problem}"):
+    with pytest.raises(ValueError, match=f"_internal/runtime/policy/holder.py: revoke: {problem}"):
         holder.revoke(bundle_id, version)
     assert holder.pending_revocations == frozenset()
     holder.offer(bundle(2))

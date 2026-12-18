@@ -7,14 +7,14 @@ import pytest
 from fastapi import Depends, FastAPI
 
 from motif.agent import App
-from motif.agent.core.effects.errors import JournalUnavailable
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.effects.state import EffectState as S
-from motif.agent.core.mediation.permission import StaticDirectory, permissions_in_tenant
-from motif.agent.core.mediation.permission_value import Permission
-from motif.agent.core.mediation.principal import PrincipalRef, TenantId
+from motif.agent.adapters.journal.memory import InMemoryJournal
 from motif.agent.ext.integrations.fastapi import install, motif_context
 from motif.agent.ext.storage.journal import FileEffectJournal
+from motif.agent.kernel.effects.errors import JournalUnavailable
+from motif.agent.kernel.effects.state import EffectState as S
+from motif.agent.kernel.permission import StaticDirectory, permissions_in_tenant
+from motif.agent.kernel.permission_value import Permission
+from motif.agent.kernel.principal import PrincipalRef, TenantId
 from motif.agent.sdk import (
     Context,
     EffectIdConflict,

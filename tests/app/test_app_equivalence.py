@@ -4,8 +4,8 @@ from typing import Any
 
 from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwargs, security_for
 from motif.agent import App
-from motif.agent.core.digest import Snapshot
-from motif.agent.core.mediation.permission_value import Permission
+from motif.agent.kernel.digest import Snapshot
+from motif.agent.kernel.permission_value import Permission
 from motif.agent.sdk import (
     MODEL_ACTION,
     Context,

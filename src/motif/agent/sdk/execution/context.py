@@ -3,16 +3,16 @@ import re
 from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from typing import TYPE_CHECKING, Any, Concatenate, Self
 
-from motif.agent.core.assurance.receipt import Verdict
-from motif.agent.core.assurance.release import ReleasePolicy, ReleaseResult
-from motif.agent.core.checks import require_nonempty_text
-from motif.agent.core.digest import snapshot_of
-from motif.agent.core.effects.ids import EffectIds
-from motif.agent.core.effects.outcome import EffectOutcome
-from motif.agent.core.mediation.kernel import OperationKind
-from motif.agent.core.mediation.labels import LabelError, SecurityLabel, SignedLabel
-from motif.agent.core.mediation.principal import PrincipalContext
-from motif.agent.core.runs.run_identity import RunIdentity
+from motif.agent._internal.runtime.runs.run_identity import RunIdentity
+from motif.agent.kernel.checks import require_nonempty_text
+from motif.agent.kernel.digest import snapshot_of
+from motif.agent.kernel.effects.ids import EffectIds
+from motif.agent.kernel.effects.outcome import EffectOutcome
+from motif.agent.kernel.labels import LabelError, SecurityLabel, SignedLabel
+from motif.agent.kernel.operation import OperationKind
+from motif.agent.kernel.principal import PrincipalContext
+from motif.agent.kernel.receipts import Verdict
+from motif.agent.kernel.release import ReleasePolicy, ReleaseResult
 from motif.agent.sdk.agents.delegation import delegate_run
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution import effect_calls

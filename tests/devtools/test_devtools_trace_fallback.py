@@ -7,7 +7,6 @@ from typing import Any
 import pytest
 
 from motif.agent.cli.commands import main
-from motif.agent.core.audit import AuditEvent
 from motif.agent.devtools.audit_spans import audit_span_trace, trace_audit_as_spans
 from motif.agent.devtools.span_trace import (
     SpanNode,
@@ -17,6 +16,7 @@ from motif.agent.devtools.span_trace import (
     trace_spans,
 )
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
+from motif.agent.kernel.audit import AuditEvent
 from motif.agent.sdk.errors import ToolOutcomeUnconfirmed
 from otel_support import crashing, file_runtime, record_both
 

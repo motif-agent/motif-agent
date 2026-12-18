@@ -6,17 +6,17 @@ from pathlib import Path
 from types import TracebackType
 from typing import Self
 
-from motif.agent.core.audit import (
+from motif.agent._internal.runtime.runs import forking
+from motif.agent.ext import forked_connections
+from motif.agent.ext.fileio import group_or_other_access, open_or_create_owned, open_owned
+from motif.agent.kernel.audit import (
     AuditEvent,
     AuditRecordInvalid,
     AuditUnavailable,
     audit_event_from_record,
     audit_record,
 )
-from motif.agent.core.digest import canonical_json, strict_json
-from motif.agent.core.runs import forking
-from motif.agent.ext import forked_connections
-from motif.agent.ext.fileio import group_or_other_access, open_or_create_owned, open_owned
+from motif.agent.kernel.digest import canonical_json, strict_json
 
 MODULE = "ext/audit/sqlite.py"
 

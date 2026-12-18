@@ -1,9 +1,10 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from motif.agent.core.assurance.receipt import Verdict, Verifier, context_digest_of
-from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult, is_shortfall_reason
-from motif.agent.core.digest import Snapshot
+from motif.agent.kernel.digest import Snapshot
+from motif.agent.kernel.receipts import Verdict, context_digest_of
+from motif.agent.kernel.release import ReleaseDecision, ReleaseResult, is_shortfall_reason
+from motif.agent.ports.verification import Verifier
 from motif.agent.sdk.security.release_basis import ReleaseBasis
 
 RELEASE_TARGET = "release"

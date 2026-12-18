@@ -1,8 +1,8 @@
 import threading
 
-from motif.agent.core.effects.access import discard_settled_calls_off_loop
-from motif.agent.core.effects.journal import journal_traits
-from motif.agent.core.effects.memory import InMemoryJournal
+from motif.agent._internal.runtime.effects.access import discard_settled_calls_off_loop
+from motif.agent.adapters.journal.memory import InMemoryJournal
+from motif.agent.ports.journal import journal_traits
 
 
 class Blocking:

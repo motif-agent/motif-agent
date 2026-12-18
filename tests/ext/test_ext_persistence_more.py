@@ -10,11 +10,6 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.digest import canonical_json, digest_of_bytes
-from motif.agent.core.effects.errors import IllegalTransition
-from motif.agent.core.effects.journal import EffectMeta
-from motif.agent.core.effects.state import EffectState, RecoveryMode
-from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.ext.storage import chainlog
 from motif.agent.ext.storage.anchor import FileHeadAnchor
 from motif.agent.ext.storage.chainlog import GENESIS_HASH, Anchor, AnchorStatus
@@ -41,6 +36,11 @@ from motif.agent.ext.storage.state_log import (
     StateLogFailed,
     StateLogLocked,
 )
+from motif.agent.kernel.digest import canonical_json, digest_of_bytes
+from motif.agent.kernel.effects.errors import IllegalTransition
+from motif.agent.kernel.effects.state import EffectState, RecoveryMode
+from motif.agent.kernel.operation import OperationKind
+from motif.agent.ports.journal import EffectMeta
 
 KEY = b"k" * 32
 META = EffectMeta((OperationKind.TOOL_CALL, "crm", "update"), "a" * 64, RecoveryMode.STATUS_LOOKUP)
@@ -587,7 +587,7 @@ def test_state_log_anchor_failure_marks_the_log_failed(tmp_path: Path) -> None:
 
 
 def test_writes_from_several_threads_keep_one_valid_chain(tmp_path: Path) -> None:
-    from motif.agent.core.effects.journal import JournalWrite
+    from motif.agent.ports.journal import JournalWrite
 
     path = tmp_path / "journal.jsonl"
     journal = FileEffectJournal(path)

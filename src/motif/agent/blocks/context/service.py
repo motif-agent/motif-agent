@@ -4,7 +4,7 @@ from typing import Literal
 
 from motif.agent.blocks.citations import comparable_text
 from motif.agent.blocks.repository.search import Document
-from motif.agent.core.checks import is_count
+from motif.agent.kernel.checks import is_count
 
 MODULE = "blocks/context/service.py"
 

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 
 from motif.agent.contracts._checks import require_decimal, require_span
-from motif.agent.core.checks import require_count, require_flag
+from motif.agent.kernel.checks import require_count, require_flag
 
 MODULE = "contracts/number.py"
 MAX_DIGITS = 40

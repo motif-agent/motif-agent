@@ -1,6 +1,6 @@
 import pytest
 
-from motif.agent.core.checks import is_count, require_count, require_flag, require_text
+from motif.agent.kernel.checks import is_count, require_count, require_flag, require_text
 
 
 @pytest.mark.parametrize("value", [0, 1, 10**6])

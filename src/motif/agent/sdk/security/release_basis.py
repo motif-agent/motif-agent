@@ -1,15 +1,15 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from motif.agent.core.assurance.receipt import Diagnostic
-from motif.agent.core.assurance.registry import AssuranceRegistry, RegistryError
-from motif.agent.core.assurance.release import ReleasePolicy, dimensions_of
-from motif.agent.core.mediation.kernel import Operation, OperationKind, Route, Rule
-from motif.agent.core.mediation.permission_value import Permission
-from motif.agent.core.mediation.reasons import RefusalReason
-from motif.agent.core.policy.bundle import PolicyBundle
-from motif.agent.core.policy.holder import PolicyHolder
-from motif.agent.core.policy.layers import EffectivePolicy, PolicyLayer, combine
+from motif.agent._internal.runtime.policy.holder import PolicyHolder
+from motif.agent.kernel.dimensions import AssuranceRegistry, RegistryError
+from motif.agent.kernel.operation import Operation, OperationKind, Route, Rule
+from motif.agent.kernel.permission_value import Permission
+from motif.agent.kernel.policy.bundle import PolicyBundle
+from motif.agent.kernel.policy.layers import EffectivePolicy, PolicyLayer, combine
+from motif.agent.kernel.reasons import RefusalReason
+from motif.agent.kernel.receipts import Diagnostic
+from motif.agent.kernel.release import ReleasePolicy, dimensions_of
 from motif.agent.sdk.security.config import SecurityConfig, fail
 
 MODULE = "sdk/security/release_basis.py"

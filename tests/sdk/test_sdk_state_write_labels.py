@@ -2,9 +2,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.digest import snapshot_of
-from motif.agent.core.mediation.kernel import MediationDenied, OperationKind, Route
-from motif.agent.core.mediation.labels import ClassificationLevel, Destination, SecurityLabel
+from motif.agent.kernel.digest import snapshot_of
+from motif.agent.kernel.labels import ClassificationLevel, Destination, SecurityLabel
+from motif.agent.kernel.operation import MediationDenied, OperationKind, Route
 from motif.agent.sdk import Runtime
 from motif.agent.sdk.execution import effect_calls
 from motif.agent.sdk.execution.adapters import json_adapter

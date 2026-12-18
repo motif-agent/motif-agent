@@ -9,16 +9,8 @@ from motif.agent.app.posture import PostureRefused, SigningKeys
 from motif.agent.sdk.profile import Profile
 
 if TYPE_CHECKING:
-    from motif.agent.core.mediation.permission import SHARED_TENANT as SHARED_TENANT
-    from motif.agent.core.mediation.permission import StaticDirectory as StaticDirectory
-    from motif.agent.core.mediation.permission_value import Permission as Permission
-    from motif.agent.core.mediation.principal import PrincipalContext as PrincipalContext
-    from motif.agent.core.mediation.principal import PrincipalRef as PrincipalRef
-    from motif.agent.core.policy.bundle import PolicyBundle as PolicyBundle
-    from motif.agent.core.policy.bundle import RiskTier as RiskTier
-    from motif.agent.core.policy.holder import PolicyHolder as PolicyHolder
-    from motif.agent.core.policy.layers import PolicyLayer as PolicyLayer
-    from motif.agent.core.state_log import StateMode as StateMode
+    from motif.agent._internal.runtime.policy.holder import PolicyHolder as PolicyHolder
+    from motif.agent._internal.runtime.state_log import StateMode as StateMode
     from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink as AsyncJsonlAuditSink
     from motif.agent.ext.audit.jsonl import JsonlAuditSink as JsonlAuditSink
     from motif.agent.ext.storage.journal import FileEffectJournal as FileEffectJournal
@@ -30,6 +22,14 @@ if TYPE_CHECKING:
     from motif.agent.ext.trust.asymmetric import generate_private_key as generate_private_key
     from motif.agent.ext.trust.asymmetric import private_key_from_pem as private_key_from_pem
     from motif.agent.ext.trust.authoring import seal as seal
+    from motif.agent.kernel.permission import SHARED_TENANT as SHARED_TENANT
+    from motif.agent.kernel.permission import StaticDirectory as StaticDirectory
+    from motif.agent.kernel.permission_value import Permission as Permission
+    from motif.agent.kernel.policy.bundle import PolicyBundle as PolicyBundle
+    from motif.agent.kernel.policy.bundle import RiskTier as RiskTier
+    from motif.agent.kernel.policy.layers import PolicyLayer as PolicyLayer
+    from motif.agent.kernel.principal import PrincipalContext as PrincipalContext
+    from motif.agent.kernel.principal import PrincipalRef as PrincipalRef
     from motif.agent.sdk.security.config import require_secure_posture as require_secure_posture
 
 PRODUCTION_NAMES = MappingProxyType(
@@ -41,17 +41,17 @@ PRODUCTION_NAMES = MappingProxyType(
         "FileRunStore": "motif.agent.ext.storage.runs",
         "FileStateLog": "motif.agent.ext.storage.state_log",
         "JsonlAuditSink": "motif.agent.ext.audit.jsonl",
-        "Permission": "motif.agent.core.mediation.permission_value",
-        "PolicyBundle": "motif.agent.core.policy.bundle",
-        "PolicyHolder": "motif.agent.core.policy.holder",
-        "PolicyLayer": "motif.agent.core.policy.layers",
+        "Permission": "motif.agent.kernel.permission_value",
+        "PolicyBundle": "motif.agent.kernel.policy.bundle",
+        "PolicyHolder": "motif.agent._internal.runtime.policy.holder",
+        "PolicyLayer": "motif.agent.kernel.policy.layers",
         "PostgresEffectJournal": "motif.agent.ext.storage.postgres",
-        "PrincipalContext": "motif.agent.core.mediation.principal",
-        "PrincipalRef": "motif.agent.core.mediation.principal",
-        "RiskTier": "motif.agent.core.policy.bundle",
-        "SHARED_TENANT": "motif.agent.core.mediation.permission",
-        "StateMode": "motif.agent.core.state_log",
-        "StaticDirectory": "motif.agent.core.mediation.permission",
+        "PrincipalContext": "motif.agent.kernel.principal",
+        "PrincipalRef": "motif.agent.kernel.principal",
+        "RiskTier": "motif.agent.kernel.policy.bundle",
+        "SHARED_TENANT": "motif.agent.kernel.permission",
+        "StateMode": "motif.agent._internal.runtime.state_log",
+        "StaticDirectory": "motif.agent.kernel.permission",
         "generate_private_key": "motif.agent.ext.trust.asymmetric",
         "private_key_from_pem": "motif.agent.ext.trust.asymmetric",
         "require_secure_posture": "motif.agent.sdk.security.config",

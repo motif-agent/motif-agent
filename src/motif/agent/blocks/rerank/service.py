@@ -6,7 +6,7 @@ from typing import Any
 from motif.agent.blocks.common import float_of
 from motif.agent.blocks.repository.provider import ResponseInvalid
 from motif.agent.blocks.repository.search import Document
-from motif.agent.core.checks import require_count
+from motif.agent.kernel.checks import require_count
 
 MODULE = "blocks/rerank/service.py"
 

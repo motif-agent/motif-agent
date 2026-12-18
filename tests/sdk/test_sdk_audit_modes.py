@@ -12,8 +12,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.core.mediation.kernel import Operation, OperationKind
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
+from motif.agent.kernel.operation import Operation, OperationKind
 from motif.agent.sdk.audit.emitter import AUDIT_UNAVAILABLE, AuditEmitter, AuditWriteFailed
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 

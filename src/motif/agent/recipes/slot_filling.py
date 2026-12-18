@@ -7,7 +7,7 @@ from motif.agent.blocks.clarify import Clarification, Slot, clarify
 from motif.agent.blocks.extract import EntityType, extract
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.state import DialogueState
-from motif.agent.core.checks import require_count
+from motif.agent.kernel.checks import require_count
 from motif.agent.recipes._fields import field_types, same_text
 from motif.agent.sdk import Context, block
 

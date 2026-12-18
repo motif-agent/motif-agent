@@ -2,9 +2,9 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.core.audit import AuditEventType
-from motif.agent.core.mediation.kernel import MediationDenied
-from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.kernel.audit import AuditEventType
+from motif.agent.kernel.operation import MediationDenied
+from motif.agent.kernel.policy.layers import PolicyLayer
 from motif.agent.sdk import AssuranceRegistry, Context, Runtime, SdkError, SecurityConfig, agent
 from motif.agent.sdk.execution.limits import RuntimeLimits
 from motif.agent.sdk.execution.runtime import services_of

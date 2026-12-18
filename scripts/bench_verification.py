@@ -14,12 +14,12 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from motif.agent.core.audit import AuditEvent
-from motif.agent.core.digest import Snapshot
-from motif.agent.core.mediation.kernel import Operation, OperationKind
 from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.ext.audit.sqlite import SqliteAuditSink
+from motif.agent.kernel.audit import AuditEvent
+from motif.agent.kernel.digest import Snapshot
+from motif.agent.kernel.operation import Operation, OperationKind
 from motif.agent.sdk import (
     MODEL_ACTION,
     ReleaseDecision,

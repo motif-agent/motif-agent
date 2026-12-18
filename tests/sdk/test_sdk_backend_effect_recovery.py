@@ -3,9 +3,9 @@ from typing import Any
 import pytest
 
 from motif.agent import App
-from motif.agent.core.effects.errors import IllegalTransition
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.effects.state import EffectState, RecoveryMode
+from motif.agent.adapters.journal.memory import InMemoryJournal
+from motif.agent.kernel.effects.errors import IllegalTransition
+from motif.agent.kernel.effects.state import EffectState, RecoveryMode
 from motif.agent.sdk import (
     AgentRegistry,
     Context,

@@ -2,7 +2,7 @@ import asyncio
 import json
 from collections.abc import Sequence
 
-from motif.agent.core.assurance.receipt import VerificationMethod
+from motif.agent.kernel.receipts import VerificationMethod
 from motif.agent.sdk import (
     Diagnostic,
     OutputGate,

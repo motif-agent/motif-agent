@@ -4,11 +4,11 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from typing import Any
 
-from motif.agent.core.assurance.release import DEFAULT_STATUS_MAP, ReleaseDecision, ReleaseResult
-from motif.agent.core.effects.errors import EffectRecordExists, JournalUnavailable
-from motif.agent.core.mediation.kernel import MediationDenied
-from motif.agent.core.mediation.principal import PrincipalContext
-from motif.agent.core.runs.ids import new_id
+from motif.agent._internal.runtime.runs.ids import new_id
+from motif.agent.kernel.effects.errors import EffectRecordExists, JournalUnavailable
+from motif.agent.kernel.operation import MediationDenied
+from motif.agent.kernel.principal import PrincipalContext
+from motif.agent.kernel.release import DEFAULT_STATUS_MAP, ReleaseDecision, ReleaseResult
 from motif.agent.sdk.audit.emitter import AuditWriteFailed
 from motif.agent.sdk.errors import (
     EffectIdConflict,

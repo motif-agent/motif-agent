@@ -2,25 +2,25 @@ import functools
 from collections.abc import Collection, Sequence
 from typing import Any
 
-from motif.agent.core.assurance.receipt import (
+from motif.agent._internal.runtime.runs.ids import new_id
+from motif.agent.kernel.audit import AuditEventType
+from motif.agent.kernel.digest import Snapshot, snapshot_of
+from motif.agent.kernel.operation import OperationKind
+from motif.agent.kernel.principal import PrincipalContext
+from motif.agent.kernel.receipts import (
     Receipt,
     ReceiptSetRefused,
     ReceiptState,
     Verdict,
-    Verifier,
     context_digest_of,
 )
-from motif.agent.core.assurance.release import (
+from motif.agent.kernel.release import (
     UNAUTHENTICATED_REASON_PREFIX,
     ReleaseDecision,
     ReleasePolicy,
     ReleaseResult,
 )
-from motif.agent.core.audit import AuditEventType
-from motif.agent.core.digest import Snapshot, snapshot_of
-from motif.agent.core.mediation.kernel import OperationKind
-from motif.agent.core.mediation.principal import PrincipalContext
-from motif.agent.core.runs.ids import new_id
+from motif.agent.ports.verification import Verifier
 from motif.agent.sdk.audit.emitter import AUDIT_UNAVAILABLE, AuditWriteFailed
 from motif.agent.sdk.audit.observation import ResultKind
 from motif.agent.sdk.errors import SdkError

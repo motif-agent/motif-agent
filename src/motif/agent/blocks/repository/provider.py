@@ -1,8 +1,8 @@
 from typing import Any, ClassVar
 
 from motif.agent.blocks.common import BlockInvalid
-from motif.agent.core import digest
-from motif.agent.core.checks import require_nonempty_text
+from motif.agent.kernel import digest
+from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.sdk import Adapter, Context, OperationKind, json_adapter
 
 type Route = tuple[OperationKind, str, str]

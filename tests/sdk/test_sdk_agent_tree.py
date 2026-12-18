@@ -1,8 +1,8 @@
 from collections import Counter
 from typing import Any
 
-from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.devtools.trace import TracedOperation, build_trace
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
 from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, agent, block, register
 from multi_agent_support import Recorded, counting, echo
 

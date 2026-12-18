@@ -4,9 +4,9 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.core.effects.errors import DefinitelyNotExecuted
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.effects.state import EffectState
+from motif.agent.adapters.journal.memory import InMemoryJournal
+from motif.agent.kernel.effects.errors import DefinitelyNotExecuted
+from motif.agent.kernel.effects.state import EffectState
 from motif.agent.sdk import (
     Context,
     EffectIdConflict,

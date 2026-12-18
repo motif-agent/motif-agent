@@ -4,19 +4,19 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from motif.agent._internal.runtime.clock import wall_clock
+from motif.agent._internal.runtime.policy.holder import PolicyHolder
 from motif.agent.app import SigningKeys
-from motif.agent.core.audit import AuditEvent
-from motif.agent.core.mediation.permission import StaticDirectory
-from motif.agent.core.mediation.permission_value import Permission
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
-from motif.agent.core.policy.bundle import PolicyBundle, RiskTier
-from motif.agent.core.policy.holder import PolicyHolder
-from motif.agent.core.policy.layers import PolicyLayer
-from motif.agent.core.runs.clock import wall_clock
-from motif.agent.core.signing import HmacVerifier
 from motif.agent.ext.storage.journal import FileEffectJournal
 from motif.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
 from motif.agent.ext.trust.authoring import seal
+from motif.agent.kernel.audit import AuditEvent
+from motif.agent.kernel.permission import StaticDirectory
+from motif.agent.kernel.permission_value import Permission
+from motif.agent.kernel.policy.bundle import PolicyBundle, RiskTier
+from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
+from motif.agent.kernel.signing import HmacVerifier
 from motif.agent.sdk import MODEL_ACTION, SecurityConfig
 from motif.agent.sdk.security.signing import HmacSigner
 

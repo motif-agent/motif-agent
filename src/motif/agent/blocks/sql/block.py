@@ -5,7 +5,7 @@ from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.repository.sql import Rows, SqlProvider
 from motif.agent.blocks.sql.policy import SqlPolicy, schema_of_policy
 from motif.agent.blocks.sql.service import rows_of_permitted_sql, sql_by_model
-from motif.agent.core.checks import require_count
+from motif.agent.kernel.checks import require_count
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/sql/block.py"

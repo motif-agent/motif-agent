@@ -5,8 +5,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from motif.agent.core.audit import AuditEventType
-from motif.agent.core.digest import strict_json
 from motif.agent.devtools.trace import Execution, choose_execution
 from motif.agent.ext.integrations.otel.mapping import (
     CHILD_RUN_EVENT_ATTRIBUTE,
@@ -18,6 +16,8 @@ from motif.agent.ext.integrations.otel.mapping import (
     RUN_UNIT,
     VERIFICATION_UNIT,
 )
+from motif.agent.kernel.audit import AuditEventType
+from motif.agent.kernel.digest import strict_json
 
 MODULE = "devtools/span_trace.py"
 

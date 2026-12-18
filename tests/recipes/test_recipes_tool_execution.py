@@ -12,7 +12,7 @@ from motif.agent.blocks.guardrail import (
     PatternCheck,
 )
 from motif.agent.blocks.pii import PiiVerifier
-from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.kernel.operation import MediationDenied
 from motif.agent.recipes.tool_execution import run_tool
 from motif.agent.sdk import (
     Context,

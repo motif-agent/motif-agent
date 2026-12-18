@@ -3,12 +3,12 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Self
 
-from motif.agent.core.assurance.receipt import Receipt
-from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
-from motif.agent.core.digest import digest_of_bytes
-from motif.agent.core.effects.ids import EffectIds
-from motif.agent.core.mediation.principal import PrincipalContext
-from motif.agent.core.runs.run_identity import RunIdentity
+from motif.agent._internal.runtime.runs.run_identity import RunIdentity
+from motif.agent.kernel.digest import digest_of_bytes
+from motif.agent.kernel.effects.ids import EffectIds
+from motif.agent.kernel.principal import PrincipalContext
+from motif.agent.kernel.receipts import Receipt
+from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.lifecycle import RunLifecycle
 

@@ -10,7 +10,6 @@ import pytest
 from app_support import Recorded
 from motif.agent import App
 from motif.agent.cli.commands import main
-from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.devtools.audit_spans import audit_span_trace, trace_audit_as_spans
 from motif.agent.devtools.span_trace import SpanNode, span_trace_tree, trace_spans
 from motif.agent.devtools.trace import (
@@ -20,6 +19,7 @@ from motif.agent.devtools.trace import (
     trace_run,
 )
 from motif.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
 from motif.agent.sdk import Context, ReleaseResult
 from otel_support import record_both
 

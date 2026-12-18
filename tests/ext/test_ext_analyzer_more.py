@@ -9,7 +9,6 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.mediation.kernel import OperationKind, Route
 from motif.agent.ext.analysis.analyzer import (
     ANALYSIS_ASSUMPTIONS,
     AnalysisReport,
@@ -28,6 +27,7 @@ from motif.agent.ext.analysis.facts import (
     facts_from_source,
     facts_of,
 )
+from motif.agent.kernel.operation import OperationKind, Route
 
 FILE = "agent.py"
 
@@ -76,7 +76,7 @@ def codes(report: AnalysisReport) -> list[tuple[str, str]]:
 def test_understood_calls_and_constant_resolution() -> None:
     result = facts(
         """
-        from motif.agent.core.mediation.kernel import MODEL_ACTION as COMPLETE, OperationKind
+        from motif.agent.kernel.operation import MODEL_ACTION as COMPLETE, OperationKind
         from other.lib import MODEL_ACTION as FOREIGN
         DIM: str = "tone"
         RESOURCE = "crm"

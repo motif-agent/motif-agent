@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from motif.agent.core.checks import require_count, require_nonempty_text
+from motif.agent.kernel.checks import require_count, require_nonempty_text
 
 
 def require_span(module: str, text: object, start: object, end: object) -> None:

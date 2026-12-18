@@ -1,33 +1,22 @@
-from motif.agent.core.assurance.receipt import (
-    Diagnostic,
-    Verdict,
-    VerificationCalls,
-    VerificationResult,
-    Verifier,
-)
-from motif.agent.core.assurance.registry import AssuranceRegistry
-from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
-from motif.agent.core.audit import (
-    AsyncAuditSink,
-    AuditEvent,
-    AuditEventType,
-    AuditSink,
-    EventObserver,
-    TraceLink,
-)
-from motif.agent.core.digest import Snapshot, strict_json
-from motif.agent.core.effects.errors import (
+from motif.agent._internal.runtime.clock import wall_clock
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
+from motif.agent.kernel.digest import Snapshot, strict_json
+from motif.agent.kernel.dimensions import AssuranceRegistry
+from motif.agent.kernel.effects.errors import (
     DefinitelyNotExecuted,
     EffectRecordExists,
     JournalUnavailable,
 )
-from motif.agent.core.effects.outcome import EffectOutcome
-from motif.agent.core.effects.state import EffectCertainty, EffectState
-from motif.agent.core.mediation.kernel import Adapter, MediationDenied, Operation, OperationKind
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
-from motif.agent.core.policy.layers import PolicyLayer
-from motif.agent.core.runs.clock import wall_clock
-from motif.agent.core.values import json_object, json_value
+from motif.agent.kernel.effects.outcome import EffectOutcome
+from motif.agent.kernel.effects.state import EffectCertainty, EffectState
+from motif.agent.kernel.operation import Adapter, MediationDenied, Operation, OperationKind
+from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
+from motif.agent.kernel.receipts import Diagnostic, Verdict, VerificationResult
+from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
+from motif.agent.kernel.values import json_object, json_value
+from motif.agent.ports.audit import AsyncAuditSink, AuditSink, EventObserver, TraceLink
+from motif.agent.ports.verification import VerificationCalls, Verifier
 from motif.agent.sdk.agents.decorators import VerificationFailed, agent, block
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.agents.registered import Registered, register

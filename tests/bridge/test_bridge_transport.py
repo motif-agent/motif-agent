@@ -15,6 +15,7 @@ import httpx2
 import pytest
 
 from bridge_fakes import API, Inspections, Upstream, Wiretap, running, seam_for
+from motif.agent._internal.runtime.runs.ids import CountingIds, ids_from
 from motif.agent.bridge.contract import HTTP_ACTION, RequestRefused, header_bytes
 from motif.agent.bridge.transport import (
     EnvironmentTransport,
@@ -24,8 +25,7 @@ from motif.agent.bridge.transport import (
     origin_of,
 )
 from motif.agent.bridge.transport_httpx import HttpxBridge
-from motif.agent.core.mediation.kernel import OperationKind
-from motif.agent.core.runs.ids import CountingIds, ids_from
+from motif.agent.kernel.operation import OperationKind
 
 
 @pytest.mark.parametrize(

@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from motif.agent.contracts import Money, ParsedDate, ParsedNumber, ParsedPeriod, ParsedQuantity
-from motif.agent.core.values import json_value
+from motif.agent.kernel.values import json_value
 
 
 def unchecked(value: object) -> Any:

@@ -7,10 +7,10 @@ from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from motif.agent.core.audit import AuditEvent
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.ext.integrations.otel.bridge import OtelBridge
 from motif.agent.ext.integrations.otel.export import span_file_provider
+from motif.agent.kernel.audit import AuditEvent
 from motif.agent.sdk import (
     Context,
     Diagnostic,

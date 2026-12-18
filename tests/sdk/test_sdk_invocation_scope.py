@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.audit import AuditEvent, AuditEventType
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
 from motif.agent.sdk import (
     MODEL_ACTION,
     Context,

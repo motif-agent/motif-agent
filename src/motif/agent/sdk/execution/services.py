@@ -7,28 +7,18 @@ from functools import partial
 from types import MappingProxyType
 from typing import Any
 
-from motif.agent.core.assurance.receipt import (
-    Diagnostic,
-    Receipt,
-    SealedReceiptSet,
-    VerificationCalls,
-    Verifier,
-)
-from motif.agent.core.assurance.release import ReleasePolicy, ReleaseResult
-from motif.agent.core.audit import AuditEventType
-from motif.agent.core.checks import require_flag
-from motif.agent.core.digest import Snapshot
-from motif.agent.core.effects.access import discard_settled_calls_off_loop
-from motif.agent.core.effects.journal import EffectJournal
-from motif.agent.core.mediation.kernel import Operation, Route
-from motif.agent.core.mediation.labels import (
-    DeclassificationGrant,
-    LabelError,
-    SecurityLabel,
-    SignedLabel,
-)
-from motif.agent.core.mediation.principal import PrincipalContext
-from motif.agent.core.runs.run_identity import RunIdentity
+from motif.agent._internal.runtime.effects.access import discard_settled_calls_off_loop
+from motif.agent._internal.runtime.runs.run_identity import RunIdentity
+from motif.agent.kernel.audit import AuditEventType
+from motif.agent.kernel.checks import require_flag
+from motif.agent.kernel.digest import Snapshot
+from motif.agent.kernel.labels import DeclassificationGrant, LabelError, SecurityLabel, SignedLabel
+from motif.agent.kernel.operation import Operation, Route
+from motif.agent.kernel.principal import PrincipalContext
+from motif.agent.kernel.receipts import Diagnostic, Receipt, SealedReceiptSet
+from motif.agent.kernel.release import ReleasePolicy, ReleaseResult
+from motif.agent.ports.journal import EffectJournal
+from motif.agent.ports.verification import VerificationCalls, Verifier
 from motif.agent.sdk.agents.tool_keys import require_tool_keys
 from motif.agent.sdk.audit.emitter import AuditDecision, AuditWriteFailed, Outcome
 from motif.agent.sdk.errors import RuntimeClosed, SdkError

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from motif.agent.contracts._checks import require_span
-from motif.agent.core.checks import require_count
+from motif.agent.kernel.checks import require_count
 
 MODULE = "contracts/period.py"
 

@@ -5,7 +5,7 @@ from collections.abc import Callable, Mapping
 from types import MappingProxyType
 from typing import Any, Protocol, Self, runtime_checkable
 
-from motif.agent.core.mediation.kernel import PayloadGuard
+from motif.agent.kernel.operation import PayloadGuard
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import require_part, split_name
 

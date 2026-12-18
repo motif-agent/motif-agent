@@ -7,14 +7,15 @@ from pathlib import Path
 from types import TracebackType
 from typing import Self
 
-from motif.agent.core.audit import AuditEvent, AuditSink, AuditUnavailable
-from motif.agent.core.checks import require_count
-from motif.agent.core.runs import forking
-from motif.agent.core.runs.loops import PerLoop
-from motif.agent.core.runs.offload import consume_outcome, settle
+from motif.agent._internal.runtime.runs import forking
+from motif.agent._internal.runtime.runs.loops import PerLoop
+from motif.agent._internal.runtime.runs.offload import consume_outcome, settle
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.ext.audit.outbox import LocalAuditLog, OutboxAuditSink
 from motif.agent.ext.audit.sqlite import IN_MEMORY_DATABASE, SqliteAuditSink
+from motif.agent.kernel.audit import AuditEvent, AuditUnavailable
+from motif.agent.kernel.checks import require_count
+from motif.agent.ports.audit import AuditSink
 
 MODULE = "ext/audit/asynchronous.py"
 DEFAULT_WRITE_TIMEOUT_SECONDS = 30.0

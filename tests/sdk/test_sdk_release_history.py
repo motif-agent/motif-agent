@@ -4,8 +4,8 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
-from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
 from motif.agent.sdk import (
     AgentRegistry,
     Context,

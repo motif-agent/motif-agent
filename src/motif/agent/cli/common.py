@@ -5,9 +5,9 @@ from collections.abc import Callable
 from types import ModuleType
 from typing import Any
 
-from motif.agent.core.values import json_value
 from motif.agent.devtools.app import AgentApp, AppLoadError, agents_by_name, load_app
 from motif.agent.ext.extras import VIEWER_EXTRA, viewer_is_missing
+from motif.agent.kernel.values import json_value
 from motif.agent.sdk.errors import install_hint
 from motif.agent.sdk.security.config import SecurityPosture
 

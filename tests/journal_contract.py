@@ -10,18 +10,19 @@ import pytest
 
 from hypothesis_support import run_machine
 from journal_model_support import JournalMachine
-from motif.agent.core.digest import snapshot_of
-from motif.agent.core.effects.errors import (
+from motif.agent._internal.runtime.effects.managed import ManagedEffect
+from motif.agent._internal.runtime.mediation import Kernel
+from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from motif.agent.kernel.digest import snapshot_of
+from motif.agent.kernel.effects.errors import (
     DefinitelyNotExecuted,
     EffectAlreadyRecorded,
     EffectRecordExists,
     IllegalTransition,
     JournalUnavailable,
 )
-from motif.agent.core.effects.journal import EffectJournal, EffectMeta
-from motif.agent.core.effects.managed import ManagedEffect
-from motif.agent.core.effects.outcome import EffectOutcome
-from motif.agent.core.effects.state import (
+from motif.agent.kernel.effects.outcome import EffectOutcome
+from motif.agent.kernel.effects.state import (
     LEGAL_TRANSITIONS,
     EffectCertainty,
     EffectState,
@@ -29,9 +30,9 @@ from motif.agent.core.effects.state import (
     RecoveryMode,
     certainty_of,
 )
-from motif.agent.core.mediation.kernel import Kernel, Operation, OperationKind
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
-from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from motif.agent.kernel.operation import Operation, OperationKind
+from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
+from motif.agent.ports.journal import EffectJournal, EffectMeta
 
 S = EffectState
 ROUTE = (OperationKind.TOOL_CALL, "pay", "charge")

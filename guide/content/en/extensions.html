@@ -2,13 +2,13 @@
 
 <h2 id="points">Choose an extension point</h2>
 <table><thead><tr><th scope="col">To</th><th scope="col">Implement</th><th scope="col">Defined in</th><th scope="col">Pass it as</th></tr></thead><tbody>
-<tr><th scope="row">Check a result</th><td><code>Verifier</code>, or a function with <code>@app.check</code></td><td><code>core.assurance.receipt</code></td><td><code>OutputGate(verifiers=)</code>, <code>Runtime.*(verifiers=)</code></td></tr>
-<tr><th scope="row">Refuse a call by your own rule</th><td><code>Rule</code></td><td><code>core.mediation.kernel</code></td><td><code>runtime_options={"rules": [...]}</code>, <code>Runtime.local(rules=)</code></td></tr>
-<tr><th scope="row">Reach a model or service</th><td><code>Adapter</code>, or an async JSON function</td><td><code>core.mediation.kernel</code></td><td><code>app.model</code>, <code>Runtime.*(adapters=)</code></td></tr>
-<tr><th scope="row">Store audit events</th><td><code>AuditSink</code> or <code>AsyncAuditSink</code></td><td><code>core.audit</code></td><td><code>App.*(audit=)</code>, <code>Runtime.*(audit=)</code></td></tr>
-<tr><th scope="row">Watch events or results</th><td><code>EventObserver</code>, <code>ResultObserver</code></td><td><code>core.audit</code>, <code>sdk</code></td><td><code>observers=</code>, <code>result_observers=</code></td></tr>
-<tr><th scope="row">Keep tool effects in your store</th><td><code>EffectJournal</code></td><td><code>core.effects.journal</code></td><td><code>App.*(journal=)</code>, <code>Runtime.local(journal=)</code></td></tr>
-<tr><th scope="row">Look up grants</th><td><code>PrincipalDirectory</code></td><td><code>core.mediation.permission</code></td><td><code>App.secure(principals=)</code></td></tr>
+<tr><th scope="row">Check a result</th><td><code>Verifier</code>, or a function with <code>@app.check</code></td><td><code>ports.verification</code></td><td><code>OutputGate(verifiers=)</code>, <code>Runtime.*(verifiers=)</code></td></tr>
+<tr><th scope="row">Refuse a call by your own rule</th><td><code>Rule</code></td><td><code>kernel.operation</code></td><td><code>runtime_options={"rules": [...]}</code>, <code>Runtime.local(rules=)</code></td></tr>
+<tr><th scope="row">Reach a model or service</th><td><code>Adapter</code>, or an async JSON function</td><td><code>kernel.operation</code></td><td><code>app.model</code>, <code>Runtime.*(adapters=)</code></td></tr>
+<tr><th scope="row">Store audit events</th><td><code>AuditSink</code> or <code>AsyncAuditSink</code></td><td><code>ports.audit</code></td><td><code>App.*(audit=)</code>, <code>Runtime.*(audit=)</code></td></tr>
+<tr><th scope="row">Watch events or results</th><td><code>EventObserver</code>, <code>ResultObserver</code></td><td><code>ports.audit</code>, <code>sdk</code></td><td><code>observers=</code>, <code>result_observers=</code></td></tr>
+<tr><th scope="row">Keep tool effects in your store</th><td><code>EffectJournal</code></td><td><code>ports.journal</code></td><td><code>App.*(journal=)</code>, <code>Runtime.local(journal=)</code></td></tr>
+<tr><th scope="row">Look up grants</th><td><code>PrincipalDirectory</code></td><td><code>kernel.permission</code></td><td><code>App.secure(principals=)</code></td></tr>
 <tr><th scope="row">Publish tools for a language, place or domain</th><td><code>Pack</code></td><td><code>app.pack</code></td><td><code>app.include(pack)</code> and a <code>motif.packs</code> entry point</td></tr>
 </tbody></table>
 <p>Module paths are under <code>motif.agent</code>. Import protocols from the module that defines them; names in those modules are in the Extension tier and change only in a minor release, as <a href="#stability">API stability</a> describes. Everything listed here runs inside your application's process with its privileges, so Motif does not sandbox it.</p>
@@ -94,7 +94,7 @@ confirmed, human_review, abandoned: final</code></pre>
 <tr><th scope="row"><code>owner_pid</code></th><td>Not checked</td><td>One process locks the store; runs in a forked process are refused.</td></tr>
 <tr><th scope="row"><code>close()</code></th><td>Not closed</td><td>The journal holds a resource to close with the runtime.</td></tr>
 </tbody></table>
-<p>Optional members are read in one place, <code>journal_traits(journal)</code>. A member declared with the wrong type (<code>blocking = "yes"</code>, <code>max_batch = 0</code>, <code>write_many</code> without <code>max_batch</code>, a <code>dispatch_settled</code> that is not a method) does not fall back to the default: the runtime refuses it with <code>SecurityConfigurationError</code> when it is built. The Protocols in <code>motif.agent.core.effects.journal</code> (<code>BlockingJournal</code>, <code>BatchingJournal</code>, <code>SettlementTrackingJournal</code> and the rest) give each member's type.</p>
+<p>Optional members are read in one place, <code>journal_traits(journal)</code>. A member declared with the wrong type (<code>blocking = "yes"</code>, <code>max_batch = 0</code>, <code>write_many</code> without <code>max_batch</code>, a <code>dispatch_settled</code> that is not a method) does not fall back to the default: the runtime refuses it with <code>SecurityConfigurationError</code> when it is built. The Protocols in <code>motif.agent.ports.journal</code> (<code>BlockingJournal</code>, <code>BatchingJournal</code>, <code>SettlementTrackingJournal</code> and the rest) give each member's type.</p>
 <p>The repository's <code>tests/journal_contract.py</code> runs the same model-based tests against every journal it ships; copy it to test yours.</p>
 
 <h2 id="directories">Look up grants from your identity system</h2>

@@ -4,7 +4,7 @@ from typing import Any
 from motif.agent.blocks.common import require_bounded_text
 from motif.agent.blocks.entity.service import Linked, link_by_master
 from motif.agent.blocks.repository.master import MasterProvider
-from motif.agent.core.checks import require_nonempty_text
+from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/entity/block.py"

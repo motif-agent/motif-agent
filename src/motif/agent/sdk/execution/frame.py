@@ -6,11 +6,11 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Self
 
-from motif.agent.core.assurance.receipt import Receipt
-from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
-from motif.agent.core.audit import AuditEventType
-from motif.agent.core.effects.ids import EffectIds
-from motif.agent.core.mediation.kernel import MediationDenied, Operation, Route
+from motif.agent.kernel.audit import AuditEventType
+from motif.agent.kernel.effects.ids import EffectIds
+from motif.agent.kernel.operation import MediationDenied, Operation, Route
+from motif.agent.kernel.receipts import Receipt
+from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
 from motif.agent.sdk.audit.emitter import RUN_IDENTITY_ATTRIBUTE, AuditWriteFailed
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
 from motif.agent.sdk.execution.scopes import AGENT_CALL_SPAN, RUN_SPAN, InvocationScope, RunScope

@@ -5,10 +5,10 @@ from typing import Any, Literal, get_args
 
 from motif.agent.blocks.common import BlockInvalid, Rules, compiled_rules, selected_strings
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, object_schema
-from motif.agent.core.checks import is_nonempty_text, require_nonempty_text
-from motif.agent.core.digest import strict_json
-from motif.agent.core.mediation.kernel import Operation, OperationKind, PayloadGuard
-from motif.agent.core.values import json_value
+from motif.agent.kernel.checks import is_nonempty_text, require_nonempty_text
+from motif.agent.kernel.digest import strict_json
+from motif.agent.kernel.operation import Operation, OperationKind, PayloadGuard
+from motif.agent.kernel.values import json_value
 from motif.agent.sdk.profile import Setting
 
 MODULE = "blocks/guardrail/service.py"

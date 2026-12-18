@@ -2,11 +2,11 @@ import copy
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
-from motif.agent.core.audit import AuditEventType
-from motif.agent.core.digest import digest_of_bytes
-from motif.agent.core.mediation.kernel import MediationDenied
-from motif.agent.core.runs.ids import new_id
+from motif.agent._internal.runtime.runs.ids import new_id
+from motif.agent.kernel.audit import AuditEventType
+from motif.agent.kernel.digest import digest_of_bytes
+from motif.agent.kernel.operation import MediationDenied
+from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.frame import Frame

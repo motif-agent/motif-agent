@@ -11,7 +11,7 @@ from motif.agent.bridge.ruleset import (
     compile_pattern,
     non_empty,
 )
-from motif.agent.core.digest import strict_json
+from motif.agent.kernel.digest import strict_json
 
 MODULE = "bridge/ruleset_json.py"
 VERSION = 1

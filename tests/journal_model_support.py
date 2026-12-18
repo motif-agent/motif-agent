@@ -7,17 +7,12 @@ import pytest
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, precondition, rule
 
-from motif.agent.core.digest import snapshot_of
-from motif.agent.core.effects.errors import EffectAlreadyRecorded, IllegalTransition
-from motif.agent.core.effects.journal import (
-    EffectJournal,
-    EffectMeta,
-    JournalWrite,
-    effect_slot,
-    journal_traits,
-)
-from motif.agent.core.effects.state import LEGAL_TRANSITIONS, EffectState, RecoveryMode
-from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent._internal.runtime.effects.slot import effect_slot
+from motif.agent.kernel.digest import snapshot_of
+from motif.agent.kernel.effects.errors import EffectAlreadyRecorded, IllegalTransition
+from motif.agent.kernel.effects.state import LEGAL_TRANSITIONS, EffectState, RecoveryMode
+from motif.agent.kernel.operation import OperationKind
+from motif.agent.ports.journal import EffectJournal, EffectMeta, JournalWrite, journal_traits
 
 S = EffectState
 UNFINISHED = frozenset({S.INTENT_RECORDED, S.AUTHORIZED, S.DISPATCHED})

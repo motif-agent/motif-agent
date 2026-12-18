@@ -3,9 +3,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.assurance.receipt import Verdict
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.effects.state import EffectState
+from motif.agent.adapters.journal.memory import InMemoryJournal
+from motif.agent.kernel.effects.state import EffectState
+from motif.agent.kernel.receipts import Verdict
 from motif.agent.sdk import (
     MODEL_ACTION,
     AgentRegistry,
@@ -220,8 +220,8 @@ async def test_a_resume_that_lost_a_confirmed_result_needs_review_not_a_rerun() 
 async def test_a_relabelled_failure_cannot_be_superseded() -> None:
     import dataclasses
 
-    from motif.agent.core.assurance.receipt import ReceiptRecordRefused
-    from motif.agent.core.digest import snapshot_of
+    from motif.agent.kernel.digest import snapshot_of
+    from motif.agent.kernel.receipts import ReceiptRecordRefused
     from motif.agent.sdk.execution.receipts import MediatedVerificationCalls
 
     calls = {"count": 0}

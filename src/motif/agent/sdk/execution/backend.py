@@ -4,26 +4,27 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any
 
-from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
-from motif.agent.core.digest import UnverifiableValue, snapshot_of, strict_json
-from motif.agent.core.effects.errors import (
+from motif.agent._internal.runtime.effects.slot import EffectSlot, effect_slot
+from motif.agent._internal.runtime.runs.run_identity import RunIdentity
+from motif.agent.kernel.digest import UnverifiableValue, snapshot_of, strict_json
+from motif.agent.kernel.effects.errors import (
     EffectRecordExists,
     JournalUnavailable,
     RetryNotSafe,
     RetryRefusal,
 )
-from motif.agent.core.effects.ids import GLOBAL_EFFECT_PREFIX, GeneratedEffectId, effect_id_part
-from motif.agent.core.effects.journal import EffectJournal, EffectSlot, effect_slot
-from motif.agent.core.effects.outcome import EffectOutcome
-from motif.agent.core.effects.state import (
+from motif.agent.kernel.effects.ids import GLOBAL_EFFECT_PREFIX, GeneratedEffectId, effect_id_part
+from motif.agent.kernel.effects.outcome import EffectOutcome
+from motif.agent.kernel.effects.state import (
     PRE_DISPATCH_STATES,
     EffectCertainty,
     EffectState,
     RecoveryMode,
 )
-from motif.agent.core.mediation.kernel import Operation, OperationKind
-from motif.agent.core.mediation.principal import PrincipalContext
-from motif.agent.core.runs.run_identity import RunIdentity
+from motif.agent.kernel.operation import Operation, OperationKind
+from motif.agent.kernel.principal import PrincipalContext
+from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
+from motif.agent.ports.journal import EffectJournal
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.agents.tool_keys import accepted_effect_id
 from motif.agent.sdk.audit.emitter import AuditWriteFailed

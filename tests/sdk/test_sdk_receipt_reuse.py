@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import timedelta
 from typing import Any
 
-from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.kernel.policy.layers import PolicyLayer
 from motif.agent.sdk import (
     Context,
     ReleaseDecision,

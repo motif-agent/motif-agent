@@ -6,7 +6,7 @@ from motif.agent.blocks import sql
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.blocks.repository.sql import Rows, SqlProvider
 from motif.agent.blocks.sql import SqlPolicy
-from motif.agent.core.checks import require_count, require_nonempty_text
+from motif.agent.kernel.checks import require_count, require_nonempty_text
 from motif.agent.sdk import Context, block
 
 __all__ = ["QueryAnswer", "ask_database"]

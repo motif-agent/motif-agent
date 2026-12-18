@@ -444,6 +444,41 @@ def test_files() -> Iterator[Path]:
             yield from sorted(directory.rglob("*.py"))
 
 
+WIRED_CLASSES = frozenset(
+    {
+        "AuditEmitter",
+        "Kernel",
+        "LabelAuthority",
+        "LabelTracker",
+        "ManagedEffect",
+        "OpenRuns",
+        "ReceiptAuthority",
+        "ReleaseGate",
+        "RuntimeParts",
+        "SecurityAssembly",
+    }
+)
+WIRING_MODULES = frozenset({"sdk/execution/assembly.py", "sdk/execution/wiring.py"})
+
+
+def wiring_outside_assembly(path: Path, module: str, tree: ast.Module) -> Iterator[Finding]:
+    if module in WIRING_MODULES:
+        return
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in WIRED_CLASSES
+        ):
+            yield Finding(
+                path,
+                node.lineno,
+                "STR107",
+                f"builds {node.func.id}; a runtime's engines are built only in "
+                "sdk/execution/assembly.py",
+            )
+
+
 def problems() -> list[str]:
     found: list[Finding] = []
     core: dict[str, ast.Module] = {}
@@ -453,6 +488,7 @@ def problems() -> list[str]:
         if module is not None:
             core[module] = tree
             found += module_state(path, module, tree)
+            found += wiring_outside_assembly(path, module, tree)
     found += private_access(core)
     found += duplicate_classes(core)
     found += shared_function_names(core)
@@ -532,6 +568,12 @@ RULES = (
         "모듈 최상단 공개 함수로 또 정의함. 내보내지 않는 모듈 안 도우미끼리 이름이 같은 것은 "
         "검사하지 않음. `SHARED_FUNCTION_NAMES`에 이유와 함께 적은 이름은 통과",
     ),
+    Rule(
+        "STR107",
+        "코어 `src/motif/agent`",
+        "실행 엔진(`WIRED_CLASSES`: `Kernel`, `ReleaseGate`, `ManagedEffect`, `AuditEmitter` 등)을 "
+        "조립 모듈(`sdk/execution/assembly.py`, `sdk/execution/wiring.py`) 밖에서 만듦",
+    ),
 )
 
 
@@ -550,7 +592,7 @@ def main(argv: list[str] | None = None) -> int:
     if not failures:
         print(
             "ok  private names, module state, sync/async pairs, class and function names, "
-            "test clocks"
+            "test clocks, engines built only in assembly"
         )
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)

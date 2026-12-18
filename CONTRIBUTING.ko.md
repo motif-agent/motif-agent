@@ -832,18 +832,17 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 |---|---|---|
 | `DEA101` | `src`(없으면 설치된 코어를 함께 읽음), `tests`, `scripts`, `packs` | vulture가 이 저장소의 폴더에서 쓰이지 않는 함수·클래스·변수·속성을 찾음(확신도 60% 이상, `ignore_decorators`·`ignore_names` 제외) |
 | `DEA102` | vulture 실행 | vulture가 0이나 3이 아닌 종료 코드로 끝남 |
-| `DEA103` | `pyproject.toml`의 `[tool.vulture] ignore_names` | 이 저장소 폴더의 어떤 발견에도 해당하지 않는 이름이 있음 |
 
 - 코어 소스(`src`)가 없으면 설치된 코어를 대신 함께 읽어 코어가 쓰는 이름을 쓰인 것으로 보고, 이 저장소의 폴더(src, tests, scripts, packs)에서 나온 결과만 보고합니다.
 - 테스트에서만 쓰이는 공개 API는 쓰인 것으로 봅니다. 아무도 부르지 않는 공개 메서드는 지우거나 테스트를 붙입니다.
 - `ignore_decorators`: 등록용 데코레이터(`@agent`, `@*.agent`, `@*.block`, `@*.tool`, `@*.check`, `@register`, `@*.verifier`, `@pytest.fixture`, `@*.fixture`, FastAPI `@*.post`, hypothesis 상태 기계의 `@rule`·`@invariant`·`@precondition`)가 붙은 함수는 이름으로 불리지 않아도 쓰입니다.
 - `ignore_names`(이름마다 사유):
-  - 인터페이스가 정한 인자: `__exit__`의 `exc`·`traceback`·`error_type`, `__deepcopy__`의 `memo`, botocore·LangChain·OTel·Claude 훅 콜백의 `amt`·`run_manager`·`timeout_millis`·`tool_use_id`, 테스트 가짜의 `addresses`·`calls_`
+  - 인터페이스가 정한 인자: `__exit__`의 `traceback`·`error_type`, `__deepcopy__`의 `memo`, botocore·LangChain·OTel·Claude 훅 콜백의 `amt`·`run_manager`·`timeout_millis`·`tool_use_id`, 테스트 가짜의 `addresses`·`calls_`
   - 프로토콜이 부르는 이름: expat 핸들러(`StartElementHandler` 등), LangChain `_generate`·`_arun`, `http.server`의 `do_GET`·`log_message`·`protocol_version`, `flush`
-  - 값으로 읽거나 같음 비교에 쓰는 필드: `last_payment`, `previous_term`, `execution_denied`, 벤치마크 결과의 `params`·`model_bytes_per_request`, 중재 바인딩의 `adapter_generation`·`policy_epoch`
-  - 값으로 만들어지는 Enum 멤버: `ANY_OF`, `SERVICE`, `STATE_WRITE`, `INTERNAL`, `RESTRICTED` 등과 테스트 Enum
-  - 문자열 주석·설치 확인용 import: `Span`, `cryptography`
-  - 다른 방식으로 불리는 테스트 값: entry point 문자열로 읽는 `MISNAMED`·`NOT_A_PACK`, `pytestmark`, `unlisted`
+  - 값으로 읽거나 같음 비교에 쓰는 필드: `last_payment`, `previous_term`, 벤치마크 결과의 `model_bytes_per_request`, 중재 바인딩의 `adapter_generation`·`policy_epoch`
+  - 값으로 만들어지는 Enum 멤버: `INTERNAL`, `SUPERSEDED`, `UNREGISTERED` 등과 테스트 Enum
+  - 문자열 주석에만 쓰는 import: `Span`
+  - 다른 방식으로 불리는 테스트 값: entry point 문자열로 읽는 `MISNAMED`·`NOT_A_PACK`, `pytestmark`
 - 새 예외는 같은 범주일 때만 더하고, 범주가 새로우면 여기에 사유를 적습니다.
 
 

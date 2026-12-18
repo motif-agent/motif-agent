@@ -8,8 +8,6 @@ from motif.agent._internal.runtime.state_log import (
     DurableStateHolder,
     DurableStateLog,
     StateAppendFailed,
-    StateMode,
-    StatePurpose,
     check_state_arguments,
 )
 from motif.agent.kernel.checks import (
@@ -46,7 +44,7 @@ from motif.agent.kernel.policy.view import (
 )
 from motif.agent.kernel.signing import SignatureVerifier, payload_signature_holds, signature_holds
 from motif.agent.ports.policy import PolicyVersionSink
-from motif.agent.ports.state_log import StateLog
+from motif.agent.ports.state_log import StateLog, StateMode, StatePurpose
 
 MODULE = "_internal/runtime/policy/holder.py"
 

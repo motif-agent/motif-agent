@@ -11,8 +11,6 @@ from typing import Any, assert_never
 from motif.agent._internal.runtime.state_log import (
     DurableStateHolder,
     DurableStateLog,
-    StateMode,
-    StatePurpose,
     check_state_arguments,
 )
 from motif.agent.kernel.checks import require_count, require_text
@@ -34,7 +32,7 @@ from motif.agent.kernel.principal import (
 )
 from motif.agent.kernel.reasons import RefusalReason
 from motif.agent.kernel.signing import SignatureVerifier, payload_signature_holds
-from motif.agent.ports.state_log import StateLog
+from motif.agent.ports.state_log import StateLog, StateMode, StatePurpose
 
 MODULE = "_internal/runtime/authorization.py"
 

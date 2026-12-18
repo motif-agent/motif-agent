@@ -5,11 +5,11 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent._internal.runtime.state_log import StateMode
 from motif.agent.adapters.journal.memory import InMemoryJournal
 from motif.agent.kernel.operation import OperationKind
 from motif.agent.kernel.policy.layers import PolicyLayer
 from motif.agent.kernel.signing import HmacVerifier
+from motif.agent.ports.state_log import StateMode
 from motif.agent.sdk.security import validation as security
 from motif.agent.sdk.security.config import (
     DEVELOPMENT_RECEIPT_KEY,

@@ -18,6 +18,7 @@ from motif.agent.kernel.audit import (
     AuditEventType,
     AuditRecordInvalid,
     AuditUnavailable,
+    audit_event_from_record,
 )
 
 
@@ -439,3 +440,20 @@ def test_a_forked_child_writes_through_its_own_sqlite_connection(tmp_path: Path)
     assert [e.event_id for e in sink.events_for_run("run")] == ["e0", "e2"]
     assert [e.event_id for e in sink.events_for_run("child")] == ["e1"]
     sink.close()
+
+
+@pytest.mark.parametrize(
+    ("record", "message"),
+    [
+        ({"event_type": ""}, "^kernel/audit.py: event_type: must be a non-empty string$"),
+        (
+            {"event_type": "nope", "timestamp": "2026-01-01T00:00:00+00:00"},
+            "^kernel/audit.py: record: 'nope' is not a valid AuditEventType$",
+        ),
+    ],
+)
+def test_an_invalid_audit_record_names_the_module_once(
+    record: dict[str, str], message: str
+) -> None:
+    with pytest.raises(AuditRecordInvalid, match=message):
+        audit_event_from_record(record)

@@ -232,6 +232,10 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests", "packs"]
 pythonpath = ["scripts", "packs/_shared/tests"]
 addopts = "--strict-markers --ignore=packs/_shared"
+filterwarnings = [
+    "error::ResourceWarning",
+    "error::pytest.PytestUnraisableExceptionWarning",
+]
 
 [tool.mutmut]
 paths_to_mutate = [

@@ -10,4 +10,4 @@ pip install "motif-agent[zh]"
 from motif.packs import zh
 ```
 
-The pack ships inside `motif-agent`; the `zh` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `zh` extra installs it and its third-party packages.

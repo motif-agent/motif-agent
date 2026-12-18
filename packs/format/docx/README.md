@@ -10,4 +10,4 @@ pip install "motif-agent[docx]"
 from motif.packs import docx
 ```
 
-The pack ships inside `motif-agent`; the `docx` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `docx` extra installs it and its third-party packages.

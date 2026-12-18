@@ -10,4 +10,4 @@ pip install "motif-agent[us]"
 from motif.packs import us
 ```
 
-The pack ships inside `motif-agent`; the `us` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `us` extra installs it and its third-party packages.

@@ -10,4 +10,4 @@ pip install "motif-agent[ecos]"
 from motif.packs import ecos
 ```
 
-The pack ships inside `motif-agent`; the `ecos` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `ecos` extra installs it and its third-party packages.

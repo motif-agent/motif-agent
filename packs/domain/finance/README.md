@@ -10,4 +10,4 @@ pip install "motif-agent[finance]"
 from motif.packs import finance
 ```
 
-The pack ships inside `motif-agent`; the `finance` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `finance` extra installs it and its third-party packages.

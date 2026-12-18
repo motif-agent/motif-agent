@@ -34,8 +34,8 @@ Release a sourced answer, block an unsupported one, then inspect the run.
 python -m pip install motif-agent==0.4.0
 ```
 
-This installs the core with every pack. Name the packs you use as extras so that their
-third-party dependencies come along, for example `python -m pip install "motif-agent[ko,pdf]==0.4.0"`,
+This installs the core alone. Name the packs you use as extras: they come from the `motif-packs`
+distribution together with their third-party dependencies, for example `python -m pip install "motif-agent[ko,pdf]==0.4.0"`,
 or `[all]` for every pack (see [the pack reference](https://motif-agent.github.io/motif-doc/#pack-reference)). The governance packs (`privacy`,
 `antimoneylaundering`) are decision aids, not legal advice: verify their results against the law
 in force.

@@ -6,7 +6,7 @@ app = App.development(profile=Profile.merge(ko.profile, kr.profile))
 app.include(ko.pack)  # tools ko.number.parse, ko.period.parse, ...</code></pre>
 <p>The order is always: the caller's argument, then the profile, then the block's default.</p>
 <h2 id="install">Install</h2>
-<p>Every pack ships inside the <code>motif-agent</code> distribution, so the core version is the pack version. Name a pack as an extra of the core to install the third-party packages it needs; the import path is <code>motif.packs.&lt;pack&gt;</code>. Without its extra, such a pack raises <code>ImportError</code> when it reaches for the missing package.</p>
+<p>Every pack ships in the <code>motif-packs</code> distribution, released with the core under the same version. Name a pack as an extra of the core to install <code>motif-packs</code> with the third-party packages that pack needs; the core alone has no pack; the import path is <code>motif.packs.&lt;pack&gt;</code>. Without its extra, such a pack raises <code>ImportError</code> when it reaches for the missing package.</p>
 <table><thead><tr><th scope="col">Pack</th><th scope="col">Install</th><th scope="col">Adds</th></tr></thead><tbody>
 <tr><th scope="row"><code>ko</code></th><td><code>pip install "motif-agent[ko]"</code></td><td>nothing</td></tr>
 <tr><th scope="row"><code>zh</code></th><td><code>pip install "motif-agent[zh]"</code></td><td>nothing</td></tr>

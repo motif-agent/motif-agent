@@ -1,4 +1,4 @@
-.PHONY: setup lint typecheck test test-fast test-core test-sdk test-pack test-docs coverage quality build dist-check release-check mutation bench
+.PHONY: setup lint typecheck test test-fast test-core test-core-alone test-sdk test-pack test-docs coverage quality build dist-check release-check mutation bench
 
 # The core (src) and the packs (packs) may each be absent, so either half checks on its own.
 SOURCES := $(wildcard src) tests scripts examples $(wildcard packs)
@@ -34,6 +34,11 @@ test-fast:
 test-core:
 	uv run pytest -q -n auto -p no:randomly tests
 
+test-core-alone:
+	uv sync --frozen --no-install-package motif-packs
+	uv run --no-sync pytest -q -n auto -p no:randomly tests --ignore=tests/project
+	uv sync --frozen
+
 test-sdk:
 	uv run pytest -q -n auto -p no:randomly tests/sdk
 
@@ -52,7 +57,7 @@ quality: lint typecheck test
 
 build:
 	rm -rf dist
-	uv build -o dist
+	uv build --all-packages -o dist
 
 dist-check: build
 	uv run --with 'twine==7.0.0' twine check --strict dist/*

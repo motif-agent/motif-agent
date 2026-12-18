@@ -3,7 +3,7 @@
 <h2 id="steps">Upgrade step by step</h2>
 <ol>
 <li>Pin the new version: <code>motif-agent==0.4.0</code>, plus the extras you use, such as <code>motif-agent[ko,pdf,viewer]==0.4.0</code>.</li>
-<li>Remove any <code>motif-pack-*</code> requirement. Every pack is in the <code>motif-agent</code> wheel now.</li>
+<li>Replace any <code>motif-pack-*</code> requirement with the core extra of the same name, such as <code>motif-agent[ko]</code>. Every pack is in the <code>motif-packs</code> distribution now.</li>
 <li>Run your import check, type checker or tests. Each <code>ImportError</code> is a moved name; <a href="#migration/imports">Moved import paths</a> gives the new module.</li>
 <li>Search your code for the calls in <a href="#migration/behavior">Changed behavior</a> and adjust them.</li>
 <li>If you wrote a journal, audit sink, directory or transport, read <a href="#migration/extensions">For extension authors</a>.</li>
@@ -13,7 +13,7 @@
 
 <h2 id="install">Installation</h2>
 <table><thead><tr><th scope="col">Before</th><th scope="col">In 0.4.0</th></tr></thead><tbody>
-<tr><th scope="row"><code>motif-pack-ko</code> and other pack distributions</th><td>Removed. Install <code>motif-agent[ko]</code>; the extra installs only the pack's third-party dependencies. All packs appear in <code>motif-agent pack list</code> even without their extra.</td></tr>
+<tr><th scope="row"><code>motif-pack-ko</code> and other pack distributions</th><td>Removed. All packs ship in one distribution, <code>motif-packs</code>, released with the core under the same version. Install <code>motif-agent[ko]</code>; the extra installs <code>motif-packs</code> and the pack's third-party dependencies. Once <code>motif-packs</code> is installed, all packs appear in <code>motif-agent pack list</code>; the core alone has none.</td></tr>
 <tr><th scope="row"><code>motif-viewer</code> installed with <code>motif-agent</code></th><td><code>motif-agent</code> has no required dependency. Install the <code>viewer</code> extra for <code>run</code>, <code>check</code>, <code>manifest</code>, <code>dev</code> and static analysis. <code>all</code> does not include it.</td></tr>
 <tr><th scope="row">Importing a pack whose library is missing failed with a plain <code>ModuleNotFoundError</code></th><td>The error names the extra to install, such as <code>pip install 'motif-agent[pdf]'</code>.</td></tr>
 </tbody></table>

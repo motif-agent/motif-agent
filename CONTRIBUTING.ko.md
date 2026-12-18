@@ -493,23 +493,25 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 
 ### 9.4 배포
 
-- 모든 팩은 `motif-agent` 배포본 하나에 들어 있습니다. 팩마다 따로 배포본이나 PyPI 프로젝트를 만들지 않습니다(`motif-pack-*`는 올리지 않습니다). 릴리스마다 `dist/`에는 `motif_agent`의 wheel과 sdist 두 파일만 있습니다.
+- 배포본은 둘입니다. 코어 `motif-agent`(루트 `pyproject.toml`)와 모든 팩을 담은 `motif-packs`(`packs/pyproject.toml`)입니다. 팩마다 따로 배포본이나 PyPI 프로젝트를 만들지 않습니다(0.3의 `motif-pack-*`는 올리지 않습니다). 두 배포본은 같은 버전으로 함께 내고, `motif-packs`는 같은 버전의 `motif-agent`를 요구합니다(`motif-agent==<버전>`). 릴리스마다 `dist/`에는 두 배포본의 wheel과 sdist 네 파일만 있습니다(ADR 0009).
+- 저장소는 uv 작업 공간입니다(루트 `[tool.uv.workspace] members = ["packs"]`). 개발 환경(`make setup`)은 `motif-packs[all]`을 편집 설치합니다.
 - 팩의 정보가 있는 곳:
-  - 서드파티 의존성: 루트 `pyproject.toml`의 팩 이름 extra(`pdf = ["pypdf[crypto]>=7.3.1,<8"]`, 없으면 `ko = []`). 고르는 기준과 버전 범위는 8.1절에 있습니다. `all`은 모든 팩 extra의 합집합입니다 [CI]. 아래층 팩을 import하는 팩의 extra는 그 팩 extra의 의존성도 담습니다 [CI].
-  - entry point: 루트 `[project.entry-points."motif.packs"]`의 `<이름> = "motif.packs.<이름>:pack"` [CI].
-  - 빌드 경로: 루트 wheel의 `packages`(`packs/<그룹>/<팩>/src/motif`)와 `dev-mode-dirs`(편집 설치), sdist의 `only-include`(`packs/<그룹>/<팩>`) [CI].
+  - 서드파티 의존성: `packs/pyproject.toml`의 팩 이름 extra(`pdf = ["pypdf[crypto]>=7.3.1,<8"]`, 없으면 `ko = []`). 고르는 기준과 버전 범위는 8.1절에 있습니다. `all`은 모든 팩 extra의 합집합입니다 [CI]. 아래층 팩을 import하는 팩의 extra는 그 팩 extra의 의존성도 담습니다 [CI].
+  - 코어의 팩 extra: 루트 `pyproject.toml`의 `<이름> = ["motif-packs[<이름>]==<버전>"]`, `all = ["motif-packs[all]==<버전>"]` [CI]. 사용자는 코어 extra로 팩을 설치합니다.
+  - entry point: `packs/pyproject.toml`의 `[project.entry-points."motif.packs"]`에 `<이름> = "motif.packs.<이름>:pack"`. 코어는 팩 entry point를 두지 않습니다 [CI].
+  - 빌드 경로: `packs/pyproject.toml` wheel의 `packages`(`<그룹>/<팩>/src/motif`)와 `dev-mode-dirs`(편집 설치), sdist의 `only-include`(`<그룹>/<팩>`) [CI].
   - 그룹: 폴더 `packs/<그룹>/`.
   - `packs/_shared` 사용(`shared = true`)과 import할 아래층 팩(`packs = ["ko"]`): 팩 폴더의 `pyproject.toml`의 `[tool.motif]`.
-- 팩 폴더의 `pyproject.toml`은 저장소 도구(pytest, 검사 스크립트)만 읽고 빌드하지 않으므로 `[project]` 표를 두지 않습니다 [CI]. `test_pack.py`가 팩 폴더에서 pytest를 실행하므로 pytest 설정은 그 폴더에 있어야 하고, 팩만의 설정도 그 옆에 두어 팩과 함께 옮기고 지웁니다. 서드파티 의존성은 실제로 배포되는 루트 extra에만 적어 같은 목록이 두 곳에 생기지 않게 합니다.
-- `LICENSE`와 `py.typed`: wheel에는 루트 `LICENSE` 하나가 들어가고, 팩마다 `py.typed`를 둡니다.
-- 사용자는 `pip install "motif-agent[<이름>]"`으로 설치합니다. 코어만 설치해도 모든 팩이 `motif-agent pack list`에 나오고, 서드파티 의존성이 없는 팩은 그대로 import됩니다.
-- 버전은 `scripts/set_version.py`로 바꿉니다.
+- 팩 폴더의 `pyproject.toml`은 저장소 도구(pytest, 검사 스크립트)만 읽고 빌드하지 않으므로 `[project]` 표를 두지 않습니다 [CI]. `test_pack.py`가 팩 폴더에서 pytest를 실행하므로 pytest 설정은 그 폴더에 있어야 하고, 팩만의 설정도 그 옆에 두어 팩과 함께 옮기고 지웁니다. 서드파티 의존성은 실제로 배포되는 `packs/pyproject.toml`의 extra에만 적어 같은 목록이 두 곳에 생기지 않게 합니다.
+- `LICENSE`와 `py.typed`: 코어 wheel에는 루트 `LICENSE`, `motif-packs` wheel에는 같은 내용의 `packs/LICENSE`가 들어갑니다 [CI]. 팩마다 `py.typed`를 둡니다.
+- 사용자는 `pip install "motif-agent[<이름>]"`으로 설치합니다. 이 extra는 `motif-packs`와 그 팩의 서드파티 의존성을 함께 설치합니다. `motif-packs`가 설치되면 모든 팩이 `motif-agent pack list`에 나오고, 서드파티 의존성이 없는 팩은 그대로 import됩니다. 코어만 설치하면 팩은 하나도 없습니다 [CI].
+- 버전은 `scripts/set_version.py`로 바꿉니다. 두 `pyproject.toml`의 버전과 서로를 고정한 요구사항(`motif-agent==`, `motif-packs[...]==`)을 함께 바꿉니다.
 - 코어와 팩은 서로 없이도 검사됩니다. `packs/`를 떼어 낸 코어만의 저장소와, `src/` 없이 코어를 wheel로 설치한 팩만의 저장소에서 `make lint`, `make typecheck`, 테스트가 그대로 돕니다.
   - `Makefile`은 있는 폴더만 넘기고(`SOURCES`), 검사 스크립트는 코어나 팩이 없으면 그 쪽 규칙을 건너뜁니다(예: `check_shape`의 코어 기준선, `check_shared`).
   - 실제 팩을 데이터로 쓰는 저장소 테스트는 `packs/`가 없으면, 코어 소스를 데이터로 쓰는 테스트는 `src/`가 없으면 건너뜁니다. API 스냅샷은 소스가 있는 이름공간만 봅니다.
   - ruff는 설치된 쪽도 우리 코드로 보도록 `motif`를 first-party로 둡니다.
   - 코어 전용: `scripts/bench_*`, `scripts/eval_recipes.py`, `test_project_data_compatibility.py`, `test_project_quick_start.py`, `test_project_readme_examples.py`, `test_project_guide_examples.py`, `test_project_docs_recipes.py`, `test_project_ruff_baseline.py`. 팩 전용: `scripts/test_pack.py`, `scripts/new_pack.py`, `scripts/check_shared.py`, `guide/content/*/pack-reference.html`. 나머지 검사 스크립트와 그 테스트는 양쪽이 함께 씁니다.
-  - 아직 한쪽에 묶인 것: 배포 검사(`check_dist.py`, `test_project_packaging.py`)는 `motif-agent` 배포본 하나를 전제로 합니다.
+  - `make test-core-alone`(CI `core-alone`)은 `motif-packs`를 빼고 설치한 환경에서 코어 테스트(`tests`, `tests/project` 제외)를 돌립니다. 배포 검사(`check_dist.py`)는 코어 wheel만 설치한 환경에 팩이 없는지도 봅니다.
 - 이 저장소 밖의 팩은 자기 배포본을 만들고 `motif-agent>=V,<다음 메이저`처럼 범위로 의존합니다.
 
 ## 10. 코드 스타일
@@ -574,7 +576,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | 팩에 외부 연동이 필요함 | `integration` 그룹의 팩에 둡니다(9.2절). |
 | 두 팩이 같은 모양의 결과를 주고받음 | 그 계약을 `motif.agent.contracts`로 올립니다. |
 | 코어에 새 부분이 필요함 | `scripts/check_boundary.py`의 `CORE_LAYERS`에 층을 정해 더합니다 [CI]. |
-| 팩을 없앰 | 메이저 릴리스에서 팩 폴더와 루트 `pyproject.toml`의 extra, entry point, 빌드 경로를 함께 내리고 CHANGELOG에 적습니다. |
+| 팩을 없앰 | 메이저 릴리스에서 팩 폴더, `packs/pyproject.toml`의 extra·entry point·빌드 경로, 루트 `pyproject.toml`의 그 팩 extra를 함께 내리고 CHANGELOG에 적습니다. |
 
 ### 새 팩 체크리스트
 
@@ -582,8 +584,8 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
    - `--shared`는 `[tool.motif] shared = true`와 두 링크를 만듭니다. 이미 있는 팩에 공용 코드를 들이면 플래그를 적고 `uv run python scripts/check_shared.py --link`를 실행합니다.
 2. 주제 모듈, `_tools.py`, `profile`을 채우고 `packs/<그룹>/<팩>/tests/`에 테스트를 둡니다(커버리지 100%). `locale`, `domain`, `governance` Pack은 생성된 `glossary.py`에 원어 용어를 적습니다.
 3. `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`로 스냅샷을 갱신하고, 패키징 테스트의 팩 목록에 추가합니다.
-4. 팩이 서드파티 패키지를 쓰면 루트 `pyproject.toml`의 그 팩 extra와 `all`, dev 그룹에 적고 `uv lock`을 실행합니다(기준은 8.1절). 아래층 팩을 import하면 `[tool.motif] packs`에 적습니다.
-5. `make quality`, `uv run python scripts/test_pack.py <이름>`, `make dist-check`가 통과하는지 확인합니다. 팩은 `motif-agent`에 들어가므로 PyPI에서 할 일은 없습니다.
+4. 팩이 서드파티 패키지를 쓰면 `packs/pyproject.toml`의 그 팩 extra와 `all`, 루트 dev 그룹에 적고 `uv lock`을 실행합니다(기준은 8.1절). 아래층 팩을 import하면 `[tool.motif] packs`에 적습니다.
+5. `make quality`, `uv run python scripts/test_pack.py <이름>`, `make dist-check`가 통과하는지 확인합니다. 팩은 `motif-packs`에 들어가므로 PyPI에서 할 일은 없습니다.
 6. 가이드 팩 레퍼런스(`guide/content/{en,ko}/pack-reference.html`)와 CHANGELOG에 설치와 사용 예를 적습니다.
 
 ## 14. 자동 검사 전체 목록
@@ -603,10 +605,11 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `make test-fast` | `pytest -q -n auto -p no:randomly`(`pytest-xdist`로 CPU 수만큼 프로세스를 나눠 실행, 커버리지 없음). 개발 중 빠른 확인용이고, `make quality`와 CI는 `make test`를 씁니다 |
 | `make test-core` | `pytest -q -n auto -p no:randomly tests`(코어 테스트만, 팩 제외, 커버리지 없음) |
 | `make test-sdk` | `tests/sdk`만 같은 방식으로 |
-| `make test-pack PACK=<팩>` | `scripts/test_pack.py <팩>`(배포본에 그 팩 extra만 설치해 테스트, 커버리지 100%). `PACK` 없이 부르면 팩 목록을 보이고 종료 코드 2 |
+| `make test-core-alone` | `uv sync --frozen --no-install-package motif-packs` → `pytest -q -n auto -p no:randomly tests --ignore=tests/project` → `uv sync --frozen`(팩 없이 코어 테스트) |
+| `make test-pack PACK=<팩>` | `scripts/test_pack.py <팩>`(코어 wheel과 `motif-packs` wheel에 그 팩 extra만 설치해 테스트, 커버리지 100%). `PACK` 없이 부르면 팩 목록을 보이고 종료 코드 2 |
 | `make test-docs` | README Quick Start·예제, 가이드 예제 출력과 팩 레퍼런스·레시피 페이지 테스트, `guide/generator/build.py --check`, `guide/generator/check_sources.py` |
 | `make quality` | lint + typecheck + test |
-| `make build` | `dist/`를 지우고 `uv build -o dist`(sdist를 만들고, 그 sdist에서 wheel을 빌드) |
+| `make build` | `dist/`를 지우고 `uv build --all-packages -o dist`(`motif-agent`와 `motif-packs`마다 sdist를 만들고, 그 sdist에서 wheel을 빌드) |
 | `make dist-check` | build → `twine check --strict dist/*` → `check_dist.py --extras --install` |
 | `make release-check` | quality + dist-check |
 | `make mutation` | `mutmut run` → `mutmut results`(CI 밖) |
@@ -615,6 +618,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | CI 작업(`.github/workflows/ci.yml`) | 언제 | 하는 일 |
 |---|---|---|
 | `checks` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `uv lock --check`(`uv.lock`이 `pyproject.toml`과 맞는지), `uv sync --frozen` 후 `make quality`. |
+| `core-alone` | 모든 PR, `main` push | Python 3.12에서 `make test-core-alone` |
 | `wording` | PR만 | PR의 커밋 메시지(`origin/<base>..HEAD`)와 PR 제목·설명에 `check_wording.py` |
 | `postgres` | 모든 PR, `main` push | Postgres 16 서비스에서 `test_ext_effects_postgres_live.py`, `test_ext_journal_contract_postgres.py`(Python 3.12, 3.13, 3.14) |
 | `audit` | 모든 PR, `main` push | `uv export`로 잠긴 서드파티 의존성 전체(모든 extra와 그룹)를 뽑아 `pip-audit --strict`로 알려진 취약점을 검사. `motif-viewer`도 PyPI 배포본으로 잠가 함께 검사합니다 |
@@ -626,8 +630,8 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | 배포 작업(`.github/workflows/publish.yml`) | 하는 일 |
 |---|---|
 | 트리거 | `v*` 태그 push만 |
-| `build` | 태그가 `v` + `pyproject.toml`의 버전과 같은지 확인 → `uv sync --frozen` → `make release-check`(`RELEASE_TAG` 설정) → `dist/`에 `motif_agent-<버전>.tar.gz`와 `motif_agent-<버전>-py3-none-any.whl` 두 파일만 있는지 확인 → 산출물 업로드 |
-| `testpypi` | 환경 `testpypi`, trusted publishing(`id-token: write`, 토큰 없음). `dist/`의 두 파일을 한 번에 올림 |
+| `build` | 태그가 `v` + `pyproject.toml`의 버전과 같은지 확인 → `uv sync --frozen` → `make release-check`(`RELEASE_TAG` 설정) → `dist/`에 `motif_agent-<버전>`과 `motif_packs-<버전>`의 `.tar.gz`와 `-py3-none-any.whl` 네 파일만 있는지 확인 → 산출물 업로드 |
+| `testpypi` | 환경 `testpypi`, trusted publishing(`id-token: write`, 토큰 없음). `dist/`의 네 파일을 한 번에 올림. PyPI와 TestPyPI의 `motif-agent`, `motif-packs` 두 프로젝트에 이 워크플로를 trusted publisher로 등록해야 합니다 |
 | `pypi` | `testpypi`가 성공한 뒤, 환경 `pypi`에서 같은 순서로 올림 |
 
 워크플로 공통 규칙: 권한은 `contents: read`이고 배포 작업만 `id-token: write`를 가집니다. 모든 action은 커밋 SHA로 고정합니다. checkout은 `persist-credentials: false`로 하고, 의존성은 `uv sync --frozen`으로 `uv.lock`과 똑같이 설치합니다.
@@ -847,7 +851,7 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | 테스트 | 검사하는 것 |
 |---|---|
 | `test_project_public_surface.py` | `__all__`이 있는 코어의 Public·Extension 모듈과 모든 팩 모듈의 공개 이름, 인자 이름·종류·기본값 유무, 클래스가 선언하거나 motif 클래스에게서 물려받은 공개 메서드·속성·열거 멤버와 그 인자, 팩의 도구·블록·검사·agent, Profile 설정이 이름공간별 스냅샷(`motif.agent`는 `tests/project/public_surface.json`, `motif.packs`는 `packs/_shared/tests/public_surface.json`)과 같음. `packs/`가 없으면 코어만 봄. 새 모듈이나 바뀐 이름은 실패. `MOTIF_UPDATE_PUBLIC_SURFACE=1`로 갱신 |
-| `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩 목록이 정해진 그룹·이름 목록과 같음. 루트 wheel의 `packages`가 `src/motif`와 모든 팩의 `src/motif`, `dev-mode-dirs`가 그 부모 폴더, sdist의 `only-include`가 `packs/_shared`와 모든 팩 폴더를 담음. `mypy_path`에 모든 팩의 `src`. 팩 폴더의 `pyproject.toml`은 `[tool.pytest.ini_options]`와 `[tool.motif]`(`shared`, `packs`)만 두고 `LICENSE`가 없으며, README와 `__init__.py`, `py.typed`, 테스트를 가짐. 코어는 팩마다 그 팩 이름의 extra를 두고, 그 요구 사항은 모두 `이름>=하한,<상한` 꼴이며(URL·경로 없음), 아래층 팩 extra를 포함하며, `all`은 그 합집합이고 dev 그룹에도 있음. entry point `motif.packs`는 모든 팩. `[tool.uv]` 설정이 없어 모든 의존성(`motif-viewer` 포함)을 패키지 색인에서 받음. 런타임 의존성은 `motif-viewer>=0.2,<0.3`뿐, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'motif-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄) |
+| `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩 목록이 정해진 그룹·이름 목록과 같음. 코어 wheel의 `packages`는 `src/motif` 하나이고 sdist에 팩이 없음. `packs/pyproject.toml` wheel의 `packages`가 `_shared/src/motif`와 모든 팩의 `src/motif`, `dev-mode-dirs`가 그 부모 폴더, sdist의 `only-include`가 README·`LICENSE`·설정·`_shared`·모든 팩 폴더를 담고, `packs/LICENSE`가 루트 `LICENSE`와 같음. `mypy_path`에 모든 팩의 `src`. 루트가 `packs`를 멤버로 둔 uv 작업 공간이고 dev 그룹에 `motif-packs[all]`이 있음. 팩 폴더의 `pyproject.toml`은 `[tool.pytest.ini_options]`와 `[tool.motif]`(`shared`, `packs`)만 두고 `LICENSE`가 없으며, README와 `__init__.py`, `py.typed`, 테스트를 가짐. 코어는 팩마다 `motif-packs[<팩>]==<버전>` extra와 `all = ["motif-packs[all]==<버전>"]`을 두고 팩 entry point가 없음. `motif-packs`는 같은 버전·라이선스·Python 범위이고 `motif-agent==<버전>`만 요구하며, 팩마다 extra를 두고, 그 요구 사항은 모두 `이름>=하한,<상한` 꼴이며(URL·경로 없음), 아래층 팩 extra를 포함하며, `all`은 그 합집합이고 dev 그룹에도 있음. entry point `motif.packs`는 모든 팩. 런타임 의존성은 없고 `viewer` extra가 `motif-viewer>=0.2,<0.3`, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'motif-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄) |
 | `test_project_data_compatibility.py` | 0.1.1의 효과 저널과 감사 로그(`fixtures/v0_1_1/`)를 지금 버전이 읽고, 복구하고, 이어 씀 |
 | `test_project_quick_start.py` | README 두 개의 Quick Start가 실행되고 바로 아래 출력과 같은 내용을 출력함. 두 언어의 코드가 같음 |
 | `test_project_guide_examples.py` | `guide/generator/snippets`의 예제가 영어·한국어 가이드에 `python <파일>` 바로 아래 적힌 출력과 같은 내용을 출력함. 두 언어에 적힌 출력이 같음 |
@@ -863,15 +867,15 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 
 ### 14.10 `scripts/test_pack.py` (CI `packs`)
 
-모든 팩이 `motif-agent` wheel 하나에 들어 있으므로, 이 검사는 "다른 팩이 설치되어 있지 않은가"가 아니라 "다른 팩과 그 의존성 없이도 이 팩이 동작하는가"를 봅니다.
+모든 팩이 `motif-packs` wheel 하나에 들어 있으므로, 이 검사는 "다른 팩이 설치되어 있지 않은가"가 아니라 "다른 팩과 그 의존성 없이도 이 팩이 동작하는가"를 봅니다.
 
-1. 소스에서 `motif-agent` wheel을 빌드하고(`uv build --wheel`), 팩마다 새 가상 환경에 `<wheel>[<팩>]`과 pytest·pytest-asyncio·pytest-cov·hypothesis만 설치합니다. 버전은 dev 그룹과 같습니다. CI는 Python 3.12·3.13·3.14 각각에서 돌립니다.
+1. 소스에서 `motif-agent`와 `motif-packs` wheel을 빌드하고(`uv build --wheel`), 팩마다 새 가상 환경에 코어 wheel, `<motif-packs wheel>[<팩>]`과 pytest·pytest-asyncio·pytest-cov·hypothesis만 설치합니다. 버전은 dev 그룹과 같습니다. CI는 Python 3.12·3.13·3.14 각각에서 돌립니다.
 2. 격리를 확인합니다.
    - 팩이 저장소가 아니라 설치된 wheel에서 import됩니다(공용 코드도 wheel에 실제 파일로 들어 있어야 통과).
-   - `find_packs()`의 배포본이 `motif-agent` 하나입니다.
+   - `find_packs()`의 배포본이 `motif-packs` 하나입니다.
    - 다른 팩의 extra에만 있는 서드파티 의존성(예: `ko`에는 `httpx2`, `pypdf`)이 설치되어 있지 않습니다.
    - 실행 중 import 차단기(pytest 플러그인 `motif_pack_guard`)가 그 팩과 `[tool.motif] packs`에 적은 팩 말고는 `motif.packs.*` import를 모두 거부합니다. `check_boundary.py`가 소스에서 보는 규칙을 동적 import까지 실제로 확인합니다.
-3. 그 팩 extra가 설치한 배포본을 `motif-agent`의 요구 사항부터 하위 의존성까지 따라가며 라이선스를 확인합니다(8.1절). `License-Expression`, 라이선스 분류자, `License` 순서로 읽고, SPDX 식을 허용 목록만으로 충족할 수 있어야 통과합니다. 읽을 수 없으면 `REVIEWED`에 적으라고 안내하며 실패합니다.
+3. 그 팩 extra가 설치한 배포본을 `motif-packs`의 요구 사항부터 하위 의존성까지 따라가며 라이선스를 확인합니다(8.1절). `License-Expression`, 라이선스 분류자, `License` 순서로 읽고, SPDX 식을 허용 목록만으로 충족할 수 있어야 통과합니다. 읽을 수 없으면 `REVIEWED`에 적으라고 안내하며 실패합니다.
 4. 그 팩의 테스트를 차단기를 켠 채 **분기 커버리지 100%** 기준으로 실행합니다.
 
 ### 14.11 `scripts/check_dist.py`, `scripts/set_version.py` (`make dist-check`)
@@ -879,18 +883,18 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | 코드 | 대상 | 실패 조건 |
 |---|---|---|
 | `DST101` | 루트 `pyproject.toml` | 버전이 릴리스 형식(`1.2.3`, `1.2.3rc1` 등)이 아님 |
-| `DST102` | README·`docs/`·`guide/`의 버전 표기(`motif-agent==`, `guide/site/home.html`·`build.py`의 `v<버전>`) | `pyproject.toml`의 버전과 다름 |
-| `DST103` | 런타임 의존성, extra, dependency group | `motif-pack-*`를 요구함 |
-| `DST104` | 팩 폴더의 `pyproject.toml` | `[project]` 표가 있음 |
+| `DST102` | `packs/pyproject.toml`과 README·`docs/`·`guide/`의 버전 표기(`motif-agent==`, `motif-packs==`, `guide/site/home.html`·`build.py`의 `v<버전>`) | 루트 `pyproject.toml`의 버전과 다름 |
+| `DST103` | 런타임 의존성, extra, dependency group | 0.3의 `motif-pack-*` 배포본을 요구함 |
+| `DST104` | 팩 폴더(`packs/<그룹>/<팩>`)의 `pyproject.toml` | `[project]` 표가 있음 |
 | `DST105` | `--tag`(기본값 `RELEASE_TAG`) | `v<버전>`과 다름 |
-| `DST106` | `dist/` | `motif_agent`의 wheel(`.whl`) 하나와 sdist(`.tar.gz`) 하나가 아님 |
-| `DST107` | wheel 파일 | `motif/__init__.py`나 `motif/packs/__init__.py`가 있거나, `motif/agent/`·`motif/packs/<팩>/` 밖의 파일이 있거나, 파일 목록이 소스 트리(링크를 따라간 `_shared` 포함)와 다르거나, `LICENSE`가 없음 |
-| `DST108` | wheel 메타데이터 | 이름, 버전, Python 범위, 라이선스, 의존성, extra가 `pyproject.toml`과 다르거나, entry point가 console script와 `packs/`의 모든 팩(`motif.packs`)이 아님 |
-| `DST109` | sdist | `pyproject.toml`, `PKG-INFO`, 영어·한국어 README, recipes 문서, `LICENSE`, `check_dist.py`, `tests/conftest.py`, 코어 소스, `packs/_shared`, 팩마다 `pyproject.toml`·`README.md`·소스·모든 `test_*.py` 중 빠진 것이 있거나, 링크가 있음 |
-| `DST110` | 코어만 설치한 새 가상 환경 | `motif.agent.*`·`motif.packs.*` import가 `pip install 'motif-agent[`를 안내하는 `ImportError` 밖의 이유로 실패하거나, `motif-agent --help`가 `usage: motif-agent`로 시작하지 않거나, `python -m motif.agent.cli --help`가 실패하거나, README Quick Start 출력이 다름 |
-| `DST111` | `--extras`: `docling`을 뺀 모든 extra를 설치한 새 가상 환경 | 모듈 import가 실패함 |
-| `DST112` | `--install`: `dist/`에서만 `core`, `core[pdf]`, `core[all]`을 설치한 새 가상 환경 | 모든 팩이 `find_packs()`와 `motif-agent pack list`에 배포본 `motif-agent`로 나오지 않거나, `load_pack`이 설치하지 않은 extra 안내 밖의 이유로 실패함(`core[all]`에서는 어떤 이유로든 실패함) |
-| `DST113` | 루트 `pyproject.toml`의 extra | 팩에 같은 이름의 extra가 없거나, `all` extra가 어느 팩 extra의 요구사항을 빠뜨림 |
+| `DST106` | `dist/` | `motif_agent`와 `motif_packs`의 wheel(`.whl`)과 sdist(`.tar.gz`) 네 파일이 아님 |
+| `DST107` | wheel 파일 | `motif/__init__.py`나 `motif/packs/__init__.py`가 있거나, `motif-agent` wheel에 `motif/agent/` 밖의 파일이, `motif-packs` wheel에 `motif/packs/<팩>/` 밖의 파일이 있거나, 파일 목록이 소스 트리(링크를 따라간 `_shared` 포함)와 다르거나, `LICENSE`가 없음 |
+| `DST108` | wheel 메타데이터 | 이름, 버전, Python 범위, 라이선스, 의존성, extra가 각 `pyproject.toml`과 다르거나, `motif-agent`의 entry point가 console script가 아니거나 팩을 등록하거나, `motif-packs`의 `motif.packs` entry point가 `packs/`의 모든 팩이 아님 |
+| `DST109` | sdist | `motif-agent` sdist에 `pyproject.toml`, `PKG-INFO`, 영어·한국어 README, recipes 문서, `LICENSE`, `check_dist.py`, `tests/conftest.py`, 코어 소스, 모든 `test_*.py` 중 빠진 것이 있거나, `motif-packs` sdist에 `pyproject.toml`, `PKG-INFO`, `README.md`, `LICENSE`, `conftest.py`, `_shared`, 팩마다 `pyproject.toml`·`README.md`·소스·모든 `test_*.py` 중 빠진 것이 있거나, 링크가 있음 |
+| `DST110` | `motif-agent` wheel만 설치한 새 가상 환경 | `motif.agent.*` import가 `pip install 'motif-agent[`를 안내하는 `ImportError` 밖의 이유로 실패하거나, 팩이 하나라도 보이거나, `motif-agent --help`가 `usage: motif-agent`로 시작하지 않거나, `python -m motif.agent.cli --help`가 실패하거나, README Quick Start 출력이 다름 |
+| `DST111` | `--extras`: 두 wheel과 `docling`을 뺀 모든 extra를 설치한 새 가상 환경 | 모듈 import가 실패함 |
+| `DST112` | `--install`: `dist/`에서만 `core`, `core[pdf]`, `core[all]`을 설치한 새 가상 환경 | `core`에 팩이 보이거나, `core[pdf]`·`core[all]`에서 모든 팩이 `find_packs()`와 `motif-agent pack list`에 배포본 `motif-packs`로 나오지 않거나, `load_pack`이 설치하지 않은 extra 안내 밖의 이유로 실패함(`core[all]`에서는 어떤 이유로든 실패함) |
+| `DST113` | 두 `pyproject.toml`의 extra | 코어의 팩 extra가 `motif-packs[<팩>]==<버전>`이 아니거나, 코어 `all`이 `motif-packs[all]==<버전>`이 아니거나, `motif-packs`에 팩 extra가 없거나, `motif-packs`의 `all`이 어느 팩 extra의 요구사항을 빠뜨림 |
 
 - 버전의 원본은 루트 `pyproject.toml`이고 `set_version.py`로만 바꿉니다. 루트 버전과 README·`docs/`·`guide/`의 버전 표기를 함께 고치고 `uv lock`을 실행합니다.
 - `check_dist.py`는 `dist/`에서 `.whl`과 `.tar.gz`만 세고, 다른 파일이 섞이면 배포 작업(`publish.yml`)이 거부합니다.

@@ -10,4 +10,4 @@ pip install "motif-agent[iso20022]"
 from motif.packs import iso20022
 ```
 
-The pack ships inside `motif-agent`; the `iso20022` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `iso20022` extra installs it and its third-party packages.

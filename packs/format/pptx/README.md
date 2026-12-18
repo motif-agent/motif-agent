@@ -10,4 +10,4 @@ pip install "motif-agent[pptx]"
 from motif.packs import pptx
 ```
 
-The pack ships inside `motif-agent`; the `pptx` extra adds only the third-party packages it needs.
+The pack ships in `motif-packs`; the `pptx` extra installs it and its third-party packages.

@@ -17,8 +17,8 @@ from workspace import (
     SHARED_SOURCE,
     PackProject,
     Rule,
+    pack_extras,
     pack_projects,
-    pyproject,
     requirement_name,
     rule_table,
 )
@@ -365,8 +365,8 @@ def pack_part_problems(path: Path, module: ast.Module, pack: str, *, tests: bool
 
 
 def dependencies(project: PackProject) -> frozenset[str]:
-    """The import names of the requirements in the pack's extra of motif-agent."""
-    listed = pyproject(ROOT)["project"]["optional-dependencies"].get(project.name, [])
+    """The import names of the requirements in the pack's extra of motif-packs."""
+    listed = pack_extras(ROOT).get(project.name, [])
     return frozenset(
         name.replace("-", "_") for item in listed if (name := requirement_name(item)) is not None
     )

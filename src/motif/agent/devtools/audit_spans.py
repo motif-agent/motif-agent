@@ -8,11 +8,6 @@ from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.devtools.span_trace import (
     ERROR_STATUS,
     OK_STATUS,
-    RUN_UNIT,
-    SPAN_CHILD_RUN,
-    SPAN_PARENT_RUN,
-    SPAN_RUN_ID,
-    SPAN_UNIT,
     UNSET_STATUS,
     SpanNode,
     SpanRead,
@@ -23,10 +18,15 @@ from motif.agent.devtools.trace import RunTrace, TracedOperation, build_trace, e
 from motif.agent.ext.audit.jsonl import read_audit_log
 from motif.agent.ext.integrations.otel.mapping import (
     ATTRIBUTE_PREFIX,
+    CHILD_RUN_EVENT_ATTRIBUTE,
     END_SPAN_NAMES,
+    MOTIF_PARENT_RUN,
     MOTIF_PREFIX,
+    MOTIF_RUN_ID,
+    MOTIF_UNIT,
     RUN_EVENTS,
     RUN_SPAN,
+    RUN_UNIT,
     START_SPAN_NAMES,
     UNFINISHED,
     error_description,
@@ -37,8 +37,7 @@ from motif.agent.ext.integrations.otel.mapping import (
     span_family,
     span_name,
 )
-
-RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
+from motif.agent.sdk.audit.emitter import RUN_END_EVENTS
 
 
 def _stamp(event: AuditEvent) -> str:
@@ -77,7 +76,7 @@ def _run_node(trace: RunTrace, trace_id: str) -> SpanNode:
     loose = trace.events_without_operation
     start = _first_of(loose, [AuditEventType.RUN_STARTED])
     end = _last_of(loose, RUN_END_EVENTS)
-    attributes: dict[str, Any] = {SPAN_RUN_ID: trace.run_id, SPAN_UNIT: RUN_UNIT}
+    attributes: dict[str, Any] = {MOTIF_RUN_ID: trace.run_id, MOTIF_UNIT: RUN_UNIT}
     _apply(attributes, start)
     _apply(attributes, end)
     status, description, extra = _outcome(end, finished_run=False)
@@ -206,13 +205,13 @@ def run_span_nodes(trace: RunTrace) -> list[SpanNode]:
 
 def _link_child_runs(nodes: Sequence[SpanNode]) -> None:
     delegates = {
-        node.attributes[SPAN_CHILD_RUN]: node
+        node.attributes[CHILD_RUN_EVENT_ATTRIBUTE]: node
         for node in nodes
-        if isinstance(node.attributes.get(SPAN_CHILD_RUN), str)
+        if isinstance(node.attributes.get(CHILD_RUN_EVENT_ATTRIBUTE), str)
     }
     roots = {node.run_id: node for node in nodes if node.unit == RUN_UNIT}
     for node in nodes:
-        parent_run = node.attributes.get(SPAN_PARENT_RUN)
+        parent_run = node.attributes.get(MOTIF_PARENT_RUN)
         if node.unit != RUN_UNIT or not isinstance(parent_run, str):
             continue
         target = delegates.get(node.run_id or "") or roots.get(parent_run)

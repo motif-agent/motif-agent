@@ -7,14 +7,12 @@ import re
 import subprocess
 import sys
 import tempfile
-import tomllib
 from pathlib import Path
 from typing import Any
 
-from workspace import ROOT, PackProject, pack_projects
+from workspace import ROOT, PackProject, pack_projects, pyproject, requirement_name
 
 TEST_TOOLS = re.compile(r"^(?:pytest(?:-asyncio|-cov)?|hypothesis)(?![A-Za-z0-9_-])")
-REQUIREMENT = re.compile(r"^\s*([A-Za-z0-9._-]+)")
 ALLOWED = "MOTIF_PACKS_ALLOWED"
 GUARD = "motif_pack_guard"
 
@@ -137,7 +135,7 @@ LICENSE_TOKEN = re.compile(r"\(|\)|[A-Za-z0-9.+-]+")
 
 def test_tools(root: Path = ROOT) -> list[str]:
     """The pytest requirements of the root dev group, so versions stay in one place."""
-    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    project = pyproject(root)
     return [item for item in project["dependency-groups"]["dev"] if TEST_TOOLS.match(item)]
 
 
@@ -150,13 +148,13 @@ def find(name: str, root: Path = ROOT) -> PackProject:
 
 
 def extras(root: Path = ROOT) -> dict[str, list[str]]:
-    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    project = pyproject(root)
     found: dict[str, list[str]] = project["project"]["optional-dependencies"]
     return found
 
 
 def requirement_names(requirements: list[str]) -> set[str]:
-    return {found.group(1).lower() for item in requirements if (found := REQUIREMENT.match(item))}
+    return {name for item in requirements if (name := requirement_name(item)) is not None}
 
 
 def plan(project: PackProject, root: Path = ROOT) -> dict[str, Any]:

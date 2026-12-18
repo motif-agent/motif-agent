@@ -28,17 +28,19 @@ async def test_extract_still_needs_patterns_or_a_model_and_checks_the_library() 
     async with running() as ctx:
         with pytest.raises(ValueError, match="give patterns"):
             await extract.extract(ctx, "ORD-1", ["order"], library={"invoice": ("INV",)})
-        with pytest.raises(ValueError, match="type 'order' has an invalid pattern"):
+        with pytest.raises(
+            ValueError, match="library.order: rule 1 is not a valid regular expression"
+        ):
             await extract.extract(ctx, "ORD-1", ["order"], library={"order": ("(",)})
 
 
 @pytest.mark.parametrize(
     ("value", "message"),
     [
-        ("ORD", "must map type names to patterns"),
-        ({"": ("x",)}, "type name: must be a non-empty string"),
-        ({"order": "ORD"}, "type 'order' must have a sequence of pattern strings"),
-        ({"order": (1,)}, "type 'order' must have a sequence of pattern strings"),
+        ("ORD", "library: must map each type to its patterns"),
+        ({"": ("x",)}, "library: each type must be a non-empty string"),
+        ({"order": "ORD"}, "library.order: must be a sequence of strings, not one string"),
+        ({"order": (1,)}, "library.order: rule 1 is not a valid regular expression"),
     ],
 )
 def test_an_unusable_library_is_refused_when_the_profile_is_made(

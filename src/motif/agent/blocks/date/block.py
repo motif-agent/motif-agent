@@ -1,5 +1,6 @@
 from datetime import date, datetime
 
+from motif.agent.blocks.common import require_bounded_text
 from motif.agent.blocks.date.service import (
     DateRules,
     ResolvedDate,
@@ -24,6 +25,7 @@ def require_consistent_arguments(
     rules: DateRules | None,
 ) -> None:
     require_nonempty_text(MODULE, "expression", expression)
+    require_bounded_text(MODULE, "expression", expression)
     if isinstance(today, datetime):
         raise ValueError(f"{MODULE}: today: must be a date without a time")
     if prompt is not None and model is None:

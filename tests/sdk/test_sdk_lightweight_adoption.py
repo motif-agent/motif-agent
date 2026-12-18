@@ -373,3 +373,15 @@ async def test_a_released_gate_value_is_what_was_checked_not_the_callers_object(
     during = await gate.acheck(value)
     await changing
     assert during.value == during.release.value
+
+
+async def test_the_gate_closes_the_runtime_it_built_and_leaves_one_passed_in_open() -> None:
+    async with OutputGate(verifiers=[grounded]) as gate:
+        result = await gate.acheck({"answer": "14 days"}, evidence=[{"text": "within 14 days"}])
+        assert result.released
+    assert gate.runtime.closed
+    runtime = Runtime.development(verifiers=[grounded], require=[GROUNDED])
+    async with OutputGate(runtime=runtime) as borrowed:
+        assert borrowed.runtime is runtime
+    assert not runtime.closed
+    await runtime.aclose()

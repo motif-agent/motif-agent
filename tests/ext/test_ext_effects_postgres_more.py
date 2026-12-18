@@ -209,6 +209,16 @@ def test_statements_wait_as_long_as_locks_unless_given_their_own_timeout(
     ]
 
 
+def test_a_closed_journal_does_not_connect_again(database: FakeDatabase) -> None:
+    with opened() as journal:
+        journal.state_of("e1")
+    journal.close()
+    with pytest.raises(JournalUnavailable, match="journal: closed"):
+        journal.state_of("e1")
+    assert len(database.connections) == 1
+    assert database.connections[0].closed is True
+
+
 def test_create_schema_runs_the_ddl_with_autocommit(database: FakeDatabase) -> None:
     create_schema("postgresql://fake")
     assert database.connects == [{"dsn": "postgresql://fake", "autocommit": True}]
@@ -312,7 +322,7 @@ def test_database_errors_become_journal_unavailable_and_reconnect(database: Fake
     with opened() as journal:
         journal.begin("e1", META)
         database.fail_next = psycopg.OperationalError("server closed the connection")
-        with pytest.raises(JournalUnavailable, match="ext/storage/postgres.py: OperationalError"):
+        with pytest.raises(JournalUnavailable, match="postgres.py: transaction: OperationalError"):
             journal.state_of("e1")
         assert database.connections[0].closed is True
         assert journal.state_of("e1") is S.INTENT_RECORDED
@@ -353,7 +363,7 @@ def test_background_renewal_survives_failures_and_stops_when_idle(
             journal.begin("e1", META)
             wait_until(lambda: not journal.renewing_leases)
         assert database.renew_results == []
-        assert "renew_leases: failed: ext/storage/postgres.py: OperationalError" in caplog.text
+        assert "failed: ext/storage/postgres.py: transaction: OperationalError" in caplog.text
         renewals = [
             q for q, _ in database.queries if q.startswith("UPDATE agent_effects SET lease")
         ]

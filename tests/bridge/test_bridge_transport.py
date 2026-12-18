@@ -35,6 +35,9 @@ from motif.agent.core.runs.ids import CountingIds, ids_from
         ("http://localhost/x", "http://localhost:80"),
         ("http://localhost:8080", "http://localhost:8080"),
         (httpx2.URL("HTTPS://h:9/p"), "https://h:9"),
+        ("http://h:0/x", "http://h:0"),
+        ("http://[::1]:8080/x", "http://[::1]:8080"),
+        ("http://bücher.example/x", "http://xn--bcher-kva.example:80"),
     ],
 )
 def test_an_origin_is_scheme_host_and_explicit_port(url: Any, origin: str) -> None:

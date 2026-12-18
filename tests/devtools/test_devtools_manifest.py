@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
-from motif.agent.devtools.app import AgentApp
-from motif.agent.devtools.manifest import agent_spec, build_manifest
+from motif.agent.devtools.app import AgentApp, AppLoadError, agent_spec
+from motif.agent.devtools.manifest import build_manifest
 from motif.agent.sdk import NodeKind
 from motif.agent.sdk.execution.services import RuntimeServices
 from motif.agent.sdk.security.release_basis import ReleaseBasis
@@ -242,14 +242,14 @@ def build() -> AgentApp:
 
 
 def test_a_block_cannot_be_listed_as_an_agent(chat: ModuleType) -> None:
-    with pytest.raises(ManifestError, match="is a block node, not an agent"):
+    with pytest.raises(AppLoadError, match=r"^devtools/app.py: agents: .* is a block node, not"):
         agent_spec(chat.draft)
 
 
 def test_agent_names_must_be_unique(chat: ModuleType) -> None:
     app = chat.build()
     twice = AgentApp(runtime=app.runtime, agents=[chat.chat, chat.chat])
-    with pytest.raises(ManifestError, match="duplicate agent name chat"):
+    with pytest.raises(ManifestError, match=r"^devtools/app.py: agents: duplicate agent name chat"):
         build_manifest(twice)
 
 

@@ -376,8 +376,8 @@ def test_a_file_ledger_refuses_entries_whose_route_or_occurrence_is_malformed(
         ledger.append(entry)
     whole = path.read_bytes()
     for old, new, problem in (
-        (b'"occurrence":0', b'"occurrence":"0"', "entry field 'occurrence' is not an integer"),
-        (b'"occurrence":0', b'"occurrence":true', "entry field 'occurrence' is not an integer"),
+        (b'"occurrence":0', b'"occurrence":"0"', "entry: occurrence: is not an integer"),
+        (b'"occurrence":0', b'"occurrence":true', "entry: occurrence: is not an integer"),
         (b'["model_call","draft","complete"]', b'["model_call"]', "is not a list of 3 strings"),
         (b'["model_call","draft","complete"]', b'"model_call"', "is not a list of 3 strings"),
     ):

@@ -7,7 +7,6 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import tomllib
 import zipfile
 from collections.abc import Iterable, Iterator
 from email.message import Message
@@ -23,6 +22,7 @@ from workspace import (
     PackProject,
     Rule,
     pack_projects,
+    pyproject,
     rule_table,
 )
 
@@ -45,7 +45,8 @@ SDIST_REQUIRED = (
     "tests/conftest.py",
 )
 QUICK_START_HEADING = "## Quick Start"
-INSTALL_CASES = (("core", ""), ("core[pdf]", "pdf"), ("core[all]", "all"))
+ALL_EXTRA = "all"
+INSTALL_CASES = (("core", ""), ("core[pdf]", "pdf"), ("core[all]", ALL_EXTRA))
 
 IMPORT_EVERY_MODULE = """
 import importlib, importlib.util, json, pkgutil, sys
@@ -93,7 +94,7 @@ def fail(message: str) -> NoReturn:
 
 
 def load_meta(root: Path = ROOT) -> dict[str, Any]:
-    meta: dict[str, Any] = tomllib.loads((root / "pyproject.toml").read_text("utf-8"))["project"]
+    meta: dict[str, Any] = pyproject(root)["project"]
     return meta
 
 
@@ -354,14 +355,33 @@ def probe(interpreter: Path, workdir: str) -> dict[str, Any]:
     return report
 
 
+def all_extra_problems(meta: dict[str, Any], packs: Iterable[PackProject]) -> list[str]:
+    """Each pack has an extra, and ``all`` lists every requirement of every pack's extra."""
+    extras = meta["optional-dependencies"]
+    listed = {_normalized(requirement) for requirement in extras.get(ALL_EXTRA, ())}
+    found: list[str] = []
+    for project in packs:
+        if project.name not in extras:
+            found.append(f"pyproject.toml: pack {project.name} has no extra of its own")
+            continue
+        found += [
+            f"pyproject.toml: the {ALL_EXTRA} extra leaves out {requirement!r} of the "
+            f"{project.name} extra"
+            for requirement in extras[project.name]
+            if _normalized(requirement) not in listed
+        ]
+    return found
+
+
 def load_problems(report: dict[str, Any], meta: dict[str, Any], extra: str) -> list[str]:
-    """A pack loads, or, when its extra is missing, fails with the hint that names it."""
+    """A pack loads, or fails with the hint for its missing extra; under ``all`` none is missing."""
     found = []
     for pack, error in sorted(report["errors"].items()):
         if error is None:
             continue
         hint = f"pip install 'motif-agent[{pack}]'"
-        if not needs_extra(meta, pack, extra) or hint not in error:
+        missing_extra = extra != ALL_EXTRA and needs_extra(meta, pack, extra)
+        if not missing_extra or hint not in error:
             found.append(f"{pack}: {error}")
     return found
 
@@ -460,7 +480,13 @@ RULES = (
         "DST112",
         "`--install`: `dist/`에서만 `core`, `core[pdf]`, `core[all]`을 설치한 새 가상 환경",
         "모든 팩이 `find_packs()`와 `motif-agent pack list`에 배포본 `motif-agent`로 나오지 "
-        "않거나, `load_pack`이 설치하지 않은 extra 안내 밖의 이유로 실패함",
+        "않거나, `load_pack`이 설치하지 않은 extra 안내 밖의 이유로 실패함(`core[all]`에서는 "
+        "어떤 이유로든 실패함)",
+    ),
+    Rule(
+        "DST113",
+        "루트 `pyproject.toml`의 extra",
+        "팩에 같은 이름의 extra가 없거나, `all` extra가 어느 팩 extra의 요구사항을 빠뜨림",
     ),
 )
 
@@ -497,7 +523,11 @@ def main(argv: list[str] | None = None) -> int:
         drifted = version_problems()
         if drifted:
             fail("versions and packs disagree:\n" + "\n".join(f"  {item}" for item in drifted))
+        uncovered = all_extra_problems(meta, pack_projects())
+        if uncovered:
+            fail(f"the {ALL_EXTRA} extra is incomplete:\n" + "\n".join(f"  {i}" for i in uncovered))
         print(f"ok  pyproject.toml has version {version} and no pack is a distribution")
+        print(f"ok  each pack has an extra, and [{ALL_EXTRA}] holds every pack's requirements")
         wheel, sdist = artifacts(options.dist, version)
         check_wheel(wheel, meta, version)
         check_sdist(sdist, version)

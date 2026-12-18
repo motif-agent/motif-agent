@@ -13,7 +13,7 @@ from motif.agent.core.effects.errors import (
     JournalUnavailable,
 )
 from motif.agent.core.effects.ids import RUN_EFFECT_PREFIX
-from motif.agent.core.effects.state import EffectState, RecoveryMode
+from motif.agent.core.effects.state import EffectCertainty, EffectState, RecoveryMode
 from motif.agent.core.mediation.kernel import Operation, OperationKind, Route
 from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.sdk.agents.nodes import (
@@ -33,12 +33,11 @@ from motif.agent.sdk.agents.tool_keys import (
     validate_tool_key,
 )
 from motif.agent.sdk.errors import (
-    CONFIRMED,
     RETRY_SAFE_CERTAINTIES,
     EffectIdConflict,
     SdkError,
     ToolOutcomeUnconfirmed,
-    certainty_text_of,
+    recorded_certainty,
 )
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.effect_calls import require_permission
@@ -75,13 +74,13 @@ async def _conflict(
 ) -> EffectIdConflict:
     if isinstance(error, EffectRecordExists):
         state = error.state
-        certainty = error.certainty.value
+        certainty = error.certainty
     else:
         state = await _recorded_state(ctx, effect_id)
-        certainty = certainty_text_of(state)
+        certainty = recorded_certainty(state)
     prefix = f"{MODULE}: tool: effect '{effect_id}'"
     name = "not readable" if state is None else state.value
-    if certainty == CONFIRMED:
+    if certainty is EffectCertainty.CONFIRMED:
         message = (
             f"{prefix} already completed (state {name}) and was not run again; "
             "repeat it only as a separate effect, with a distinguishing value in the key"

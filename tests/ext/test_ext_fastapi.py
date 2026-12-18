@@ -9,17 +9,17 @@ import pytest
 
 pytest.importorskip("fastapi")
 
-import httpx  # noqa: E402
-from fastapi import Depends, FastAPI, Request  # noqa: E402
-from fastapi.responses import JSONResponse, StreamingResponse  # noqa: E402
+import httpx
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse, StreamingResponse
 
-from motif.agent.core.assurance.release import DEFAULT_STATUS_MAP  # noqa: E402
-from motif.agent.ext.integrations.fastapi import (  # noqa: E402
+from motif.agent.core.assurance.release import DEFAULT_STATUS_MAP
+from motif.agent.ext.integrations.fastapi import (
     install,
     motif_context,
     release_response,
 )
-from motif.agent.sdk import (  # noqa: E402
+from motif.agent.sdk import (
     Diagnostic,
     PolicyLayer,
     ReleaseDecision,
@@ -32,15 +32,15 @@ from motif.agent.sdk import (  # noqa: E402
     register,
     verifier,
 )
-from motif.agent.sdk.errors import (  # noqa: E402
+from motif.agent.sdk.errors import (
     EffectIdConflict,
     RunCapacityExceeded,
     RunIdActive,
     SdkError,
 )
-from motif.agent.sdk.execution.context import Context  # noqa: E402
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry  # noqa: E402
-from motif.agent.sdk.execution.limits import RuntimeLimits  # noqa: E402
+from motif.agent.sdk.execution.context import Context
+from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from motif.agent.sdk.execution.limits import RuntimeLimits
 
 SECRET = "TOP-SECRET-VALUE"
 

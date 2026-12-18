@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
-from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
+from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid, invoke_provider
 from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.values import json_value
 from motif.agent.sdk import Context, OperationKind
@@ -94,7 +94,5 @@ def documents_of(response: Any) -> tuple[Document, ...]:
 async def search_documents(
     ctx: Context, provider: SearchProvider, request: SearchRequest
 ) -> tuple[Document, ...]:
-    response = await ctx.invoke(
-        OperationKind.INVOKE, provider.name, SEARCH_ACTION, search_payload(request)
-    )
+    response = await invoke_provider(ctx, provider, search_payload(request))
     return documents_of(response)

@@ -65,7 +65,7 @@ def _offset_text(offset: int, tail: bytes) -> bytes:
 
 def _tail_matches(path: Path, offset: int, length: int, digest: str) -> bool:
     """Whether the bytes before the offset are still the line it was recorded after."""
-    # A rotation truncates the log before it resets the offset, so a crash between the two
+    # Why: a rotation truncates the log before it resets the offset, so a crash between the two
     # leaves an offset that points into newer records, whose bytes never match the shipped line.
     if not 0 < length <= offset:
         return False
@@ -216,7 +216,7 @@ class OutboxShipper:
         self, chunk: bytes
     ) -> tuple[list[Mapping[str, Any]], list[bytes], int, int]:
         """Return the records, damaged lines, bytes consumed and where the last line starts."""
-        # The last line is the last one that is not blank, so the offset is later checked
+        # Why: the last line is the last one that is not blank, so the offset is later checked
         # against a line that names its event.
         records: list[Mapping[str, Any]] = []
         damaged: list[bytes] = []
@@ -268,7 +268,7 @@ class OutboxShipper:
 
     def _rotate_if_shipped(self) -> None:
         """Truncate before resetting the offset, so a crash between them never ships twice."""
-        # The offset such a crash leaves still names the line it was recorded after, so
+        # Why: the offset such a crash leaves still names the line it was recorded after, so
         # shipped_offset sees that newer records replaced it and ships them from the start.
         if _size_of(self._path) < self._rotate_bytes:
             return

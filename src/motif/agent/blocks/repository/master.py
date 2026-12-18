@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from motif.agent.blocks.common import float_of, object_response
-from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid
+from motif.agent.blocks.repository.provider import JsonProvider, ResponseInvalid, invoke_provider
 from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.values import json_value
 from motif.agent.sdk import Context, OperationKind, VerificationCalls
@@ -89,10 +89,10 @@ async def lookup_master(
     ctx: Context, provider: MasterProvider, query: MasterQuery
 ) -> tuple[MasterRecord, ...]:
     payload = query_payload(query)
-    return records_of(await ctx.invoke(OperationKind.INVOKE, provider.name, MASTER_ACTION, payload))
+    return records_of(await invoke_provider(ctx, provider, payload))
 
 
 async def lookup_master_in_verification(
     calls: VerificationCalls, provider: MasterProvider, query: MasterQuery
 ) -> tuple[MasterRecord, ...]:
-    return records_of(await calls.lookup(provider.name, MASTER_ACTION, query_payload(query)))
+    return records_of(await calls.lookup(provider.name, provider.action, query_payload(query)))

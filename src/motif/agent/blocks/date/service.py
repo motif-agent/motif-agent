@@ -87,7 +87,7 @@ async def resolve_by_model(
 
 def require_rules(value: DateRules) -> None:
     if not callable(value):
-        raise ValueError(f"{MODULE}: must be a function of the expression and today")
+        raise ValueError(f"{MODULE}: rules: must be a function of the expression and today")
 
 
 rules: Setting[DateRules] = Setting("date.rules", check=require_rules)

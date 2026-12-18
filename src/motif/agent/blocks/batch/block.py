@@ -7,11 +7,15 @@ from motif.agent.blocks.classify.service import (
     Choice,
     Classification,
     Label,
-    Rules,
     classify_by_rules,
     labels_of,
     no_method,
     require_consistent_arguments,
+)
+from motif.agent.blocks.common import (
+    MAX_TEXT_CHARS,
+    PatternTable,
+    require_bounded_count,
 )
 from motif.agent.blocks.repository.model import ModelProvider
 from motif.agent.core.checks import require_count
@@ -23,9 +27,14 @@ MODULE = "blocks/batch/block.py"
 
 def key_of(subject: str | Mapping[str, Any]) -> str:
     try:
-        return canonical_json(subject)
+        written = canonical_json(subject)
     except (TypeError, ValueError) as error:
         raise ValueError(f"{MODULE}: texts: every input must be a JSON value") from error
+    if len(written) > MAX_TEXT_CHARS:
+        raise ValueError(
+            f"{MODULE}: texts: an input's JSON form must not exceed {MAX_TEXT_CHARS} characters"
+        )
+    return written
 
 
 def batches[T](items: Sequence[T], size: int | None) -> list[Sequence[T]]:
@@ -41,12 +50,13 @@ async def classify(
     texts: Sequence[str | Mapping[str, Any]],
     labels: Sequence[Label | str],
     *,
-    rules: Rules | None = None,
+    rules: PatternTable | None = None,
     model: ModelProvider | None = None,
     prompt: str | None = None,
     attempts: int = 1,
     batch_size: int | None = None,
 ) -> tuple[Classification, ...]:
+    require_bounded_count(MODULE, "texts", texts)
     labels = labels_of(MODULE, labels)
     require_consistent_arguments(
         MODULE, texts, labels, rules, model=model, prompt=prompt, attempts=attempts

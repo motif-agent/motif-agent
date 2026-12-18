@@ -12,7 +12,12 @@ from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.digest import Snapshot, snapshot_of, strict_json
 from motif.agent.core.mediation.authorization import ApprovalLedger, ApprovalRequest, Decision
 from motif.agent.core.mediation.kernel import MediationDenied, Operation, OperationKind, Route
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef, TenantId
+from motif.agent.core.mediation.principal import (
+    PrincipalContext,
+    PrincipalRef,
+    TenantId,
+    require_tenant_id,
+)
 
 MODULE = "ext/trust/human_review.py"
 
@@ -76,7 +81,14 @@ def _review_in(item: Snapshot) -> _Review | None:
         and all(isinstance(part, str) for part in requester)
     ):
         raise _MalformedReview
-    return _Review(request_id, PrincipalRef(requester[0], requester[1]), TenantId(tenant_id))
+    try:
+        return _Review(
+            request_id,
+            PrincipalRef(requester[0], requester[1]),
+            require_tenant_id(MODULE, "tenant_id", tenant_id),
+        )
+    except ValueError:
+        raise _MalformedReview from None
 
 
 def _undecided(code: str) -> VerificationResult:
@@ -132,9 +144,9 @@ class HumanReviewVerifier:
             return _undecided("human_review_ambiguous")
         review = reviews[0]
         caller = getattr(calls, "principal", None)
-        if isinstance(caller, PrincipalContext) and (
-            caller.requester != review.requester or caller.tenant_id != review.tenant_id
-        ):
+        if not isinstance(caller, PrincipalContext):
+            return _undecided("human_review_principal_missing")
+        if caller.requester != review.requester or caller.tenant_id != review.tenant_id:
             return _undecided("human_review_principal_mismatch")
         decision = self._ledger.decision_of(review.request_id)
         if decision is None:

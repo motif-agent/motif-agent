@@ -11,6 +11,7 @@ from motif.agent.sdk.agents.nodes import route_text
 from motif.agent.sdk.audit.emitter import RUNTIME_RUN_ID, AuditEmitter, OperationAudit
 from motif.agent.sdk.errors import EffectIdConflict, RuntimeClosed, SdkError
 from motif.agent.sdk.execution.unaudited import EffectAuditWriteFailed
+from motif.agent.sdk.failures import failure_reason
 
 MODULE = "sdk/execution/resolution.py"
 
@@ -35,7 +36,7 @@ def _unresolvable(
         f"(certainty: {certainty.value}) was not changed: {why}",
         effect_id=effect_id,
         state=state,
-        certainty=certainty.value,
+        certainty=certainty,
     )
 
 
@@ -72,6 +73,7 @@ async def resolve_effect(
         )
     meta = await effects.read_journal(lambda journal: journal.meta_of(slot.journal_id))
     operation_id = new_id()
+    attributes = {"effect_id": slot.journal_id, "effect_route": route_text(meta.route)}
     await audit.aemit(
         AuditEventType.OPERATION_AUTHORIZED,
         RUNTIME_RUN_ID,
@@ -80,7 +82,7 @@ async def resolve_effect(
         target=RESOLVE_TARGET,
         decision=target,
         reason_code=OPERATOR_RESOLUTION,
-        attributes={"effect_id": slot.journal_id, "effect_route": route_text(meta.route)},
+        attributes=attributes,
     )
     unit = OperationAudit(
         run_id=RUNTIME_RUN_ID,
@@ -94,6 +96,15 @@ async def resolve_effect(
         try:
             await effects.resolve(effect_id, target)
         except (RetryNotSafe, IllegalTransition) as refused:
+            await audit.aemit(
+                AuditEventType.OPERATION_FAILED,
+                RUNTIME_RUN_ID,
+                operation_id=operation_id,
+                principal_id=operator,
+                target=RESOLVE_TARGET,
+                reason_code=failure_reason(refused),
+                attributes=attributes,
+            )
             now = await effects.latest_slot(effect_id)
             raise _unresolvable(effect_id, now.state, str(refused), now.certainty) from refused
     if unit.unrecorded:

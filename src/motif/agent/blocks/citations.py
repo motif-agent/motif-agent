@@ -54,8 +54,19 @@ def comparable_documents(documents: Mapping[str, str]) -> dict[str, str]:
     return {identifier: quotable_text(text) for identifier, text in documents.items()}
 
 
-def citation_problem(evidence_id: str, quote: str, documents: Mapping[str, str]) -> str | None:
-    if evidence_id not in documents:
+def evidence_key(value: Any) -> str | None:
+    """The cited id as written; an integer reads as its digits, anything else as no id."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
+    return None
+
+
+def citation_problem(
+    evidence_id: str | None, quote: str, documents: Mapping[str, str]
+) -> str | None:
+    if evidence_id is None or evidence_id not in documents:
         return EVIDENCE_NOT_FOUND
     if not is_substantial(quote):
         return QUOTE_TOO_SHORT

@@ -6,6 +6,7 @@
 
 ### 호환되지 않는 변경
 
+- `motif.agent.sdk.errors`의 확실성은 `EffectCertainty` 값입니다. `EffectError.certainty`와 `EffectIdConflict(certainty=)`는 `EffectCertainty`를 쓰고, 문자열 상수 `CONFIRMED`·`NOT_EXECUTED`·`IN_PROGRESS`·`FAILED`·`UNKNOWN`과 `certainty_of_error`를 없앴습니다. 상태에서 확실성을 읽는 함수는 `recorded_certainty`입니다. `EffectCertainty`는 `StrEnum`이라 `"confirmed"`와의 비교는 그대로 맞습니다.
 - 직접 만든 효과 저널은 `durable = True` 또는 `False`를 선언해야 합니다. 선언하지 않은 저널은 런타임을 만들 때 `SecurityConfigurationError`(`effect_journal: ... must declare durable`)입니다. 전에는 선언이 없으면 재시작해도 남는 저널로 보았습니다. `is_volatile`도 `durable = True`가 아니면 휘발성으로 봅니다.
 - 동기 복구 API를 없앴습니다. `ManagedEffect.recover`는 `await ManagedEffect.arecover()`(또는 `await runtime.recover_effects()`), `JournaledBackend.recover_interrupted`는 `await JournaledBackend.arecover_interrupted()`로 바꿉니다. 동기 경로가 비동기 감사 싱크를 거부할 때 쓰던 `AuditAsyncRequired`(`motif.agent.sdk`)와 `AsyncHookRefused`(`motif.agent.core.effects.errors`)도 없앴습니다. `AuditEmitter`는 동기 `emit`·`authorization_guard`·`approval_consumed`·`effect_transitioned` 없이 `aemit`과 `a`로 시작하는 훅만 가지며, 동기 싱크에도 같은 훅을 씁니다.
 - `allow_volatile_effect_journal`은 SECURE에서만 필요합니다. `SecurityConfig.development()`는 이 값을 켜지 않고, DEVELOPMENT는 메모리 저널을 면제 없이 받습니다. 면제를 켠 채 영속 저널을 넘기면 어느 자세에서든 `allow_volatile_effect_journal: contradicts the durable journal`입니다. `ClosedEffectJournal`은 `durable = False`를 선언합니다.
@@ -54,7 +55,7 @@
 - `tool.dispatch`와 `tool_execution.run_tool`의 `effect_id`는 `None`이 기본값입니다. 등록된 도구에는 필요하고, 블록이나 에이전트에 넘기면 `ValueError`입니다. `context.pack`의 `budget` 오류 메시지는 `budget: must be at least 1`입니다.
 - `Kernel`, `LabelTracker`, `LabelAuthority`, `ReceiptAuthority`의 `open_runs`가 필수 키워드 인자입니다. 생략하면 따로 만든 `OpenRuns`를 쓰던 동작이 없어졌습니다.
 - `bridge.http.client`는 실행의 `ctx`가 아닌 객체(런타임이나 실행 수명 정보가 없는 객체)를 `SdkError`로 거부합니다. 전에는 실행이 아직 열려 있는지 확인하지 않고 클라이언트를 만들었습니다.
-- `MediatedBoto`는 허용한 업스트림 출처로만 요청을 보냅니다. `origins=`를 주지 않으면 클라이언트 리전과 파티션의 `bedrock-runtime`·`bedrock-runtime-fips` 엔드포인트만 허용하고, 리전이 없거나 모르는 파티션이면 `ValueError`입니다. `endpoint_url`로 바꾼 VPC 엔드포인트 등은 `origins=`로 넘깁니다. 응답 본문이 32 MiB를 넘으면 `RequestRefused`입니다(`max_bytes=`).
+- `MediatedBoto`는 허용한 업스트림 출처로만 요청을 보냅니다. `origins=`를 주지 않으면 클라이언트 리전과 파티션의 `bedrock-runtime`·`bedrock-runtime-fips` 엔드포인트만 허용하고, 리전이 없거나 모르는 파티션이면 `ValueError`입니다. `endpoint_url`로 바꾼 VPC 엔드포인트 등은 `origins=`로 넘깁니다. 응답 본문이 32 MiB를 넘으면 `ResponseTooLarge`입니다(`max_bytes=`). `transport`·`proxy`와 같은 예외입니다.
 - Bedrock 요청 본문의 `anthropic_beta`(Converse는 `additionalModelRequestFields.anthropic_beta`)를 베타로 읽어 규칙 세트의 베타 허용 목록을 적용합니다. 문자열 목록이 아니면 `RequestRefused`입니다.
 - `Endpoint`의 `body_keys`에 `tools`가 있고 `tools` 규칙이 없으면 클라이언트 도구만 받고 서버 도구는 모두 거부합니다. 중재 도구 결과에 NaN·Infinity가 있으면 `ValueError`입니다.
 - `OtelBridge`는 기본으로 인자·반환값·호출 본문을 기록하지 않습니다(`capture_bodies=False`). 값 수집을 켜도 자격 증명으로 보이는 이름 아래의 값은 중첩된 객체·목록까지 `[withheld]`로 가리고, 그다음에 `redact=`를 적용합니다.
@@ -67,6 +68,13 @@
 - 인용 검사(`answer` 블록, `CitationVerifier`)는 단어나 숫자를 중간에서 자른 인용을 `quote_mismatch`로 거부합니다(`1500`에서 자른 `150`, `refundable`에서 자른 `refund`). 라틴·그리스·키릴 문자와 숫자 경계가 대상이고 한글·한자·가나 경계는 전처럼 받습니다. 비교 전에 전각 ASCII와 전각 공백, 둥근 따옴표, `…`를 접습니다(NFKC는 쓰지 않습니다).
 - `pii`의 기본 카드 번호 패턴은 공백·하이픈·점으로 묶은 4-4-4-4, 4-4-4-4-3, 4-6-4, 4-6-5 형식을 가리고, 구분자 없는 13–19자리는 Luhn 검사를 통과할 때만 가립니다. 전에는 구분자 없는 15–16자리를 검사 없이 가렸습니다. `PiiVerifier`도 같은 기준입니다.
 - `pii.mask`·`pii.detect`·`PiiVerifier`·`extract`·`classify`(`batch.classify` 포함)·`normalize`는 1,000,000자(`MAX_TEXT_CHARS`)를 넘는 텍스트를 `ValueError`로 거부합니다.
+- 이름이나 패턴의 목록을 받는 곳은 문자열 하나를 `ValueError`(`must be a sequence of strings, not one string`)로 거부합니다: `PiiVerifier`·`ComplianceVerifier`·`InjectionVerifier`·`ReconciliationVerifier`의 `fields`, `AllowedLabelVerifier`의 `labels`, `state.track`의 `known`·`clear`, `route`의 `destinations`, `pii`·`extract`·`classify`·`batch.classify`·`extract.library`의 패턴표 값. 전에는 문자열을 글자 단위로 쪼개서 `pii.mask(patterns={"name": "Kim"})`이 `K`·`i`·`m` 세 패턴으로 글자 `i`까지 가렸습니다. 네 벌이던 패턴표 검사를 하나로 모아 메시지가 `<모듈>: patterns.<이름>: rule N is not a valid regular expression`처럼 바뀌었습니다.
+- `answer`, `batch.classify`, `generate`, `date.resolve`, `entity.link`, `retrieve`, `chunk`에 입력 상한을 두었습니다. 텍스트 인자(`question`, `prompt`, `expression`, `mention`, `query`)는 1,000,000자, `answer`의 문서는 10,000개와 텍스트 합계 1,000,000자, `batch.classify`의 입력은 10,000개와 입력 하나의 JSON 1,000,000자, `generate`의 `input`은 JSON 1,000,000자와 `maximum_length` 1,000,000 이하, `retrieve`의 `limit`은 10,000 이하, `chunk`는 문서 10,000,000자와 조각 100,000개까지입니다. 넘으면 `ValueError`입니다.
+- `reconcile`과 `ReconciliationVerifier`의 `tolerance`는 `float`을 거부하고 `Decimal`·`int`·숫자 문자열만 받습니다. 허용 오차 비교는 수의 크기와 관계없이 정확합니다. 전에는 28자리를 넘는 차이를 반올림해 비교했고, `9.99e999999`와 `-9.99e999999`처럼 차이가 표현 범위를 넘으면 `Overflow`가 블록 밖으로 나왔습니다. 정확한 수 읽기는 `calculate`와 같은 구현 하나를 씁니다.
+- `extract`는 모델이 위치 없이 답한 텍스트가 원문에 여러 번 나오는데 그 언급이 남은 자리보다 적으면 `ExtractionInvalid`(`occurs N times; give start and end for each mention`)로 거부하고, `attempts`가 남았으면 다시 묻습니다. 전에는 앞쪽 자리로 추측했습니다.
+- `CitationVerifier`와 `SpanInSourceVerifier`는 `evidence_id`가 없거나 문자열·정수가 아니면 어떤 문서와도 맞추지 않습니다(`evidence_not_found`, 상세 `no evidence id`). 전에는 없는 id가 문자열 `"None"`이 되어 id가 `"None"`인 문서와 맞았습니다.
+- SQL 정책은 4,300자리를 넘는 `LIMIT`을 `limit_missing_or_too_large`로 판정합니다. 전에는 정수 변환의 `ValueError`가 잡히지 않아 검증기가 멈췄습니다. 여러 표를 조인한 질의의 열 검사는 선형 시간입니다. 전에는 열마다 조인 전체를 다시 훑어 16k자 질의에 6초 가까이 걸렸습니다.
+- `date.rules`, `guardrail.checks`, `normalize.steps` 설정을 거부하는 메시지에 대상 이름이 들어갑니다(`<모듈>: rules: ...`).
 - SQL 정책은 따옴표로 감싼 표·열·한정자·별칭 이름을 대소문자까지 그대로 허용 목록과 비교합니다(`users`가 허용이면 `"Users"`는 `table_not_allowed`).
 - `exact_json`은 UTF-8 JSON이 아닌 내용을 `UnverifiableValue`로 거부하고, `json_copy`는 문자열이 아닌 dict 키와 256단 넘는 중첩을 `UnverifiableValue`로 거부합니다. `json_value`는 `Decimal`을 고정소수점 문자열로 씁니다(`0E-8` → `0.00000000`, 지수가 1000을 넘으면 전처럼 지수 표기).
 - `hybrid_search`는 `ResponseInvalid`이거나 `motif.agent` 밖에서 정의된 예외만 실패한 소스로 세고, `RUNTIME_FAILURES`를 없앴습니다. weakref를 걸 수 없는 저널은 `ManagedEffect`와 `serial_thread_for`에서 `TypeError`입니다.
@@ -196,6 +204,10 @@
 
 ### 실행과 종료
 
+- `motif.agent.sdk.testing.running()`은 연 런타임을 끝에서 닫습니다. `OutputGate`는 `aclose()`와 `async with`를 가지며, 스스로 만든 런타임만 닫고 `runtime=`으로 받은 런타임은 그대로 둡니다. `Runtime.development`와 `runtime=` 없는 `OutputGate`는 보안 설정·정책 층·등록부를 한 함수에서 만듭니다.
+- `App.aclose()`는 한 번만 닫습니다. 닫힌 App은 `closed`가 참이고, 등록(`model`, `provider`, `include`, `tool`, `check`, `agent`)과 실행을 `RuntimeClosed`로 거부합니다. 전에는 런타임을 만들기 전에 닫으면 App이 닫힌 것을 기억하지 않아, 닫은 뒤에도 등록과 실행이 되었고 두 번 닫으면 Provider를 두 번 닫았습니다.
+- `runtime.resolve_effect`를 저널이 거부하면(그사이 다른 운영자가 정한 경우 등) `operation.authorized` 뒤에 `operation.failed`를 남깁니다. 전에는 허가 기록만 남았습니다.
+- 개발용 모델 함수(`Runtime.development(models=)`)가 NaN이나 무한대를 돌려주면 `UnverifiableValue`입니다. 전에는 `ValueError`가 그대로 나왔습니다.
 - `NativeBackend`와 `JournaledBackend`도 `Runtime.run`과 같은 실행 범위로 실행을 열고 닫습니다. 전에는 백엔드 실행이 `add_run_closer`로 등록한 정리(예: `bridge.http.client`의 실행별 HTTP 클라이언트)를 부르지 않았고, 실행 안에서 `current_run()`이 `None`이었습니다.
 - 멈춘 프로세스가 남긴 효과를 복구합니다. 한 프로세스가 잠그는 영속 저널(`FileEffectJournal`)은 첫 실행 전에 한 번 `arecover`를 돌려, 기록만 된 효과는 `abandoned`, 보낸 뒤 결과를 모르는 효과는 `unknown`으로 닫고 경고 로그를 남깁니다. `unknown`은 `runtime.resolve_effect`로 정합니다. 공유 저널은 다른 프로세스가 아직 보내는 중일 수 있어 자동으로 복구하지 않고, 운영자가 `await runtime.recover_effects()`를 부릅니다. 메모리 저널은 복구하지 않습니다.
 - `RuntimeHealth.stalled_effects`는 이 프로세스의 어떤 호출도 잡고 있지 않은 미완료 효과 수이고, 0이 아니면 `detail`에 `effects_stalled:N`이 붙습니다.
@@ -224,6 +236,7 @@
 
 ### 기록과 저장
 
+- `JsonlAuditSink`는 크래시로 잘린 마지막 줄이 감사 기록이 아니면 다음 기록을 쓰기 전에 잘라 냅니다. 전에는 잘린 조각을 줄로 마감해서, 그 뒤로 `events_for_run`이 그 로그를 늘 거부했습니다. 줄바꿈만 빠진 온전한 기록은 남깁니다.
 - 관측 텍스트가 엄격한 JSON이 아니면(NaN, 중복 키, 깊은 중첩) 통째로 가립니다. 전에는 헤더와 쿼리 값을 그대로 기록했습니다. 문자열 쿼리, 쌍이 아닌 쿼리 항목, 최상위 문자열, 객체 키도 가립니다.
 - `FileStateLog.append`를 직렬화하고, 아웃박스 백로그는 로그 잠금 아래에서 읽습니다. 레코드 키와 해시 패턴은 끝의 줄바꿈을 받지 않습니다.
 - 정적 분석기는 다시 바인딩된 상수와 컨텍스트가 아닌 객체의 `.parallel`을 `proven`으로 보지 않습니다.
@@ -316,7 +329,7 @@
 
 ### 기여 환경
 
-- 고친 결함이 같은 이유로 돌아오지 않게 `scripts/check_structure.py`(`make lint`)를 더했습니다. 다른 모듈의 `_` 이름 읽기(`STR101`, 허용은 `FRIENDS`에 이유와 함께), 바뀌는 모듈 상태와 `global`(`STR102`), 코드를 나누지 않는 동기·비동기 메서드 짝(`STR103`), 겹치는 공개 클래스 이름(`STR104`), 시험의 벽시계 대기(`STR105`)를 막습니다. 시험은 `tests/waiting.py`의 `park`·`until`·`run_ready_tasks`로 기다리고, 벽시계로 기다리던 시험 33곳을 이벤트 대기로 바꿨습니다. `STR101`은 읽는 대상이 클래스로 주석된 매개변수면 그 클래스를 정의한 모듈을 주인으로 보므로, 읽는 모듈이 같은 `_` 이름을 가져도 놓치지 않습니다. `devtools`와 `cli`는 `Runtime.inventory()`·`replay_through()`만 써서 `FRIENDS`에서 빠졌습니다. `tests/project/test_project_blank_names.py`는 문자열이 아닌 인자를 함께 받는 공개 생성자도 견본 값으로 만들어 빈 이름을 넣어 보고, 빈 값을 받는 필드와 견본을 만들 수 없는 클래스는 이유와 함께 적어야 합니다. `STR106`은 한 모듈이 내보내는 공개 함수 이름을 다른 모듈이 또 정의하면 실패합니다. 이에 맞춰 `sdk.errors.certainty_of_state`(상태를 확실성 문자열로)는 `certainty_text_of`로, `devtools.checks.evaluate`는 `evaluate_posture`로, `core.runs.forking.track`은 `track_across_fork`로 바꿨습니다. `chunk`와 `extract_document`가 따로 갖던 문서 id 결정은 하나로 합쳐, `extract_document`도 빈 `document_id`를 거부합니다. 시험의 벽시계 대기를 더 줄여 `REAL_TIME_TESTS`에는 진짜 스레드, 데이터베이스 잠금, 마감 시간을 시험하는 12개 파일만 남았고, 목록의 파일에 벽시계 대기가 더 없으면 `STR105`가 목록에서 빼라고 실패합니다.
+- 고친 결함이 같은 이유로 돌아오지 않게 `scripts/check_structure.py`(`make lint`)를 더했습니다. 다른 모듈의 `_` 이름 읽기(`STR101`, 허용은 `FRIENDS`에 이유와 함께), 바뀌는 모듈 상태와 `global`(`STR102`), 코드를 나누지 않는 동기·비동기 메서드 짝(`STR103`), 겹치는 공개 클래스 이름(`STR104`), 시험의 벽시계 대기(`STR105`)를 막습니다. 시험은 `tests/waiting.py`의 `park`·`until`·`run_ready_tasks`로 기다리고, 벽시계로 기다리던 시험 33곳을 이벤트 대기로 바꿨습니다. `STR101`은 읽는 대상이 클래스로 주석된 매개변수면 그 클래스를 정의한 모듈을 주인으로 보므로, 읽는 모듈이 같은 `_` 이름을 가져도 놓치지 않습니다. `devtools`와 `cli`는 `Runtime.inventory()`·`replay_through()`만 써서 `FRIENDS`에서 빠졌습니다. `tests/project/test_project_blank_names.py`는 문자열이 아닌 인자를 함께 받는 공개 생성자도 견본 값으로 만들어 빈 이름을 넣어 보고, 빈 값을 받는 필드와 견본을 만들 수 없는 클래스는 이유와 함께 적어야 합니다. `STR106`은 한 모듈이 내보내는 공개 함수 이름을 다른 모듈이 또 정의하면 실패합니다. 이에 맞춰 `sdk.errors.certainty_of_state`(상태를 확실성으로)는 `recorded_certainty`로, `devtools.checks.evaluate`는 `evaluate_posture`로, `core.runs.forking.track`은 `track_across_fork`로 바꿨습니다. `chunk`와 `extract_document`가 따로 갖던 문서 id 결정은 하나로 합쳐, `extract_document`도 빈 `document_id`를 거부합니다. 시험의 벽시계 대기를 더 줄여 `REAL_TIME_TESTS`에는 진짜 스레드, 데이터베이스 잠금, 마감 시간을 시험하는 12개 파일만 남았고, 목록의 파일에 벽시계 대기가 더 없으면 `STR105`가 목록에서 빼라고 실패합니다.
 - `Context`의 상태 접근기 모듈 `sdk/execution/_internals.py`와 그 시험 `test_project_context_state.py`를 없앴습니다. SDK 내부 모듈은 `Context`·`Runtime`의 `_` 속성을 `frame_of`·`derived`·`services_of` 밖에서 읽지 않으므로, 이를 따로 검사하던 `test_sdk_runtime_state_ownership.py`도 지우고 `STR101`에 맡겼습니다. 런타임이 실행에 주는 부품과 상태(실행 열기·종료, 영수증, 레이블, 효과·중재, 설정값, 런타임 닫기)는 `RuntimeServices`(`sdk/execution/services.py`)가, 한 컨텍스트의 실행·호출·범위 값과 감사·파생 동작은 `Frame`(`sdk/execution/frame.py`)이 가집니다. `Runtime`과 `Context`는 각각 이 객체 하나만 들고, 내부 함수는 `Frame`을 받습니다. 공개 판단(`ctx.release`)도 `sdk/execution/receipts.py`의 `decide_release`가 하고, 영수증 만료·대체·누락 판정은 `sdk/release/verification.py`에서 `receipts.py`로 옮겨 `release`↔`execution` 순환을 없앴습니다. `FRIENDS`는 `Context`·`Runtime` 항목 23개가 2개로 줄었고, `sdk/profile.py`의 `_configured`를 `runtime.py`로 옮겨 그 항목도 없앴습니다.
 - 다음 오류와 경고의 앞 경로가 바뀌었습니다. 닫힌 런타임에서 실행을 열 때, 영수증·레이블을 쓰지 않는 런타임에서 발급할 때, SECURE에서 `result_observers`를 줄 때, `require_released_returns`·`allow_agent_cycles`가 bool이 아닐 때, 멈춘 프로세스가 남긴 효과를 복구할 때는 `sdk/execution/services.py`입니다. 결과 관찰자 실패 경고는 `sdk/execution/frame.py`입니다. `EffectAuditWriteFailed`의 메시지 앞 경로는 `sdk/execution/unaudited.py`입니다.
 - `motif-viewer`는 `ext/viewer.py` 한 곳에서만 import합니다. 다른 모듈은 그 모듈에서 이름을 가져오고, 설치 안내 문구는 `install_hint`로 통일했습니다.

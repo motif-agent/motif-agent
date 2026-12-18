@@ -12,8 +12,9 @@ from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwarg
 from motif.agent import App
 from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.core.digest import UnverifiableValue, exact_json, snapshot_of
-from motif.agent.core.effects.errors import EffectRecordExists
+from motif.agent.core.effects.errors import EffectRecordExists, IllegalTransition
 from motif.agent.core.effects.journal import EffectMeta, is_volatile
+from motif.agent.core.effects.managed import ManagedEffect
 from motif.agent.core.effects.memory import InMemoryJournal
 from motif.agent.core.effects.outcome import EffectOutcome
 from motif.agent.core.effects.state import EffectCertainty, RecoveryMode
@@ -38,7 +39,7 @@ from motif.agent.sdk import (
     effect_fields,
     register,
 )
-from motif.agent.sdk.errors import certainty_text_of, retry_safe_of_error
+from motif.agent.sdk.errors import recorded_certainty, retry_safe_of_error
 from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 from motif.agent.sdk.execution.runtime import services_of
 from motif.agent.sdk.execution.unaudited import EffectAuditWriteFailed, effect_unaudited
@@ -86,9 +87,9 @@ async def accepted(content: bytes, operation: Operation) -> bytes:
     ("state", "certainty", "retry_safe"),
     [
         (EffectState.INTENT_RECORDED, "in_progress", False),
-        (EffectState.AUTHORIZED, "in_progress", False),
-        (EffectState.DISPATCHED, "in_progress", False),
-        (EffectState.ABANDONED, "not_executed", True),
+        (EffectState.AUTHORIZED, "unknown", False),
+        (EffectState.DISPATCHED, "unknown", False),
+        (EffectState.ABANDONED, "unknown", False),
         (EffectState.FAILED, "failed", True),
         (EffectState.CONFIRMED, "confirmed", False),
         (EffectState.UNKNOWN, "unknown", False),
@@ -100,7 +101,7 @@ async def accepted(content: bytes, operation: Operation) -> bytes:
 def test_certainty_follows_the_core_classification_and_fails_closed(
     state: Any, certainty: str, retry_safe: bool
 ) -> None:
-    assert certainty_text_of(state) == certainty
+    assert recorded_certainty(state) == certainty
     error = EffectIdConflict("m", effect_id="fx", state=state)
     assert (error.certainty, error.retry_safe, retry_safe_of_error(error)) == (
         certainty,
@@ -127,7 +128,9 @@ def test_a_certainty_carried_by_a_core_error_wins_over_its_state() -> None:
         "retry_safe": True,
     }
     assert effect_fields(CarriesCertainty("confirmed"))["retry_safe"] is False  # type: ignore[index]
-    carried = EffectIdConflict("m", effect_id="fx", state=EffectState.UNKNOWN, certainty="failed")
+    carried = EffectIdConflict(
+        "m", effect_id="fx", state=EffectState.UNKNOWN, certainty=EffectCertainty.FAILED
+    )
     assert (carried.certainty, carried.retry_safe) == ("failed", True)
 
 
@@ -555,7 +558,7 @@ def test_effect_fields_reads_an_unconfirmed_tool_outcome() -> None:
     assert effect_fields(error) == {
         "effect_id": "fx",
         "state": "dispatched",
-        "certainty": "in_progress",
+        "certainty": "unknown",
         "retry_safe": False,
     }
 
@@ -717,3 +720,25 @@ async def test_an_operator_recovers_a_shared_journal_explicitly() -> None:
     await runtime.aclose()
     with pytest.raises(RuntimeClosed, match=r"^sdk/execution/runtime.py: recover_effects:"):
         await runtime.recover_effects()
+
+
+async def test_a_resolution_the_journal_refuses_is_audited_as_failed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sink = Recorded()
+    runtime = local_runtime(lost_response, audit=sink)
+    async with runtime.run("resolve") as ctx:
+        await ctx.call("crm", "update", {"id": 7}, effect_id="fx-refused")
+
+    async def refuse(self: ManagedEffect, effect_id: str, target: EffectState) -> None:
+        raise IllegalTransition("settled by another operator")
+
+    monkeypatch.setattr(ManagedEffect, "resolve", refuse)
+    with pytest.raises(EffectIdConflict, match="settled by another operator"):
+        await runtime.resolve_effect("fx-refused", "failed", operator="oncall-2")
+    refused = [e for e in sink.events if e.principal_id == "oncall-2"]
+    assert [e.event_type for e in refused] == [
+        AuditEventType.OPERATION_AUTHORIZED,
+        AuditEventType.OPERATION_FAILED,
+    ]
+    assert refused[1].attributes["effect_id"] == "fx-refused"

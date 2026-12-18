@@ -16,8 +16,8 @@ from motif.agent.core.effects.state import EffectState
 from motif.agent.core.mediation.kernel import MediationDenied
 from motif.agent.core.mediation.labels import LabelError
 from motif.agent.core.policy.bundle import BundleRejected, BundleRejection
-from motif.agent.core.policy.genesis import StateAppendFailed
 from motif.agent.core.runs.offload import WorkAbandoned
+from motif.agent.core.state_log import StateAppendFailed
 from motif.agent.recipes.hybrid_search import (
     SearchFailed,
     SearchResults,

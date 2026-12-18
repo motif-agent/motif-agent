@@ -44,7 +44,7 @@ def require_steps(value: object) -> None:
         or not isinstance(value, Sequence)
         or not all(callable(step) for step in value)
     ):
-        raise ValueError(f"{MODULE}: must be a sequence of functions from text to text")
+        raise ValueError(f"{MODULE}: steps: must be a sequence of functions from text to text")
 
 
 steps: Setting[Sequence[NormalizeStep]] = Setting("normalize.steps", check=require_steps)

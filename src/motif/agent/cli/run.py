@@ -21,7 +21,7 @@ from motif.agent.cli.common import (
     loaded_app,
 )
 from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
-from motif.agent.core.audit import AuditUnavailable
+from motif.agent.core.audit import AuditRecordInvalid, AuditUnavailable
 from motif.agent.core.digest import strict_json
 from motif.agent.core.runs.clock import wall_clock
 from motif.agent.core.runs.ids import new_id
@@ -181,7 +181,7 @@ def trace_id(app: AgentApp | None, run_id: str | None) -> str | None:
         return None
     try:
         events = events_for_run(app.audit_path, run_id)
-    except (OSError, AuditUnavailable):
+    except (OSError, AuditUnavailable, AuditRecordInvalid):
         return None
     return next((event.trace_id for event in events if event.trace_id), None)
 

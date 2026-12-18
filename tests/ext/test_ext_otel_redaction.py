@@ -289,7 +289,7 @@ async def test_a_recorder_redacts_the_failure_it_keeps(redact: Any, kept: str) -
 
 def test_a_bridge_records_no_bodies_unless_capture_is_turned_on() -> None:
     provider, exporter = memory()
-    bridge = OtelBridge(provider, record_calls=True)
+    bridge = OtelBridge(provider)
 
     @observe()
     def step(name: str) -> str:

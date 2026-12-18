@@ -7,9 +7,10 @@ from typing import Any, Literal
 
 from motif.agent.blocks.common import (
     BlockInvalid,
+    PatternTable,
     comparable,
     require_bounded_text,
-    require_compilable,
+    require_pattern_table,
 )
 from motif.agent.blocks.repository.model import (
     ModelProvider,
@@ -25,7 +26,6 @@ from motif.agent.sdk import Context
 MODULE = "blocks/classify/service.py"
 
 DecidedBy = Literal["rules", "embedding", "model"]
-Rules = Mapping[str, Sequence[str]]
 LabelVectors = Mapping[str, Sequence[Sequence[float]]]
 SINGLE_FIELD = "label"
 MULTIPLE_FIELD = "labels"
@@ -91,7 +91,7 @@ def require_consistent_arguments(
     module: str,
     texts: Sequence[str | Mapping[str, Any]],
     labels: Sequence[Label],
-    rules: Rules | None,
+    rules: PatternTable | None,
     *,
     model: ModelProvider | None,
     prompt: str | None,
@@ -108,7 +108,7 @@ def require_consistent_arguments(
     if rules is not None and not set(rules) <= set(names):
         raise ValueError(f"{module}: rules: name a label that is not a candidate")
     if rules is not None:
-        require_compilable(rules, f"{module}: rules: label")
+        require_pattern_table(module, "rules", rules, entry="label")
     if rules is not None and not all(isinstance(text, str) for text in texts):
         raise ValueError(f"{module}: text: rules need a string input")
     if prompt is not None and model is None:
@@ -121,7 +121,7 @@ def no_method(module: str) -> ValueError:
 
 
 def classify_by_rules(
-    text: str, labels: Sequence[Label], rules: Rules, *, multiple: bool
+    text: str, labels: Sequence[Label], rules: PatternTable, *, multiple: bool
 ) -> tuple[Choice, ...]:
     matched = [
         Choice(label.name)

@@ -14,6 +14,7 @@ from motif.agent.bridge.contract import (
     Inspect,
     Owned,
     RequestRefused,
+    ResponseTooLarge,
     encoded_reply,
     header_bytes,
     header_text,
@@ -21,14 +22,15 @@ from motif.agent.bridge.contract import (
 )
 from motif.agent.bridge.mediation import (
     DEFAULT_MEDIATED_BYTES,
-    DEFAULT_PORTS,
     BoundedBody,
     PendingRequests,
+    checked_origin,
     checked_origins,
     described_request,
     json_body,
     origin_refused,
     require_limit,
+    url_origin,
 )
 from motif.agent.core.checks import require_nonempty_text
 from motif.agent.core.effects.outcome import MediatedContext
@@ -67,11 +69,10 @@ except ImportError as error:
 
 def origin_of(url: "httpx2.URL | str") -> str:
     parsed = url if isinstance(url, httpx2.URL) else httpx2.URL(url)
-    scheme = parsed.scheme.lower()
-    if scheme not in DEFAULT_PORTS or not parsed.host:
+    found = url_origin(str(parsed))
+    if found is None:
         raise ValueError(f"{MODULE}: origin: '{parsed}' is not an absolute http(s) URL")
-    port = parsed.port or DEFAULT_PORTS[scheme]
-    return f"{scheme}://{parsed.host.lower()}:{port}"
+    return found
 
 
 def _origin_text(url: httpx2.URL) -> str:
@@ -83,18 +84,11 @@ def _origin_text(url: httpx2.URL) -> str:
 
 def bare_origin(module: str, name: str, value: str) -> httpx2.URL:
     """An http(s) ``scheme://host[:port]``; errors never repeat a value that may hold a password."""
+    checked_origin(module, name, value)
     try:
-        parsed = httpx2.URL(value)
+        return httpx2.URL(value)
     except httpx2.InvalidURL:
         raise ValueError(f"{module}: {name}: must be an absolute http(s) URL") from None
-    if parsed.scheme.lower() not in DEFAULT_PORTS or not parsed.host:
-        raise ValueError(f"{module}: {name}: must be an absolute http(s) URL")
-    if parsed.userinfo or parsed.raw_path not in {b"", b"/"} or parsed.fragment:
-        raise ValueError(
-            f"{module}: {name}: must be scheme://host[:port], with no user name, password, path, "
-            "query or fragment"
-        )
-    return parsed
 
 
 def _allowed_origin(origin: str) -> str:
@@ -125,7 +119,7 @@ def _wire_request(request: httpx2.Request) -> httpx2.Request:
 
 async def _bounded_body(reply: httpx2.Response, limit: int) -> bytes:
     declared = reply.headers.get("content-length", "")
-    body = BoundedBody(limit, declared, lambda: ResponseTooLarge(limit))
+    body = BoundedBody(limit, declared)
     return await body.aread(reply.aiter_bytes())
 
 
@@ -356,12 +350,6 @@ class EnvironmentTransport(httpx2.AsyncBaseTransport):
             pair = self._pairs.pop(asyncio.get_running_loop(), None)
         if pair is not None:
             await pair.aclose()
-
-
-class ResponseTooLarge(RuntimeError):
-    def __init__(self, limit: int) -> None:
-        super().__init__(f"{MODULE}: response: larger than {limit} bytes")
-        self.limit = limit
 
 
 class UpstreamError(RuntimeError):

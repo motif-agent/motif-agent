@@ -7,6 +7,7 @@ from typing import Any
 from motif.agent.bridge.contract import (
     TOKEN_FIELD,
     RequestRefused,
+    ResponseTooLarge,
     held_token,
     holding,
     without_token,
@@ -23,16 +24,33 @@ Describe = Callable[[str], dict[str, Any]]
 
 
 def url_origin(url: str) -> str | None:
-    """``scheme://host:port`` with the default port filled in; ``None`` unless absolute http(s)."""
+    """Every seam's origin: lower-case ``scheme://host:port``, IPv6 in brackets; else ``None``."""
     try:
         parts = urllib.parse.urlsplit(url)
         port = parts.port
     except ValueError:
         return None
     scheme = parts.scheme.lower()
-    if scheme not in DEFAULT_PORTS or not parts.hostname:
+    host = parts.hostname
+    if scheme not in DEFAULT_PORTS or not host:
         return None
-    return f"{scheme}://{parts.hostname}:{port or DEFAULT_PORTS[scheme]}"
+    shown = f"[{host}]" if ":" in host else host
+    return f"{scheme}://{shown}:{DEFAULT_PORTS[scheme] if port is None else port}"
+
+
+def checked_origin(module: str, name: str, value: object) -> str:
+    """The origin of an http(s) ``scheme://host[:port]``; errors never repeat ``value``."""
+    found = url_origin(value) if isinstance(value, str) else None
+    if found is None or not isinstance(value, str):
+        raise ValueError(f"{module}: {name}: must be an absolute http(s) URL")
+    parts = urllib.parse.urlsplit(value)
+    extra = parts.username or parts.password or parts.query or parts.fragment
+    if extra or "?" in value or "#" in value or parts.path not in {"", "/"}:
+        raise ValueError(
+            f"{module}: {name}: must be scheme://host[:port], with no user name, password, path, "
+            "query or fragment"
+        )
+    return found
 
 
 def checked_origins(
@@ -94,20 +112,19 @@ def described_request(
 
 
 class BoundedBody:
-    def __init__(self, limit: int, declared: str, too_large: Callable[[], Exception]) -> None:
-        """A declared length or a body over ``limit`` raises what ``too_large`` gives."""
+    def __init__(self, limit: int, declared: str) -> None:
+        """A declared length or a body over ``limit`` raises ``ResponseTooLarge``."""
         self._limit = limit
-        self._too_large = too_large
         self._body = bytearray()
         length = declared.strip().lstrip("0")
         if length.isascii() and length.isdigit():
             if len(length) > len(str(limit)) or int(length) > limit:
-                raise too_large()
+                raise ResponseTooLarge(limit)
 
     def _add(self, chunk: bytes) -> None:
         self._body += chunk
         if len(self._body) > self._limit:
-            raise self._too_large()
+            raise ResponseTooLarge(self._limit)
 
     def read(self, chunks: Iterable[bytes]) -> bytes:
         for chunk in chunks:

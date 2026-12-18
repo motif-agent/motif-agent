@@ -24,3 +24,21 @@ def test_only_findings_in_this_repository_are_reported() -> None:
 
 def test_the_repository_passes() -> None:
     assert checker.main([]) == 0
+
+
+def test_an_ignored_name_covers_its_findings_and_one_that_covers_none_is_reported() -> None:
+    findings = [
+        "packs/a.py:3: unused variable 'amt' (60% confidence)",
+        "packs/a.py:4: unused variable 'calls_x' (60% confidence)",
+        "packs/a.py:5: unused function 'left' (60% confidence)",
+    ]
+    left, stale = checker.judged(findings, ("amt", "calls_*", "gone"))
+    assert left == ["packs/a.py:5: unused function 'left' (60% confidence)"]
+    assert stale == [
+        "pyproject.toml: [tool.vulture] ignore_names lists 'gone', which no finding needs; "
+        "remove it"
+    ]
+
+
+def test_the_ignored_names_come_from_the_root_pyproject() -> None:
+    assert "pytestmark" in checker.ignored_names()

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 
 from motif.agent.core.runs.clock import wall_clock
-from motif.agent.devtools.app import AgentApp
+from motif.agent.devtools.app import AgentApp, AppLoadError, agents_by_name
 from motif.agent.devtools.manifest_diagnostics import (
     configuration_diagnostics,
     policy_dimensions,
@@ -31,8 +31,6 @@ from motif.agent.sdk.agents.nodes import (
     NodeKind,
     NodeSpec,
     SourceLocation,
-    location_of,
-    node_id_of,
     node_spec_of,
     route_text,
 )
@@ -49,18 +47,6 @@ def _location_record(location: SourceLocation | None) -> dict[str, Any] | None:
     if location is None:
         return None
     return {"file": display_path(location.file), "line": location.line}
-
-
-def agent_spec(agent: Callable[..., Any]) -> NodeSpec:
-    spec = node_spec_of(agent)
-    if spec is None:
-        target = inspect.unwrap(agent)
-        return NodeSpec(
-            NodeKind.AGENT, node_id_of(target), target.__name__, location=location_of(target)
-        )
-    if spec.kind is not NodeKind.AGENT:
-        raise ManifestError(f"{MODULE}: agents: {spec.node_id} is a {spec.kind} node, not an agent")
-    return spec
 
 
 def _route_slots(runtime: Runtime, graph: Graph) -> dict[str, ImplementationSlot]:
@@ -186,12 +172,11 @@ def _catalog_record(block: Callable[..., Any], used: Iterable[str]) -> dict[str,
 
 def build_manifest(app: AgentApp, *, generated_at: datetime | None = None) -> dict[str, Any]:
     builder = Builder()
-    agents: dict[str, tuple[NodeSpec, Callable[..., Any]]] = {}
-    for agent in app.agents:
-        spec = agent_spec(agent)
-        if spec.name in agents:
-            raise ManifestError(f"{MODULE}: agents: duplicate agent name {spec.name}")
-        agents[spec.name] = (spec, agent)
+    try:
+        agents = agents_by_name(app)
+    except AppLoadError as error:
+        raise ManifestError(str(error)) from error
+    for spec, agent in agents.values():
         builder.add(spec, agent)
     for verifier in app.runtime.inventory().components.verifiers:
         verifier_spec = node_spec_of(verifier)
@@ -229,4 +214,4 @@ def build_manifest(app: AgentApp, *, generated_at: datetime | None = None) -> di
     }
 
 
-__all__ = ["agent_spec", "build_manifest"]
+__all__ = ["build_manifest"]

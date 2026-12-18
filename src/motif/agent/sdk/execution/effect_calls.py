@@ -296,7 +296,7 @@ async def retry_call(
                 f"{RETRY_REFUSAL_REASONS[refused.refusal]}",
                 effect_id=effect_id,
                 state=state,
-                certainty=slot.certainty.value,
+                certainty=slot.certainty,
             ) from refused
 
     return await audited_effect(frame, operation, effect_id, redispatch, retried=True)

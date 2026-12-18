@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Self
 
-from motif.agent.blocks.common import is_empty
+from motif.agent.blocks.common import is_empty, string_tuple
 from motif.agent.core.digest import json_copy
 
 MODULE = "blocks/state/service.py"
@@ -62,6 +62,9 @@ def next_state(
     known: Sequence[str] | None = None,
     clear: Sequence[str] = (),
 ) -> DialogueState:
+    if known is not None:
+        known = string_tuple(MODULE, "known", known)
+    clear = string_tuple(MODULE, "clear", clear)
     require_known(list(updates), known, "updates")
     require_known(clear, known, "clear")
     if set(clear) & set(updates):

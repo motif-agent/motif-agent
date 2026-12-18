@@ -2,31 +2,30 @@ from motif.agent.core.effects import state as effect_states
 from motif.agent.core.effects.errors import IllegalTransition
 from motif.agent.core.effects.state import EffectCertainty, EffectState
 
-NOT_EXECUTED = EffectCertainty.NOT_EXECUTED.value
-IN_PROGRESS = EffectCertainty.IN_PROGRESS.value
-FAILED = EffectCertainty.FAILED.value
-CONFIRMED = EffectCertainty.CONFIRMED.value
-UNKNOWN = EffectCertainty.UNKNOWN.value
-RETRY_SAFE_CERTAINTIES = frozenset({NOT_EXECUTED, FAILED})
+RETRY_SAFE_CERTAINTIES = frozenset({EffectCertainty.NOT_EXECUTED, EffectCertainty.FAILED})
 
 
-def certainty_text_of(state: object) -> str:
+def recorded_certainty(state: object) -> EffectCertainty:
+    """What a recorded effect state says about execution; anything unreadable is UNKNOWN."""
     if not isinstance(state, str):
-        return UNKNOWN
+        return EffectCertainty.UNKNOWN
     try:
         known = EffectState(state)
     except ValueError:
-        return UNKNOWN
-    return effect_states.certainty_of_state(known).value
+        return EffectCertainty.UNKNOWN
+    return effect_states.certainty_of_state(known)
 
 
-def certainty_of_error(error: BaseException) -> str | None:
+def _certainty_of_error(error: BaseException) -> EffectCertainty | None:
     carried = getattr(error, "certainty", None)
     if isinstance(carried, str):
-        return carried
+        try:
+            return EffectCertainty(carried)
+        except ValueError:
+            return EffectCertainty.UNKNOWN
     if not hasattr(error, "effect_id"):
         return None
-    return certainty_text_of(getattr(error, "state", None))
+    return recorded_certainty(getattr(error, "state", None))
 
 
 def retry_safe_of_error(
@@ -38,11 +37,11 @@ def retry_safe_of_error(
     carried = getattr(error, "retry_safe", None)
     if isinstance(carried, bool):
         return carried
-    return certainty_of_error(error) in RETRY_SAFE_CERTAINTIES
+    return _certainty_of_error(error) in RETRY_SAFE_CERTAINTIES
 
 
 def effect_fields(error: BaseException) -> dict[str, str | bool | None] | None:
-    certainty = certainty_of_error(error)
+    certainty = _certainty_of_error(error)
     if certainty is None:
         return None
     effect_id = getattr(error, "effect_id", None)
@@ -50,7 +49,7 @@ def effect_fields(error: BaseException) -> dict[str, str | bool | None] | None:
     return {
         "effect_id": effect_id if isinstance(effect_id, str) else None,
         "state": None if state is None else str(getattr(state, "value", state)),
-        "certainty": str(certainty),
+        "certainty": certainty.value,
         "retry_safe": retry_safe_of_error(error),
     }
 
@@ -68,13 +67,13 @@ class SdkWarning(UserWarning): ...
 class EffectError(SdkError):
     effect_id: str | None = None
     state: EffectState | None = None
-    _certainty: str | None = None
+    _certainty: EffectCertainty | None = None
 
     @property
-    def certainty(self) -> str:
+    def certainty(self) -> EffectCertainty:
         if self._certainty is not None:
             return self._certainty
-        return certainty_text_of(self.state)
+        return recorded_certainty(self.state)
 
     @property
     def retry_safe(self) -> bool:
@@ -88,7 +87,7 @@ class EffectIdConflict(IllegalTransition, EffectError):
         *,
         effect_id: str | None = None,
         state: EffectState | None = None,
-        certainty: str | None = None,
+        certainty: EffectCertainty | None = None,
     ) -> None:
         super().__init__(message)
         self.effect_id = effect_id
@@ -119,7 +118,6 @@ class VerifierSignatureError(SdkError): ...
 
 
 __all__ = [
-    "CONFIRMED",
     "EffectError",
     "EffectIdConflict",
     "RETRY_SAFE_CERTAINTIES",
@@ -130,9 +128,8 @@ __all__ = [
     "SdkWarning",
     "ToolOutcomeUnconfirmed",
     "VerifierSignatureError",
-    "certainty_of_error",
-    "certainty_text_of",
     "effect_fields",
     "install_hint",
+    "recorded_certainty",
     "retry_safe_of_error",
 ]

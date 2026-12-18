@@ -1,7 +1,12 @@
 from collections.abc import Sequence
 from typing import Self
 
-from motif.agent.blocks.common import fields_missing, missing_fields, selected_strings
+from motif.agent.blocks.common import (
+    fields_missing,
+    missing_fields,
+    selected_strings,
+    string_tuple,
+)
 from motif.agent.blocks.pii.service import (
     DEFAULT_MASK,
     DEFAULT_PATTERNS,
@@ -19,6 +24,8 @@ from motif.agent.sdk import (
     VerificationCalls,
     VerificationResult,
 )
+
+MODULE = "blocks/pii/verifiers.py"
 
 
 class PiiVerifier:
@@ -39,7 +46,7 @@ class PiiVerifier:
         self.verifier_id = verifier_id
         self._given = patterns
         self._patterns = DEFAULT_PATTERNS if patterns is None else patterns
-        self._fields = None if fields is None else tuple(fields)
+        self._fields = None if fields is None else string_tuple(MODULE, "fields", fields)
 
     def with_profile(self, profile: Profile) -> Self:
         """This verifier with the profile's patterns, unless patterns were given to it."""

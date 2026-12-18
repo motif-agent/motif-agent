@@ -2,8 +2,8 @@ from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 
-from motif.agent.blocks.calculate.service import CalculationInvalid, evaluate, exact_number
-from motif.agent.blocks.common import part_of
+from motif.agent.blocks.calculate.service import CalculationInvalid, evaluate
+from motif.agent.blocks.common import exact_number, part_of
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 
 MISMATCH = "result_mismatch"

@@ -4,14 +4,12 @@ from collections import OrderedDict
 from motif.agent.core.checks import is_count
 from motif.agent.core.effects.errors import (
     EffectAlreadyRecorded,
-    IllegalTransition,
     JournalUnavailable,
 )
 from motif.agent.core.effects.ids import GENERATION_SEPARATOR, call_run_key, generation_id
-from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.journal import EffectMeta, require_legal_transition
 from motif.agent.core.effects.state import (
     DISCARDABLE_CALL_STATES,
-    LEGAL_TRANSITIONS,
     SETTLED_STATES,
     UNFINISHED_STATES,
     EffectState,
@@ -54,11 +52,7 @@ class InMemoryJournal:
             raise EffectAlreadyRecorded(effect_id, module=MODULE)
 
     def check_append(self, effect_id: str, state: EffectState) -> None:
-        current = self._histories[effect_id][-1]
-        if state not in LEGAL_TRANSITIONS[current]:
-            raise IllegalTransition(
-                f"{MODULE}: effect: '{effect_id}' cannot go from {current} to {state}"
-            )
+        require_legal_transition(MODULE, effect_id, self._histories[effect_id][-1], state)
 
     def begin(self, effect_id: str, meta: EffectMeta) -> None:
         self.check_begin(effect_id)

@@ -4,11 +4,14 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from motif.agent.blocks.document.service import ParsedDocument
+from motif.agent.blocks.document.service import MAX_PAGE_CHARS, MAX_PAGES, ParsedDocument
 from motif.agent.blocks.repository.search import Document
 from motif.agent.core.checks import is_count
 
 MODULE = "blocks/chunk/service.py"
+
+MAX_DOCUMENT_CHARS = MAX_PAGES * MAX_PAGE_CHARS
+MAX_CHUNKS = 100_000
 
 PARAGRAPH_BREAK = "\n\n"
 LINE_BREAK = "\n"
@@ -151,10 +154,17 @@ def sections_of(document: str | Document | ParsedDocument) -> tuple[Section, ...
 def chunks_of(
     document: str | Document | ParsedDocument, document_id: str, size: int, overlap: int
 ) -> tuple[Document, ...]:
+    sections = sections_of(document)
+    if sum(len(section.text) for section in sections) > MAX_DOCUMENT_CHARS:
+        raise ValueError(f"{MODULE}: document: must not exceed {MAX_DOCUMENT_CHARS} characters")
     pieces: list[Document] = []
-    for section in sections_of(document):
+    for section in sections:
         for start, end in spans(section.text, size, overlap):
             number = len(pieces) + 1
+            if number > MAX_CHUNKS:
+                raise ValueError(
+                    f"{MODULE}: size: makes more than {MAX_CHUNKS} chunks; use a larger size"
+                )
             metadata = {
                 **section.metadata,
                 "parent_id": document_id,

@@ -20,6 +20,7 @@
    ".audit_path:property",
    ".block:method(self:positional_only,function:positional_only=,grants:keyword_only=,role:keyword_only=,description:keyword_only=,calls:keyword_only=,settings:keyword_only=)",
    ".check:method(self:positional_or_keyword,dimension:positional_or_keyword,verifier_id:keyword_only=,version:keyword_only=,description:keyword_only=,needs_evidence:keyword_only=)",
+   ".closed:property",
    ".development:classmethod(audit:keyword_only=,journal:keyword_only=,mode:keyword_only=,require:keyword_only=,revisable:keyword_only=,runtime_options:keyword_only=,profile:keyword_only=,banner:keyword_only=,summary:keyword_only=,trace:keyword_only=)",
    ".include:method(self:positional_or_keyword,module:positional_or_keyword)",
    ".model:method(self:positional_or_keyword,name:positional_or_keyword,function:positional_or_keyword)",
@@ -1082,7 +1083,10 @@
  "motif.agent.bridge.contract": {
   "HTTP_ACTION": "str",
   "Inspect": "GenericAlias",
-  "RequestRefused": "callable"
+  "RequestRefused": "callable",
+  "ResponseTooLarge": [
+   "limit:positional_or_keyword"
+  ]
  },
  "motif.agent.bridge.gemini": {
   "PROVIDER": "str",
@@ -1518,7 +1522,8 @@
    ".set_policy_version:method(self:positional_or_keyword,policy_version:positional_or_keyword)",
    ".standing_of:method(self:positional_or_keyword,receipt:positional_or_keyword)",
    ".state_of:method(self:positional_or_keyword,receipt:positional_or_keyword)",
-   ".supersede:method(self:positional_or_keyword,run_id:positional_or_keyword,held:positional_or_keyword,newer:positional_or_keyword)"
+   ".supersede:method(self:positional_or_keyword,run_id:positional_or_keyword,held:positional_or_keyword,newer:positional_or_keyword)",
+   ".supersedes:method(self:positional_or_keyword,held:positional_or_keyword,newer:positional_or_keyword)"
   ],
   "ReceiptRecordRefused": [
    "reason:positional_or_keyword"
@@ -1810,6 +1815,12 @@
   "owner_pid_of": [
    "journal:positional_or_keyword"
   ],
+  "require_legal_transition": [
+   "module:positional_or_keyword",
+   "effect_id:positional_or_keyword",
+   "current:positional_or_keyword",
+   "state:positional_or_keyword"
+  ],
   "settlement_check": [
    "journal:positional_or_keyword"
   ]
@@ -1939,6 +1950,11 @@
   ]
  },
  "motif.agent.core.mediation.permission": {
+  "PermissionPolicy": [
+   "args:var_positional",
+   "kwargs:var_keyword",
+   ".permits:method(self:positional_or_keyword,permission:positional_or_keyword)"
+  ],
   "PermissionRule": [
    "directory:positional_or_keyword",
    "purposes:positional_or_keyword",
@@ -3563,6 +3579,7 @@
    "runtime:keyword_only=",
    "profile:keyword_only=",
    ".acheck:method(self:positional_or_keyword,value:positional_or_keyword,evidence:keyword_only=,run_id:keyword_only=,principal:keyword_only=)",
+   ".aclose:method(self:positional_or_keyword)",
    ".check:method(self:positional_or_keyword,value:positional_or_keyword,evidence:keyword_only=,run_id:keyword_only=,principal:keyword_only=)",
    ".runtime:property"
   ],
@@ -4021,7 +4038,6 @@
   "wall_clock": []
  },
  "motif.agent.sdk.errors": {
-  "CONFIRMED": "str",
   "EffectError": "callable",
   "EffectIdConflict": [
    "message:positional_or_keyword",
@@ -4049,17 +4065,14 @@
    ".state:NoneType"
   ],
   "VerifierSignatureError": "callable",
-  "certainty_of_error": [
-   "error:positional_or_keyword"
-  ],
-  "certainty_text_of": [
-   "state:positional_or_keyword"
-  ],
   "effect_fields": [
    "error:positional_or_keyword"
   ],
   "install_hint": [
    "extra:positional_or_keyword"
+  ],
+  "recorded_certainty": [
+   "state:positional_or_keyword"
   ],
   "retry_safe_of_error": [
    "error:positional_or_keyword",

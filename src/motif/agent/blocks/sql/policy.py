@@ -312,6 +312,45 @@ def joined_sources(select: exp.Select, restrictions: Restrictions) -> list[Sourc
     return [source for source in found if source is not None]
 
 
+@dataclass(frozen=True)
+class SourcesInView:
+    count: int
+    by_name: Mapping[str, tuple[Source, ...]]
+    restricted: bool
+    permitted_by_all: frozenset[str] | None
+
+
+def sources_in_view(select: exp.Select, restrictions: Restrictions) -> SourcesInView:
+    sources = joined_sources(select, restrictions)
+    by_name: dict[str, list[Source]] = {}
+    for source in sources:
+        for name in source.names:
+            by_name.setdefault(name, []).append(source)
+    permitted = [source.permitted for source in sources if source.permitted is not None]
+    return SourcesInView(
+        len(sources),
+        {name: tuple(owners) for name, owners in by_name.items()},
+        bool(permitted),
+        frozenset.intersection(*permitted) if permitted else None,
+    )
+
+
+class SelectViews:
+    def __init__(self, restrictions: Restrictions) -> None:
+        self._restrictions = restrictions
+        self._views: dict[int, SourcesInView] = {}
+
+    def of(self, select: exp.Select) -> SourcesInView:
+        view = self._views.get(id(select))
+        if view is None:
+            view = sources_in_view(select, self._restrictions)
+            self._views[id(select)] = view
+        return view
+
+    def around(self, node: exp.Expr) -> list[SourcesInView]:
+        return [self.of(select) for select in enclosing_selects(node)]
+
+
 def enclosing_selects(node: exp.Expr) -> Iterator[exp.Select]:
     inner = node
     while (outer := inner.parent) is not None:
@@ -354,13 +393,12 @@ def names_an_output(column: exp.Column) -> bool:
     )
 
 
-def column_is_permitted(column: exp.Column, restrictions: Restrictions) -> bool:
-    in_view = [joined_sources(select, restrictions) for select in enclosing_selects(column)]
-    sources = [source for joined in in_view for source in joined]
+def column_is_permitted(column: exp.Column, views: SelectViews) -> bool:
+    in_view = views.around(column)
     name = folded(column.this)
     qualifier = ".".join(folded(part) for part in column.parts[:-1])
     if qualifier:
-        owners = [source for source in sources if qualifier in source.names]
+        owners = [owner for view in in_view for owner in view.by_name.get(qualifier, ())]
         return bool(owners) and all(
             owner.permitted is None or name in owner.permitted for owner in owners
         )
@@ -368,51 +406,55 @@ def column_is_permitted(column: exp.Column, restrictions: Restrictions) -> bool:
         return True
     if not in_view:
         return False
-    restricted = [source.permitted for source in sources if source.permitted is not None]
+    restricted = [view for view in in_view if view.restricted]
     if not restricted:
         return True
-    return len(in_view[0]) <= 1 and all(name in permitted for permitted in restricted)
-
-
-def nearest_select_is_unrestricted(node: exp.Expr, restrictions: Restrictions) -> bool:
-    nearest = next(enclosing_selects(node), None)
-    return nearest is not None and all(
-        source.permitted is None for source in joined_sources(nearest, restrictions)
+    return in_view[0].count <= 1 and all(
+        view.permitted_by_all is not None and name in view.permitted_by_all for view in restricted
     )
 
 
+def nearest_select_is_unrestricted(node: exp.Expr, views: SelectViews) -> bool:
+    nearest = next(enclosing_selects(node), None)
+    return nearest is not None and not views.of(nearest).restricted
+
+
 def reads_only_permitted_columns(statement: exp.Expr, restrictions: Restrictions) -> bool:
+    views = SelectViews(restrictions)
     for column in statement.find_all(exp.Column):
-        if not column_is_permitted(column, restrictions):
+        if not column_is_permitted(column, views):
             return False
     for positional in statement.find_all(*POSITIONAL_COLUMNS):
         if isinstance(positional.parent, exp.Count | exp.Column):
             continue
-        if not nearest_select_is_unrestricted(positional, restrictions):
+        if not nearest_select_is_unrestricted(positional, views):
             return False
     for join in statement.find_all(exp.Join):
         implicit = join.args.get(USING_KEY) or join.method == "NATURAL"
-        if implicit and not nearest_select_is_unrestricted(join, restrictions):
+        if implicit and not nearest_select_is_unrestricted(join, views):
             return False
     return True
 
 
-def row_cap(statement: exp.Expr) -> int | None:
+def caps_rows_at(statement: exp.Expr, maximum: int) -> bool:
     limit = statement.args.get(LIMIT_KEY)
     if limit is None and isinstance(statement, exp.Subquery):
-        return row_cap(statement.this)
+        return caps_rows_at(statement.this, maximum)
     if not isinstance(limit, exp.Limit | exp.Fetch):
-        return None
+        return False
     options = limit.args.get(LIMIT_OPTIONS_KEY)
     if options is not None and (options.args.get(PERCENT_KEY) or options.args.get(WITH_TIES_KEY)):
-        return None
+        return False
     if limit.args.get(LIMIT_EXPRESSIONS_KEY):
-        return None
+        return False
     count = limit.args.get(FETCH_COUNT_KEY if isinstance(limit, exp.Fetch) else LIMIT_COUNT_KEY)
     if not isinstance(count, exp.Literal) or count.is_string:
-        return None
+        return False
     digits = str(count.this)
-    return int(digits) if digits.isascii() and digits.isdigit() else None
+    if not (digits.isascii() and digits.isdigit()):
+        return False
+    significant = digits.lstrip("0")
+    return len(significant) <= len(str(maximum)) and int(significant or "0") <= maximum
 
 
 def statement_violations(statement: exp.Expr, policy: SqlPolicy) -> set[str]:
@@ -428,8 +470,7 @@ def statement_violations(statement: exp.Expr, policy: SqlPolicy) -> set[str]:
     if not calls_only_allowed_functions(statement, policy.allowed_functions):
         found.add(FUNCTION_NOT_ALLOWED)
     if policy.maximum_limit is not None:
-        cap = row_cap(statement)
-        if cap is None or cap > policy.maximum_limit:
+        if not caps_rows_at(statement, policy.maximum_limit):
             found.add(LIMIT_MISSING_OR_TOO_LARGE)
     return found
 

@@ -1,6 +1,6 @@
 from motif.agent.core.effects.state import EffectState
 from motif.agent.sdk.audit.emitter import AuditWriteFailed
-from motif.agent.sdk.errors import EffectError, certainty_text_of
+from motif.agent.sdk.errors import EffectError, recorded_certainty
 
 MODULE = "sdk/execution/unaudited.py"
 
@@ -15,8 +15,8 @@ class EffectAuditWriteFailed(AuditWriteFailed, EffectError):
         name = "not readable" if state is None else state.value
         super().__init__(
             f"{MODULE}: audit: effect '{effect_id}' reached state {name} "
-            f"(certainty: {certainty_text_of(state)}) but {missing}; the journal holds the effect "
-            "state; do not retry before inspecting it"
+            f"(certainty: {recorded_certainty(state).value}) but {missing}; "
+            "the journal holds the effect state; do not retry before inspecting it"
         )
         self.effect_id = effect_id
         self.state = state

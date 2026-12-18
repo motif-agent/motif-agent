@@ -47,10 +47,13 @@ class RecordedEvents:
 
 @asynccontextmanager
 async def running(*providers: Any, name: str = "test", **options: Any) -> AsyncIterator[Context]:
-    """Opens one run of ``Runtime.development(providers=..., **options)``."""
+    """Opens one run of ``Runtime.development(providers=..., **options)`` and closes both."""
     runtime = Runtime.development(providers=list(providers), **options)
-    async with runtime.run(name) as ctx:
-        yield ctx
+    try:
+        async with runtime.run(name) as ctx:
+            yield ctx
+    finally:
+        await runtime.aclose()
 
 
 class _NoCalls:

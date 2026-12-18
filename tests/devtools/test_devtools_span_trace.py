@@ -1,12 +1,18 @@
 import asyncio
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from motif.agent.cli.commands import main
-from motif.agent.devtools.span_trace import build_span_trace, read_spans, trace_spans
+from motif.agent.devtools.span_trace import (
+    SpanFileUnavailable,
+    build_span_trace,
+    read_spans,
+    trace_spans,
+)
 from otel_support import file_runtime, top
 
 
@@ -297,3 +303,34 @@ def test_a_release_event_with_malformed_attributes_is_shown_without_them(
     write_lines(path, record)
     assert main(["trace", "--spans", str(path), "--run", "r1", "--format", output]) == 0
     assert "release.decided" in capsys.readouterr().out
+
+
+def test_a_span_file_over_the_size_limit_is_unavailable(tmp_path: Path) -> None:
+    path = tmp_path / "s.jsonl"
+    record = span_record("run", "s1", None, **{"motif.run_id": "r1", "motif.unit": "run"})
+    write_lines(path, record)
+    size = path.stat().st_size
+    assert len(read_spans(path, max_bytes=size).spans) == 1
+    with pytest.raises(SpanFileUnavailable, match=rf"larger than {size - 1} bytes"):
+        read_spans(path, max_bytes=size - 1)
+
+
+def test_a_span_tree_deeper_than_the_recursion_limit_renders(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    depth = sys.getrecursionlimit() + 100
+    root = span_record("run", "s0", None, **{"motif.run_id": "r1", "motif.unit": "run"})
+    chain = [
+        span_record(f"step{index}", f"s{index}", f"s{index - 1}", **{"motif.run_id": "r1"})
+        for index in range(1, depth)
+    ]
+    path = tmp_path / "deep.jsonl"
+    write_lines(path, root, *chain)
+    for output in ("tree", "mermaid"):
+        assert main(["trace", "--spans", str(path), "--run", "r1", "--format", output]) == 0
+    assert f"step{depth - 1} [OK]" in capsys.readouterr().out
+    assert main(["trace", "--spans", str(path), "--run", "r1", "--format", "json"]) == 1
+    assert capsys.readouterr().err.startswith(
+        f"devtools/span_trace.py: span_trace_record: the span tree is {depth} levels deep"
+    )
+    assert trace_spans(path, "r1").span_count == depth

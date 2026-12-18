@@ -318,3 +318,33 @@ def test_the_schema_of_a_policy_uses_the_names_validation_compares() -> None:
         columns={"USERS": frozenset({"Name", "id"})},
     )
     assert schema_of_policy(mixed) == {"orders": None, "users": ["id", "name"]}
+
+
+JOINED_TABLES = 40
+
+
+def joined_columns(count: int) -> str:
+    columns = ", ".join(f"j{index}.id" for index in range(count))
+    joins = " ".join(f"JOIN t j{index} ON j{index}.id = j0.id" for index in range(1, count))
+    return f"SELECT {columns} FROM t j0 {joins} LIMIT 5"
+
+
+def test_columns_over_many_joined_restricted_tables_are_checked_in_linear_time() -> None:
+    checked = policy("postgres")
+
+    def found(sql: str) -> set[str]:
+        statement = checked.resolved_dialect.parse(sql)[0]
+        assert statement is not None
+        return statement_violations(statement, checked)
+
+    assert found(joined_columns(JOINED_TABLES * GROWTH)) == set()
+    assert (
+        size_growth(lambda times: partial(found, joined_columns(JOINED_TABLES * times)))
+        < LINEAR_LIMIT
+    )
+
+
+@pytest.mark.parametrize("digits", ["9" * 5000, "0" * 5000 + "5", "0" * 5000])
+def test_a_limit_of_thousands_of_digits_is_judged_without_converting_it(digits: str) -> None:
+    expected = ("limit_missing_or_too_large",) if digits.startswith("9") else ()
+    assert violations(f"SELECT id FROM t LIMIT {digits}", policy("postgres")) == expected

@@ -16,7 +16,7 @@ from motif.agent.blocks.document.service import (
     ParseResponseInvalid,
     parsed_document,
 )
-from motif.agent.blocks.repository.provider import JsonProvider
+from motif.agent.blocks.repository.provider import JsonProvider, invoke_provider
 from motif.agent.sdk import Context, OperationKind
 from motif.agent.sdk.errors import install_hint
 
@@ -96,12 +96,7 @@ def document_payload(source: bytes, media_type: str) -> dict[str, str]:
 async def read_document(
     ctx: Context, provider: ParserProvider, source: bytes, media_type: str
 ) -> Mapping[str, Any]:
-    response = await ctx.invoke(
-        OperationKind.INVOKE,
-        provider.name,
-        PARSE_ACTION,
-        document_payload(source, media_type),
-    )
+    response = await invoke_provider(ctx, provider, document_payload(source, media_type))
     return object_response(response, ParseResponseInvalid, MODULE)
 
 

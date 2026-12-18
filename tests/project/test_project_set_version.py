@@ -107,3 +107,16 @@ def test_a_version_is_set_and_checked_where_the_guide_and_readme_state_it(tmp_pa
         "<code>pip install 'motif-agent[ko]==2.0.0'</code>\n<span>Guide for v2.0.0</span>\n"
     )
     assert (root / "README.md").read_text(encoding="utf-8") == "pip install motif-agent==2.0.0\n"
+
+
+def test_a_release_candidate_tag_in_the_guide_is_read_and_rewritten(tmp_path: Path) -> None:
+    root = workspace(tmp_path)
+    site = root / "guide" / "site"
+    site.mkdir(parents=True)
+    (site / "home.html").write_text("<span>Guide for v0.9.0rc2</span>\n", encoding="utf-8")
+    assert set_version.version_problems(root) == [
+        "guide/site/home.html:1: states 'v0.9.0rc2'; the version is 1.0.0",
+    ]
+    assert set_version.main(["1.1.0rc1", "--root", str(root), "--no-lock"]) == 0
+    assert (site / "home.html").read_text(encoding="utf-8") == "<span>Guide for v1.1.0rc1</span>\n"
+    assert set_version.version_problems(root) == []

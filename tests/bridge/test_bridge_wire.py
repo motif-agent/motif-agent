@@ -113,7 +113,7 @@ async def test_a_mediated_reply_over_the_limit_is_refused(declared: bool) -> Non
     async with running(seam) as ctx:
         async with seam.client(ctx) as client:
             with pytest.raises(
-                ResponseTooLarge, match=r"^bridge/transport.py: response: larger than 8 bytes$"
+                ResponseTooLarge, match=r"^bridge/contract.py: response: larger than 8 bytes$"
             ):
                 await client.get(f"{API}/v1/models")
 

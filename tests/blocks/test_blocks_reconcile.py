@@ -98,16 +98,40 @@ async def test_the_verifier_recomputes_the_result_from_the_two_record_sets() -> 
     assert codes(keyless) == ("evidence_not_records",)
 
 
+async def test_the_verifier_is_unknown_about_records_it_cannot_compare() -> None:
+    unhashable = [{"id": [1], "amount": 1}]
+    checker = ReconciliationVerifier("ledger.reconciled", key="id", tolerance={"amount": "1"})
+    result = await verified(checker, {}, [unhashable, unhashable])
+    assert result.verdict is Verdict.UNKNOWN and codes(result) == ("evidence_not_records",)
+
+
 @pytest.mark.parametrize(
-    ("left", "right"),
+    ("left", "right", "tolerance", "consistent"),
     [
-        ([{"id": [1], "amount": 1}], [{"id": [1], "amount": 1}]),
-        ([{"id": 1, "amount": "9e999999"}], [{"id": 1, "amount": "-9e999999"}]),
+        ("9.99e999999", "-9.99e999999", "1e999999", False),
+        ("1e999999", "-1e-999999", "1e999999", False),
+        ("1e999999", "1e999999", "1e-999999", True),
+        ("1.0000000000000000000000000000001", "1", "1e-31", True),
+        ("1.00000000000000000000000000000011", "1", "1e-31", False),
     ],
 )
-async def test_the_verifier_is_unknown_about_records_it_cannot_compare(
-    left: list[dict[str, Any]], right: list[dict[str, Any]]
+async def test_a_tolerance_compares_numbers_of_any_size_exactly_without_overflow(
+    left: str, right: str, tolerance: str, consistent: bool
 ) -> None:
-    checker = ReconciliationVerifier("ledger.reconciled", key="id", tolerance={"amount": "1"})
-    result = await verified(checker, {}, [left, right])
-    assert result.verdict is Verdict.UNKNOWN and codes(result) == ("evidence_not_records",)
+    async with running() as ctx:
+        result = await reconcile(
+            ctx,
+            [{"id": 1, "amount": left}],
+            [{"id": 1, "amount": right}],
+            key="id",
+            tolerance={"amount": tolerance},
+        )
+    assert result.consistent is consistent
+
+
+async def test_a_float_tolerance_is_refused() -> None:
+    async with running() as ctx:
+        with pytest.raises(ValueError, match="tolerance: 'amount' must be a non-negative Decimal"):
+            await reconcile(ctx, LEDGER, BANK, key="id", tolerance={"amount": 0.1})  # type: ignore[dict-item]
+    with pytest.raises(ValueError, match="tolerance: 'amount' must be a non-negative Decimal"):
+        ReconciliationVerifier("ledger.reconciled", key="id", tolerance={"amount": 0.1})  # type: ignore[dict-item]

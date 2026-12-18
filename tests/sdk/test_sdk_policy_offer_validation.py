@@ -8,10 +8,10 @@ from motif.agent import App
 from motif.agent.core.assurance.registry import AssuranceRegistry
 from motif.agent.core.assurance.release import ReleaseDecision
 from motif.agent.core.policy.bundle import BundleRejected, BundleRejection, PolicyBundle, RiskTier
-from motif.agent.core.policy.genesis import StateMode
 from motif.agent.core.policy.holder import BundlePhase, PolicyHolder
 from motif.agent.core.policy.layers import PolicyLayer
 from motif.agent.core.signing import HmacVerifier
+from motif.agent.core.state_log import StateMode
 from motif.agent.ext.storage.state_log import FileStateLog
 from motif.agent.ext.trust.authoring import seal
 from motif.agent.sdk import Context, Runtime, Verdict

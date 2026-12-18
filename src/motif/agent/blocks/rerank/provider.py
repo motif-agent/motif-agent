@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any, ClassVar, Protocol, Self, SupportsFloat
 
 from motif.agent.blocks.common import object_response
-from motif.agent.blocks.repository.provider import JsonProvider
+from motif.agent.blocks.repository.provider import JsonProvider, invoke_provider
 from motif.agent.blocks.repository.search import Document
 from motif.agent.blocks.rerank.service import RerankResponseInvalid, ranked_documents
 from motif.agent.sdk import Context, OperationKind
@@ -75,10 +75,7 @@ def ranking_payload(query: str, documents: Sequence[Document]) -> dict[str, Any]
 async def rank_documents(
     ctx: Context, provider: RerankProvider, request: RerankRequest
 ) -> Mapping[str, Any]:
-    response = await ctx.invoke(
-        OperationKind.INVOKE,
-        provider.name,
-        RERANK_ACTION,
-        ranking_payload(request.query, request.documents),
+    response = await invoke_provider(
+        ctx, provider, ranking_payload(request.query, request.documents)
     )
     return object_response(response, RerankResponseInvalid, MODULE)

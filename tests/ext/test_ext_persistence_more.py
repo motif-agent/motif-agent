@@ -1,4 +1,6 @@
+import fcntl
 import json
+import os
 import stat
 import threading
 from dataclasses import dataclass
@@ -213,12 +215,12 @@ def _corrupt_cases() -> list[tuple[bytes, str]]:
         (canonical_json(broken_prev).encode() + b"\n", "hash chain is broken"),
         (canonical_json(wrong_hash).encode() + b"\n", "record hash does not match its content"),
         (canonical_json(authed).encode() + b"\n", "no anchor key is configured"),
-        (chain_lines([begin_body(state="authorized")]), "begin must record the intent state"),
-        (chain_lines([begin_body(effect_id=7)]), "effect id is not a string"),
-        (chain_lines([dict(begin_body(), kind="delete")]), "unknown record kind"),
+        (chain_lines([begin_body(state="authorized")]), "begin: must record the intent state"),
+        (chain_lines([begin_body(effect_id=7)]), "effect_id: is not a string"),
+        (chain_lines([dict(begin_body(), kind="delete")]), "kind: unknown record kind"),
         (
             chain_lines([begin_body(), dict(begin_body(), kind="append", state="authorized")]),
-            "append must not carry meta",
+            "append: must not carry meta",
         ),
         (
             chain_lines(
@@ -226,7 +228,7 @@ def _corrupt_cases() -> list[tuple[bytes, str]]:
             ),
             "line 2: record is not applicable",
         ),
-        (chain_lines([begin_body(meta=[1])]), "meta has unexpected fields"),
+        (chain_lines([begin_body(meta=[1])]), "meta: has unexpected fields"),
     ]
     cases.extend(
         (chain_lines([begin_body(meta=m)]), "record is not applicable") for m in bad_meta_cases
@@ -244,9 +246,9 @@ def test_corrupt_journal_lines_are_refused(tmp_path: Path, data: bytes, message:
 
 def test_decode_meta_round_trip_and_messages() -> None:
     assert decode_meta(encode_meta(META)) == META
-    with pytest.raises(ValueError, match="route is not three strings"):
+    with pytest.raises(ValueError, match="meta: route is not three strings"):
         decode_meta({"route": [1, 2, 3], "payload_digest": "d", "recovery": "none"})
-    with pytest.raises(ValueError, match="recovery mode is not supported: 'x'"):
+    with pytest.raises(ValueError, match="meta: recovery mode 'x' is not supported"):
         decode_meta({"route": ["invoke", "r", "a"], "payload_digest": "d", "recovery": "x"})
 
 
@@ -473,10 +475,10 @@ def test_recording_ledger_rejects_bad_types_and_entries(tmp_path: Path) -> None:
         FileRecordingLedger(tmp_path / "x.log", BadEntry)
     assert checked_entry_fields(Entry) == {"name": str, "note": str | None, "at": datetime}
     path = write_log(tmp_path / "l.log", chain_lines([{"entry": {"name": "a"}}]))
-    with pytest.raises(JournalCorrupt, match="entry has unexpected fields"):
+    with pytest.raises(JournalCorrupt, match="entry: has unexpected fields"):
         FileRecordingLedger(path, Entry)
     write_log(path, chain_lines([{"entry": {"name": None, "note": None, "at": "2026-01-01"}}]))
-    with pytest.raises(JournalCorrupt, match="entry field 'name' is not a string"):
+    with pytest.raises(JournalCorrupt, match="entry: name: is not a string"):
         FileRecordingLedger(path, Entry)
     write_log(path, chain_lines([{"entry": {"name": "a", "note": None, "at": "never"}}]))
     with pytest.raises(JournalCorrupt, match="record is not applicable"):
@@ -497,6 +499,8 @@ def test_record_store_round_trip_and_keys(tmp_path: Path) -> None:
     document = json.loads(path.read_bytes())
     assert document["content_digest"] == digest_of_bytes(b'{"x":2}')
     (store.directory / "ignored.txt").write_text("x")
+    for unsafe in (".hidden.json", "a b.json", "a..b.json", "-lead.json"):
+        (store.directory / unsafe).write_text("{}")
     assert store.keys() == ("a.2", "b-1")
 
 
@@ -748,6 +752,33 @@ def test_a_journal_with_nothing_to_drop_is_left_as_it_is(tmp_path: Path) -> None
     assert list(tmp_path.glob("*.archive")) == []
 
 
+def test_an_archive_left_by_a_stopped_compaction_is_dropped_on_open(tmp_path: Path) -> None:
+    path = tmp_path / "effects.journal"
+    with FileEffectJournal(path) as journal:
+        settle_calls(journal, "=stable")
+    leftover = tmp_path / "effects.journal.7.archive"
+    os.link(path, leftover)
+    with FileEffectJournal(path) as reopened:
+        assert reopened.compacted_on_open == 0
+    assert not leftover.exists()
+
+
+def test_an_archive_of_a_compaction_still_running_elsewhere_is_kept(tmp_path: Path) -> None:
+    path = tmp_path / "effects.journal"
+    with FileEffectJournal(path) as journal:
+        settle_calls(journal, "=stable")
+    compacting = tmp_path / "effects.journal.7.archive"
+    holder = os.open(path, os.O_RDONLY)
+    try:
+        fcntl.flock(holder, fcntl.LOCK_EX)
+        os.link(path, compacting)
+        with pytest.raises(JournalLocked, match="journal is already open elsewhere"):
+            FileEffectJournal(path)
+        assert compacting.exists()
+    finally:
+        os.close(holder)
+
+
 def test_an_anchored_journal_compacts_and_keeps_its_anchor_moving(tmp_path: Path) -> None:
     with anchored(tmp_path, require_anchor=True) as journal:
         settle_calls(journal)
@@ -792,7 +823,7 @@ def test_a_snapshot_after_the_first_line_is_refused(tmp_path: Path) -> None:
     second = {**body, "hash": digest_of_bytes(canonical_json(body).encode())}
     with path.open("ab") as log:
         log.write((canonical_json(second) + "\n").encode())
-    with pytest.raises(JournalCorrupt, match="line 2: .*a snapshot may only open the file"):
+    with pytest.raises(JournalCorrupt, match="line 2: .*snapshot: may only open the file"):
         FileEffectJournal(path)
 
 

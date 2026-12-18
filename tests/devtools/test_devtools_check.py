@@ -290,9 +290,12 @@ def test_posture_secure_fails_a_weakened_secure_runtime(
     )
 
 
-def test_posture_development_only_informs(modules: ModuleWriter) -> None:
+def test_posture_takes_only_secure_since_development_would_check_nothing(
+    modules: ModuleWriter, capsys: pytest.CaptureFixture[str]
+) -> None:
     name = modules.write(CHAT_APP, "chat")
-    assert main(["check", "--app", f"{name}:build", "--posture", "development"]) == 0
+    assert main(["check", "--app", f"{name}:build", "--posture", "development"]) == 2
+    assert "invalid choice: 'development'" in capsys.readouterr().err
 
 
 def test_check_writes_json(modules: ModuleWriter, capsys: pytest.CaptureFixture[str]) -> None:

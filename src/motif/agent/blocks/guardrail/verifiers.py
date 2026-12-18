@@ -15,11 +15,9 @@ from motif.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
     ModelResponseInvalid,
-    model_response,
-    request_payload,
+    judgement_of,
 )
 from motif.agent.sdk import (
-    MODEL_ACTION,
     Diagnostic,
     Snapshot,
     Verdict,
@@ -65,9 +63,7 @@ class GuardrailVerifier:
         self, calls: VerificationCalls, subject: Snapshot, evidence: Sequence[Snapshot]
     ) -> VerificationResult:
         async def ask(judge: ModelProvider, request: ModelRequest) -> Mapping[str, Any]:
-            return model_response(
-                await calls.invoke(judge.name, MODEL_ACTION, request_payload(request))
-            )
+            return await judgement_of(calls, judge, request)
 
         absent = missing_fields(subject.value, [self._field] if self._field else None)
         if absent:

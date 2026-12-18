@@ -282,6 +282,13 @@ def test_paths_inside_allows_only_absolute_paths_under_the_root(tmp_path: Path) 
         check({"file_path": str(root / "a")})
 
 
+def test_paths_inside_refuses_a_check_that_names_no_field(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match=r"^bridge/claude_agent.py: paths_inside: name at least"):
+        paths_inside(tmp_path)
+    with pytest.raises(ValueError, match=r"^bridge/claude_agent.py: paths_inside: must be a non-"):
+        paths_inside(tmp_path, "file_path", " ")
+
+
 def test_matching_needs_a_full_match_of_a_text_value() -> None:
     check = matching("command", r"git (status|diff)")
     check({"command": "git status"})

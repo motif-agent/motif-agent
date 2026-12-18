@@ -3,6 +3,7 @@
 import asyncio
 import hmac
 import json
+import math
 import secrets
 from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager, suppress
@@ -464,8 +465,8 @@ async def model_proxy(
     max_connections: int = DEFAULT_MAX_CONNECTIONS,
 ) -> AsyncIterator[ProxyEndpoint]:
     require_nonempty_text(MODULE, "api_key", api_key)
-    if read_timeout <= 0:
-        raise ValueError(f"{MODULE}: read_timeout: must be positive")
+    if not math.isfinite(read_timeout) or read_timeout <= 0:
+        raise ValueError(f"{MODULE}: read_timeout: must be a positive finite number")
     require_count(MODULE, "max_connections", max_connections, at_least=1)
     upstream = _checked_upstream(upstream)
     if not seam.allows(upstream):

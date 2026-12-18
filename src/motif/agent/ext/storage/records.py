@@ -17,6 +17,10 @@ TEMPORARY_PREFIX = ".tmp-"
 class RecordCorrupt(PersistenceError): ...
 
 
+def _is_record_key(key: str) -> bool:
+    return RECORD_KEY_PATTERN.fullmatch(key) is not None and ".." not in key
+
+
 class InvalidRecordKey(PersistenceError): ...
 
 
@@ -52,16 +56,16 @@ class JsonRecordStore:
         return self._decode(key, raw)
 
     def keys(self) -> tuple[str, ...]:
-        return tuple(
-            sorted(
-                path.name.removesuffix(RECORD_SUFFIX)
-                for path in self._directory.iterdir()
-                if path.name.endswith(RECORD_SUFFIX)
-            )
+        """The keys of stored records; a file whose name no key could have is not one of them."""
+        names = (
+            path.name.removesuffix(RECORD_SUFFIX)
+            for path in self._directory.iterdir()
+            if path.name.endswith(RECORD_SUFFIX)
         )
+        return tuple(sorted(name for name in names if _is_record_key(name)))
 
     def _path_of(self, key: str) -> Path:
-        if not RECORD_KEY_PATTERN.fullmatch(key) or ".." in key:
+        if not _is_record_key(key):
             raise InvalidRecordKey(f"{MODULE}: {key!r}: key is not a safe record name")
         return self._directory / f"{key}{RECORD_SUFFIX}"
 

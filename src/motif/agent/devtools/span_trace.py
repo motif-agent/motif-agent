@@ -5,24 +5,30 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from motif.agent.core.audit import AuditEventType
 from motif.agent.core.digest import strict_json
 from motif.agent.devtools.trace import Execution, choose_execution
+from motif.agent.ext.integrations.otel.mapping import (
+    CHILD_RUN_EVENT_ATTRIBUTE,
+    MOTIF_PARENT_RUN,
+    MOTIF_PREFIX,
+    MOTIF_RUN_ID,
+    MOTIF_UNIT,
+    RUN_IDENTITY_EVENT_ATTRIBUTE,
+    RUN_UNIT,
+    VERIFICATION_UNIT,
+)
 
 MODULE = "devtools/span_trace.py"
 
-SPAN_RUN_ID = "motif.run_id"
-SPAN_UNIT = "motif.unit"
-SPAN_PARENT_RUN = "motif.parent_run"
-SPAN_CHILD_RUN = "agent.attr.child_run"
-SPAN_RUN_IDENTITY = "agent.attr.run_identity"
-RUN_UNIT = "run"
-VERIFICATION_UNIT = "verification"
-RELEASE_EVENT = "release.decided"
+RELEASE_EVENT = str(AuditEventType.RELEASE_DECIDED)
 OK_STATUS = "OK"
 ERROR_STATUS = "ERROR"
 UNSET_STATUS = "UNSET"
 LINE_END = b"\n"
 MAX_NESTED_RUNS = 64
+MAX_SPAN_FILE_BYTES = 256 * 1024 * 1024
+MAX_RECORD_DEPTH = 256
 
 
 class SpanFileUnavailable(Exception): ...
@@ -46,12 +52,12 @@ class SpanNode:
 
     @property
     def unit(self) -> str | None:
-        value = self.attributes.get(SPAN_UNIT)
+        value = self.attributes.get(MOTIF_UNIT)
         return value if isinstance(value, str) else None
 
     @property
     def run_id(self) -> str | None:
-        value = self.attributes.get(SPAN_RUN_ID)
+        value = self.attributes.get(MOTIF_RUN_ID)
         return value if isinstance(value, str) else None
 
     @property
@@ -167,12 +173,24 @@ def _parse(line: bytes) -> SpanNode | None:
         return None
 
 
-def read_spans(path: str | Path) -> SpanRead:
-    span_path = Path(path)
+def _span_bytes(span_path: Path, limit: int) -> bytes:
     try:
-        data = span_path.read_bytes()
+        with span_path.open("rb") as handle:
+            data = handle.read(limit + 1)
     except OSError as error:
         raise SpanFileUnavailable(f"{MODULE}: read_spans: {span_path}: {error}") from error
+    if len(data) > limit:
+        raise SpanFileUnavailable(
+            f"{MODULE}: read_spans: {span_path}: larger than {limit} bytes; "
+            "rotate the span file or trace from the audit log"
+        )
+    return data
+
+
+def read_spans(path: str | Path, *, max_bytes: int = MAX_SPAN_FILE_BYTES) -> SpanRead:
+    """Spans of a JSON-lines file no larger than ``max_bytes``."""
+    span_path = Path(path)
+    data = _span_bytes(span_path, max_bytes)
     lines = data.split(LINE_END)
     tail = lines.pop()
     spans: list[SpanNode] = []
@@ -209,14 +227,17 @@ def _attach(nodes: Sequence[SpanNode]) -> tuple[list[SpanNode], list[SpanNode]]:
 
 
 def _walk(node: SpanNode) -> Iterator[SpanNode]:
-    yield node
-    for child in node.children:
-        yield from _walk(child)
+    """Depth first, parent before children, without recursion: a span tree may be deep."""
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        yield current
+        stack.extend(reversed(current.children))
 
 
 def _delegate_for(root: SpanNode, child_run: str) -> SpanNode | None:
     return next(
-        (n for n in _walk(root) if n.attributes.get(SPAN_CHILD_RUN) == child_run),
+        (n for n in _walk(root) if n.attributes.get(CHILD_RUN_EVENT_ATTRIBUTE) == child_run),
         None,
     )
 
@@ -244,7 +265,7 @@ def _nest_child_runs(
         for child_id, child_roots in runs.items():
             if child_id in seen:
                 continue
-            if not any(c.attributes.get(SPAN_PARENT_RUN) == root.run_id for c in child_roots):
+            if not any(c.attributes.get(MOTIF_PARENT_RUN) == root.run_id for c in child_roots):
                 continue
             if one_execution:
                 child_roots = [c for c in child_roots if _started_under(root, c)]
@@ -259,7 +280,7 @@ def _nest_child_runs(
 
 
 def _identity(node: SpanNode) -> str | None:
-    return _text(node.attributes.get(SPAN_RUN_IDENTITY))
+    return _text(node.attributes.get(RUN_IDENTITY_EVENT_ATTRIBUTE))
 
 
 def span_executions(roots: Sequence[SpanNode]) -> tuple[Execution, ...]:
@@ -324,7 +345,7 @@ def trace_spans(path: str | Path, run_id: str, execution: str | None = None) -> 
     return build_span_trace(read_spans(path), run_id, execution)
 
 
-def _node_record(node: SpanNode) -> dict[str, Any]:
+def _node_fields(node: SpanNode) -> dict[str, Any]:
     return {
         "name": node.name,
         "trace_id": node.trace_id,
@@ -338,11 +359,40 @@ def _node_record(node: SpanNode) -> dict[str, Any]:
             {"name": e.get("name"), "attributes": e.get("attributes") or {}} for e in node.events
         ],
         "links": [{"trace_id": t, "span_id": s} for t, s in node.links],
-        "children": [_node_record(child) for child in node.children],
+        "children": [],
     }
 
 
+def _node_record(head: SpanNode) -> dict[str, Any]:
+    record = _node_fields(head)
+    stack: list[tuple[SpanNode, dict[str, Any]]] = [(head, record)]
+    while stack:
+        node, written = stack.pop()
+        for child in node.children:
+            child_record = _node_fields(child)
+            written["children"].append(child_record)
+            stack.append((child, child_record))
+    return record
+
+
+def _depth(head: SpanNode) -> int:
+    deepest = 0
+    stack = [(head, 1)]
+    while stack:
+        node, depth = stack.pop()
+        deepest = max(deepest, depth)
+        stack.extend((child, depth + 1) for child in node.children)
+    return deepest
+
+
 def span_trace_record(trace: SpanTrace) -> dict[str, Any]:
+    """The trace as nested JSON; a tree deeper than ``MAX_RECORD_DEPTH`` is refused."""
+    depth = max((_depth(head) for head in (*trace.roots, *trace.orphans)), default=0)
+    if depth > MAX_RECORD_DEPTH:
+        raise ValueError(
+            f"{MODULE}: span_trace_record: the span tree is {depth} levels deep, more than the "
+            f"{MAX_RECORD_DEPTH} that nested JSON carries; use the tree or mermaid output"
+        )
     return {
         "run_id": trace.run_id,
         "span_count": trace.span_count,
@@ -360,24 +410,20 @@ def _clean(value: object) -> str:
 def _detail(node: SpanNode) -> str:
     parts: list[str] = []
     if node.unit == VERIFICATION_UNIT:
-        for key in ("motif.verifier_id", "motif.decision", "motif.diagnostic_codes"):
-            value = node.attributes.get(key)
+        for name in ("verifier_id", "decision", "diagnostic_codes"):
+            value = node.attributes.get(f"{MOTIF_PREFIX}{name}")
             if value:
-                parts.append(f"{key.removeprefix('motif.')}={_clean(value)}")
+                parts.append(f"{name}={_clean(value)}")
     elif node.unit == RUN_UNIT:
-        parent = node.attributes.get(SPAN_PARENT_RUN)
+        parent = node.attributes.get(MOTIF_PARENT_RUN)
         if parent:
             parts.append(f"parent_run={_clean(parent)}")
     return " ".join(parts)
 
 
 def _release_text(release: Mapping[str, Any]) -> str:
-    fields = (
-        ("decision", release.get("motif.decision")),
-        ("reason_code", release.get("motif.reason_code")),
-        ("required_dimensions", release.get("motif.required_dimensions")),
-        ("enforced", release.get("motif.enforced")),
-    )
+    names = ("decision", "reason_code", "required_dimensions", "enforced")
+    fields = ((name, release.get(f"{MOTIF_PREFIX}{name}")) for name in names)
     return " ".join(f"{k}={_clean(v)}" for k, v in fields if v)
 
 
@@ -396,27 +442,33 @@ def _label(node: SpanNode) -> str:
     return f"{base} [{_status_text(node)}]" + (f" {detail}" if detail else "")
 
 
-def _tree_lines(node: SpanNode, prefix: str, *, last: bool, top: bool) -> Iterator[str]:
-    if top:
-        yield _label(node)
-        child_prefix = ""
-    else:
-        yield f"{prefix}{'`-- ' if last else '|-- '}{_label(node)}"
-        child_prefix = prefix + ("    " if last else "|   ")
-    for release in node.releases():
-        yield f"{child_prefix}  * {RELEASE_EVENT}: {_release_text(release)}"
-    for index, child in enumerate(node.children):
-        yield from _tree_lines(child, child_prefix, last=index == len(node.children) - 1, top=False)
+def _tree_lines(head: SpanNode) -> Iterator[str]:
+    stack: list[tuple[SpanNode, str, bool, bool]] = [(head, "", True, True)]
+    while stack:
+        node, prefix, last, top = stack.pop()
+        if top:
+            yield _label(node)
+            child_prefix = ""
+        else:
+            yield f"{prefix}{'`-- ' if last else '|-- '}{_label(node)}"
+            child_prefix = prefix + ("    " if last else "|   ")
+        for release in node.releases():
+            yield f"{child_prefix}  * {RELEASE_EVENT}: {_release_text(release)}"
+        final = len(node.children) - 1
+        stack.extend(
+            (child, child_prefix, index == final, False)
+            for index, child in reversed(list(enumerate(node.children)))
+        )
 
 
 def span_trace_tree(trace: SpanTrace) -> str:
     lines: list[str] = []
     for root in trace.roots:
-        lines.extend(_tree_lines(root, "", last=True, top=True))
+        lines.extend(_tree_lines(root))
     if trace.orphans:
         lines.append("spans without a known parent:")
         for orphan in trace.orphans:
-            lines.extend(f"  {line}" for line in _tree_lines(orphan, "", last=True, top=True))
+            lines.extend(f"  {line}" for line in _tree_lines(orphan))
     return "\n".join(lines) + "\n"
 
 

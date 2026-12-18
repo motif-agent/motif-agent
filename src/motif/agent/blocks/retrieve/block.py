@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 from typing import Any
 
+from motif.agent.blocks.common import MAX_ITEMS, require_bounded_text
 from motif.agent.blocks.repository.search import (
     Document,
     SearchProvider,
@@ -25,7 +26,10 @@ async def retrieve(
     parameters: Mapping[str, Any] | None = None,
 ) -> tuple[Document, ...]:
     require_nonempty_text(MODULE, "query", query)
+    require_bounded_text(MODULE, "query", query)
     require_count(MODULE, "limit", limit, at_least=1)
+    if limit > MAX_ITEMS:
+        raise ValueError(f"{MODULE}: limit: must not exceed {MAX_ITEMS}")
     found = await search_documents(ctx, source, SearchRequest(query, limit, parameters or {}))
     if minimum_score is not None:
         found = scoring_at_least(found, minimum_score)

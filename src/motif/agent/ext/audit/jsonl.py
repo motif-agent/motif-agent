@@ -5,6 +5,7 @@ from pathlib import Path
 
 from motif.agent.core.audit import (
     AuditEvent,
+    AuditRecordInvalid,
     AuditUnavailable,
     audit_event_from_record,
     audit_record,
@@ -52,6 +53,7 @@ class JsonlAuditSink:
                 durable=self._durable,
                 lock_seconds=LOCK_WAIT_SECONDS,
                 line_end=LINE_END,
+                is_whole_line=_is_audit_line,
             )
         except OSError as error:
             raise AuditUnavailable(f"{MODULE}: {action}: {self._path}: {error}") from error
@@ -59,6 +61,10 @@ class JsonlAuditSink:
 
 def _encoded(event: AuditEvent) -> bytes:
     return canonical_bytes(audit_record(event)) + LINE_END
+
+
+def _is_audit_line(line: bytes) -> bool:
+    return _parse_line(line) is not None
 
 
 def _read_locked(path: Path, max_bytes: int) -> bytes:
@@ -111,7 +117,14 @@ def read_audit_log(path: str | Path, *, max_bytes: int = DEFAULT_MAX_LOG_BYTES) 
 
 
 def events_for_run(path: str | Path, run_id: str) -> tuple[AuditEvent, ...]:
-    return tuple(event for event in read_audit_log(path).events if event.run_id == run_id)
+    """A run's events; a line that is not an audit record refuses the read, a torn tail does not."""
+    log = read_audit_log(path)
+    if log.invalid_lines:
+        raise AuditRecordInvalid(
+            f"{MODULE}: events_for_run: {path}: lines {list(log.invalid_lines)} are not "
+            "audit records; read_audit_log lists the events that are"
+        )
+    return tuple(event for event in log.events if event.run_id == run_id)
 
 
 __all__ = ["AuditLogRead", "JsonlAuditSink", "events_for_run", "read_audit_log"]

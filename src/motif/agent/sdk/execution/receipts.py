@@ -51,17 +51,7 @@ def is_expired(frame: Frame, receipt: Receipt) -> bool:
 
 
 def _is_superseded(frame: Frame, held: Receipt, newer: Receipt) -> bool:
-    if held.tag == newer.tag:
-        return False
-    if held.subject_digest != newer.subject_digest:
-        return False
-    if held.verifier_identity != newer.verifier_identity:
-        return False
-    return (
-        held.verdict is Verdict.UNKNOWN
-        or is_expired(frame, held)
-        or frame.services.authority.standing_of(held) is ReceiptState.POLICY_MISMATCH
-    )
+    return frame.services.authority.supersedes(held, newer)
 
 
 def _uncovered_verifiers(

@@ -225,20 +225,20 @@ class DisclosureRule:
                 return None
             destination = self._public_unless_declared(operation.resource)
             return self._clearance_denial(destination, self._tracker.current(operation.run_id))
+        if operation.kind is OperationKind.RELEASE:
+            return self.release_denial(
+                operation.run_id, operation.payload_digest, operation.resource
+            )
         declared = self._destinations.get(operation.resource)
         if declared is None:
             return RefusalReason.UNKNOWN_DESTINATION
-        if operation.kind is OperationKind.RELEASE:
-            effective = self._released_label(operation.run_id, operation.payload_digest)
-        else:
-            effective = self._tracker.current(operation.run_id)
-        return self._clearance_denial(declared, effective)
+        return self._clearance_denial(declared, self._tracker.current(operation.run_id))
 
     def release_denial(self, run_id: str, payload_digest: str, destination_id: str) -> str | None:
-        return self._clearance_denial(
-            self._public_unless_declared(destination_id),
-            self._released_label(run_id, payload_digest),
-        )
+        declared = self._destinations.get(destination_id)
+        if declared is None:
+            return RefusalReason.UNKNOWN_DESTINATION
+        return self._clearance_denial(declared, self._released_label(run_id, payload_digest))
 
     def _released_label(self, run_id: str, payload_digest: str) -> SecurityLabel:
         effective = self._tracker.current(run_id)

@@ -46,6 +46,11 @@ class NoCalls:
         raise AssertionError("human review must not look up")
 
 
+class CallsAs(NoCalls):
+    def __init__(self, principal: PrincipalContext) -> None:
+        self.principal = principal
+
+
 class Harness:
     def __init__(self) -> None:
         key = generate_private_key()
@@ -68,8 +73,10 @@ class Harness:
         self.ledger.accept_grant(replace(unsigned, tag=self.signer.sign(grant_payload(unsigned))))
         return request.request_id
 
-    async def verify(self, value: Any, *evidence: Snapshot) -> tuple[Verdict, tuple[str, ...]]:
-        result = await self.verifier.verify(NoCalls(), snapshot_of(value), evidence)
+    async def verify(
+        self, value: Any, *evidence: Snapshot, caller: PrincipalContext = PRINCIPAL
+    ) -> tuple[Verdict, tuple[str, ...]]:
+        result = await self.verifier.verify(CallsAs(caller), snapshot_of(value), evidence)
         return result.verdict, tuple(d.code for d in result.diagnostics)
 
 
@@ -144,12 +151,14 @@ async def test_approval_is_bound_to_requester_and_tenant() -> None:
         PrincipalRef("user", "mallory"),
         "tenant-a",
     )
-    assert await harness.verify("v", evidence_for(request_id, mallory)) == (
+    assert await harness.verify("v", evidence_for(request_id, mallory), caller=mallory) == (
         Verdict.UNKNOWN,
         ("approval_requester_mismatch",),
     )
     other_tenant = replace(PRINCIPAL, tenant_id="tenant-b")
-    assert await harness.verify("v", evidence_for(request_id, other_tenant)) == (
+    assert await harness.verify(
+        "v", evidence_for(request_id, other_tenant), caller=other_tenant
+    ) == (
         Verdict.UNKNOWN,
         ("approval_tenant_mismatch",),
     )
@@ -175,7 +184,7 @@ async def test_rejected_and_pending_reviews() -> None:
     )
     assert harness.ledger.decide(request, REVIEWER, Decision.REJECTED) is None
     result = await harness.verifier.verify(
-        NoCalls(), snapshot_of("v"), (evidence_for(request.request_id),)
+        CallsAs(PRINCIPAL), snapshot_of("v"), (evidence_for(request.request_id),)
     )
     assert result.verdict is Verdict.FAIL
     assert result.diagnostics == (Diagnostic("human_review_rejected", "tone"),)
@@ -213,6 +222,8 @@ async def test_missing_ambiguous_and_unrelated_evidence() -> None:
         {"request_id": "r", "requester": ["user", 2], "tenant_id": "t"},
         {"request_id": "r", "requester": "user:alice", "tenant_id": "t"},
         {"request_id": "r", "requester": ["user", "alice"], "tenant_id": None},
+        {"request_id": "r", "requester": ["", "alice"], "tenant_id": "t"},
+        {"request_id": "r", "requester": ["user", "  "], "tenant_id": "t"},
     ],
 )
 async def test_malformed_review_evidence_is_undecided(fields: object) -> None:
@@ -221,11 +232,6 @@ async def test_malformed_review_evidence_is_undecided(fields: object) -> None:
         Verdict.UNKNOWN,
         ("human_review_malformed",),
     )
-
-
-class CallsAs(NoCalls):
-    def __init__(self, principal: PrincipalContext) -> None:
-        self.principal = principal
 
 
 async def test_an_approval_is_used_only_by_a_run_of_the_same_requester_and_tenant() -> None:
@@ -242,3 +248,12 @@ async def test_an_approval_is_used_only_by_a_run_of_the_same_requester_and_tenan
         CallsAs(PRINCIPAL), snapshot_of(value), (evidence_for(request_id),)
     )
     assert own.verdict is Verdict.PASS
+
+
+async def test_a_caller_without_a_principal_is_undecided() -> None:
+    harness = Harness()
+    request_id = harness.approve("v")
+    result = await harness.verifier.verify(NoCalls(), snapshot_of("v"), (evidence_for(request_id),))
+    assert result.verdict is Verdict.UNKNOWN
+    assert [d.code for d in result.diagnostics] == ["human_review_principal_missing"]
+    assert await harness.verify("v", evidence_for(request_id)) == (Verdict.PASS, ())

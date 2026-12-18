@@ -16,11 +16,14 @@ from motif.agent.core.mediation.principal import (
     require_tenant_id,
 )
 from motif.agent.core.mediation.reasons import RefusalReason
-from motif.agent.core.policy.layers import EffectivePolicy
 
 MODULE = "core/mediation/permission.py"
 
 SHARED_TENANT = TenantId("*shared*")
+
+
+class PermissionPolicy(Protocol):
+    def permits(self, permission: Permission) -> bool: ...
 
 
 class PrincipalDirectory(Protocol):
@@ -124,7 +127,7 @@ class PermissionRule:
         self,
         directory: PrincipalDirectory,
         purposes: Mapping[str, ServicePurpose],
-        policy: EffectivePolicy,
+        policy: PermissionPolicy,
         allowed_delegations: AllowedDelegations | None = None,
         *,
         delegation_proofs: DelegationProofVerifier | None = None,
@@ -191,6 +194,7 @@ class PermissionRule:
 
 
 __all__ = [
+    "PermissionPolicy",
     "PermissionRule",
     "PrincipalDirectory",
     "SHARED_TENANT",

@@ -14,10 +14,9 @@ from motif.agent.core.effects.errors import (
     JournalUnavailable,
 )
 from motif.agent.core.effects.ids import GENERATION_SEPARATOR, call_run_key, generation_id
-from motif.agent.core.effects.journal import EffectMeta
+from motif.agent.core.effects.journal import EffectMeta, require_legal_transition
 from motif.agent.core.effects.state import (
     DISCARDABLE_CALL_STATES,
-    LEGAL_TRANSITIONS,
     UNFINISHED_STATES,
     EffectState,
     RecoveryMode,
@@ -151,6 +150,7 @@ class PostgresEffectJournal:
         self._renewer: threading.Thread | None = None
         self._renewal_stop = threading.Event()
         self._connection: psycopg.Connection[Any] | None = None
+        self._closed = False
         self._held: set[str] = set()
         self._held_lock = threading.Lock()
         self._call_ids: dict[str, set[str]] = {}
@@ -205,10 +205,7 @@ class PostgresEffectJournal:
             if row is None:
                 raise KeyError(effect_id)
             current, steps, holder, leased = _stored_state(row[0]), int(row[1]), row[2], row[3]
-            if state not in LEGAL_TRANSITIONS[current]:
-                raise IllegalTransition(
-                    f"{MODULE}: effect: '{effect_id}' cannot go from {current} to {state}"
-                )
+            require_legal_transition(MODULE, effect_id, current, state)
             if holder not in (None, self._owner_id) and leased:
                 raise IllegalTransition(
                     f"{MODULE}: effect: '{effect_id}' is held by {holder} until its lease ends"
@@ -377,6 +374,7 @@ class PostgresEffectJournal:
         if renewer is not None and renewer is not threading.current_thread():
             renewer.join()
         with self._lock:
+            self._closed = True
             self._discard()
 
     def _keep_leases_renewed(self) -> None:
@@ -451,7 +449,9 @@ class PostgresEffectJournal:
                 ) from error
             except psycopg.Error as error:
                 self._discard()
-                raise JournalUnavailable(f"{MODULE}: {type(error).__name__}") from error
+                raise JournalUnavailable(
+                    f"{MODULE}: transaction: {type(error).__name__}"
+                ) from error
 
     @contextmanager
     def _cursor(self) -> Iterator[psycopg.Cursor[Any]]:
@@ -460,6 +460,8 @@ class PostgresEffectJournal:
             yield cursor
 
     def _connected(self) -> "psycopg.Connection[Any]":
+        if self._closed:
+            raise JournalUnavailable(f"{MODULE}: journal: closed; open a new one")
         if self._connection is None or self._connection.closed:
             connection = psycopg.connect(
                 self._dsn, autocommit=True, connect_timeout=self._connect_timeout_seconds

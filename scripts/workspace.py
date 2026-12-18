@@ -1,6 +1,7 @@
 """Where the core and each pack keep their sources, tests and settings in the repository."""
 
 import os
+import re
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -15,6 +16,19 @@ SHARED_MOTIF = SHARED / "src" / "motif"
 SHARED_SOURCE = SHARED_MOTIF / "packs" / "_shared"
 GLOSSARY_GROUPS = frozenset({"locale", "domain", "governance"})
 RULE_TABLE_HEADER = ("| 코드 | 대상 | 실패 조건 |", "|---|---|---|")
+REQUIREMENT_NAME = re.compile(r"\s*([A-Za-z0-9._-]+)")
+
+
+def pyproject(root: Path = ROOT) -> dict[str, Any]:
+    """The root ``pyproject.toml``: the one place every script reads it from."""
+    loaded: dict[str, Any] = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    return loaded
+
+
+def requirement_name(requirement: str) -> str | None:
+    """The lower-case distribution name a requirement starts with; ``None`` when it names none."""
+    found = REQUIREMENT_NAME.match(requirement)
+    return None if found is None else found.group(1).lower()
 
 
 @dataclass(frozen=True)

@@ -59,7 +59,7 @@ cli/run.py: run: answer (run r2): the release decision is block</code></pre>
 <p><code>check</code> reads <code>runtime.security_report()</code> and prints every protection that is disabled or not declared. Use it at startup or in CI to stop a development runtime from reaching production.</p>
 <pre class="code" data-language="bash" tabindex="0"><code>motif-agent check --app support:agent_app --posture secure --live</code></pre>
 <table><thead><tr><th scope="col">Option</th><th scope="col">Meaning</th></tr></thead><tbody>
-<tr><th scope="row"><code>--posture secure|development</code></th><td>Required posture. <code>secure</code> exits with 4 when the runtime is in development posture or a protection is weakened.</td></tr>
+<tr><th scope="row"><code>--posture secure</code></th><td>Require the secure posture: exits with 4 when the runtime is in development posture or a protection is weakened.</td></tr>
 <tr><th scope="row"><code>--forbid-development</code></th><td>Exit with 4 when the posture is development, without asking for every SECURE protection.</td></tr>
 <tr><th scope="row"><code>--static</code></th><td>Also analyze each agent's source. A definite violation exits with 4; unknown and warning findings are only reported.</td></tr>
 <tr><th scope="row"><code>--live</code></th><td>Also read the effect journal and audit store once. Exits with 5 when they are not ready.</td></tr>

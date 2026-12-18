@@ -620,7 +620,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `audit` | 모든 PR, `main` push | `uv export`로 잠긴 서드파티 의존성 전체(모든 extra와 그룹)를 뽑아 `pip-audit --strict`로 알려진 취약점을 검사. `motif-viewer`도 PyPI 배포본으로 잠가 함께 검사합니다 |
 | `bench` | 모든 PR, `main` push | `make bench` |
 | `dist` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `make dist-check` |
-| `guide`(`.github/workflows/guide.yml`) | `guide/`, `src/`, 의존성이 바뀐 PR과 `main` push | `build.py --check`(생성물이 최신), `dg.assets --check`(README 그림), `check_sources.py`(감사 이벤트·런타임 한도), `guide/generator/snippets`와 `start/demo.py` 실행. `v*` 태그에서는 GitHub Pages로 배포 |
+| `guide`(`.github/workflows/guide.yml`) | `guide/`, `src/`, 의존성이 바뀐 PR과 `main` push | `build.py --check`(생성물이 최신), `dg.assets --check`(README 그림), `check_sources.py`(감사 이벤트·런타임 한도·이전 안내의 옮긴 import 경로), `guide/generator/snippets`와 `start/demo.py` 실행. `v*` 태그에서는 GitHub Pages로 배포 |
 | `pack-list` → `packs` | 모든 PR, `main` push | `test_pack.py --list`로 팩 목록을 만들고, 팩과 Python 3.12·3.13·3.14의 조합마다 `test_pack.py --python <버전> <팩>`(하나가 실패해도 나머지는 계속) |
 
 | 배포 작업(`.github/workflows/publish.yml`) | 하는 일 |

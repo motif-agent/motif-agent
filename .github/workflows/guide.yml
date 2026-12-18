@@ -41,9 +41,9 @@ jobs:
       - name: Check that the README diagrams match the guide's
         working-directory: guide/generator
         run: python3 -m dg.assets --check
-      - name: Compare audit events and runtime limits with the source
-        run: python3 guide/generator/check_sources.py
       - run: uv sync --frozen
+      - name: Compare audit events, runtime limits and moved import paths with the source
+        run: uv run python guide/generator/check_sources.py
       - name: Run the guide examples against this checkout
         working-directory: guide/generator/snippets
         run: |

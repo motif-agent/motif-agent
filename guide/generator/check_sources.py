@@ -1,5 +1,6 @@
 import argparse
 import ast
+import importlib
 import re
 from pathlib import Path
 
@@ -30,6 +31,60 @@ def assignments(path, class_name=None):
     }
 
 
+RETIRED_NAMES = {"DEFAULT_PROMPT", "ruleset_inspector"}
+INTERNAL_MARK = "Internal"
+
+
+def resolve_module(token):
+    for candidate in (token, f"motif.agent.{token}"):
+        if not candidate.startswith("motif.agent"):
+            continue
+        try:
+            return importlib.import_module(candidate)
+        except ImportError:
+            continue
+    return None
+
+
+def public_names(module):
+    return set(getattr(module, "__all__", ()))
+
+
+def documented(name, modules):
+    if name.endswith("*"):
+        return any(item.startswith(name[:-1]) for module in modules for item in public_names(module))
+    owner, _, member = name.partition(".")
+    return any(owner in public_names(module) and (not member or hasattr(getattr(module, owner), member)) for module in modules)
+
+
+def check_migration_row(language, row):
+    head, cell = re.match(r"<tr><th[^>]*>(.*?)</th><td>(.*?)</td></tr>", row).groups()
+    old_tokens = re.findall(r"<code>([^<]+)</code>", head)
+    new_modules = [module for token in re.findall(r"<code>([^<]+)</code>", cell) if (module := resolve_module(token))]
+    sentences = [sentence for sentence in re.split(r"(?<=[.다])\s", cell) if INTERNAL_MARK not in sentence]
+    new_names = [
+        token for sentence in sentences for token in re.findall(r"<code>([^<]+)</code>", sentence)
+        if resolve_module(token) is None and token != "core" and not token.startswith(("core.", "kernel"))
+    ]
+    errors = []
+    if new_modules:
+        old_names = [token for token in old_tokens if resolve_module(token) is None and "." not in token and token != "core"]
+        names, owners = old_names + new_names, new_modules
+    else:
+        names = new_names
+        owners = [module for token in old_tokens if (module := resolve_module(token))]
+    for name in names:
+        if name not in RETIRED_NAMES and not documented(name, owners):
+            errors.append(f"{language}/migration.html: {name} is not public in the documented module")
+    return errors
+
+
+def check_migration(language):
+    page = (CONTENT / language / "migration.html").read_text(encoding="utf-8")
+    table = page.split('<h2 id="imports">', 1)[1].split("</tbody>", 1)[0]
+    return [error for row in re.findall(r"<tr><th scope=\"row\">.*?</tr>", table) for error in check_migration_row(language, row)]
+
+
 def check(agent):
     package = agent / "src/motif/agent"
     audit_events = {
@@ -42,6 +97,7 @@ def check(agent):
     }
     errors = []
     for language in ("ko", "en"):
+        errors.extend(check_migration(language))
         audit = (CONTENT / language / "audit.html").read_text(encoding="utf-8")
         documented_events = set(re.findall(r"<code>([a-z]+\.[a-z]+)</code>", audit))
         if documented_events != audit_events:
@@ -61,7 +117,7 @@ def main():
     errors = check(args.agent)
     if errors:
         parser.exit(1, "\n".join(errors) + "\n")
-    print("Audit events and runtime limits match in both languages.")
+    print("Audit events, runtime limits and moved import paths match in both languages.")
 
 
 if __name__ == "__main__":

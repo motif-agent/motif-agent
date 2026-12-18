@@ -292,6 +292,12 @@
    ".permissions_of:method(self:positional_or_keyword,principal:positional_or_keyword)",
    ".tenant_scoped:property"
   ],
+  "decode_bundle": [
+   "raw:positional_or_keyword"
+  ],
+  "encode_bundle": [
+   "bundle:positional_or_keyword"
+  ],
   "generate_private_key": [],
   "private_key_from_pem": [
    "pem:positional_or_keyword"
@@ -871,6 +877,76 @@
    "key:keyword_only",
    "fields:keyword_only=",
    "tolerance:keyword_only="
+  ]
+ },
+ "motif.agent.blocks.repository": {
+  "Document": [
+   "id:positional_or_keyword",
+   "text:positional_or_keyword",
+   "score:positional_or_keyword=",
+   "metadata:positional_or_keyword=",
+   ".score:NoneType"
+  ],
+  "ModelProvider": [
+   "name:positional_or_keyword",
+   "complete:positional_or_keyword",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".kind:OperationKind",
+   ".module:str",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
+  ],
+  "ModelRequest": [
+   "instruction:positional_or_keyword",
+   "input:positional_or_keyword",
+   "parameters:positional_or_keyword=",
+   "response_schema:positional_or_keyword=",
+   ".response_schema:NoneType"
+  ],
+  "Rows": [
+   "columns:positional_or_keyword",
+   "rows:positional_or_keyword"
+  ],
+  "SearchProvider": [
+   "name:positional_or_keyword",
+   "search:positional_or_keyword",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".kind:OperationKind",
+   ".module:str",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
+  ],
+  "SearchRequest": [
+   "query:positional_or_keyword",
+   "limit:positional_or_keyword",
+   "parameters:positional_or_keyword="
+  ],
+  "SqlProvider": [
+   "name:positional_or_keyword",
+   "query:positional_or_keyword",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".kind:OperationKind",
+   ".module:str",
+   ".probe:method(self:positional_or_keyword,query:positional_or_keyword)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
+  ],
+  "SqlQuery": [
+   "sql:positional_or_keyword",
+   "maximum_rows:positional_or_keyword",
+   "parameters:positional_or_keyword="
+  ],
+  "chat_model": [
+   "name:positional_or_keyword",
+   "chat:positional_or_keyword"
   ]
  },
  "motif.agent.blocks.rerank": {
@@ -3591,6 +3667,24 @@
    "journal:positional_or_keyword",
    "release_basis:positional_or_keyword",
    "analysis:positional_or_keyword"
+  ],
+  "RuntimeLimits": [
+   "max_open_runs:positional_or_keyword=",
+   "max_suspended_runs:positional_or_keyword=",
+   "max_outstanding_permits:positional_or_keyword=",
+   "max_evidence_records:positional_or_keyword=",
+   "max_agent_depth:positional_or_keyword=",
+   "max_parallel_verifications:positional_or_keyword=",
+   "max_verifications_in_flight:positional_or_keyword=",
+   "max_release_records:positional_or_keyword=",
+   ".max_agent_depth:int",
+   ".max_evidence_records:int",
+   ".max_open_runs:int",
+   ".max_outstanding_permits:int",
+   ".max_parallel_verifications:int",
+   ".max_release_records:int",
+   ".max_suspended_runs:int",
+   ".max_verifications_in_flight:int"
   ],
   "SdkError": "callable",
   "SdkWarning": "callable",

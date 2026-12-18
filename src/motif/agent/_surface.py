@@ -17,6 +17,7 @@ PUBLIC_PACKAGES = frozenset(
 
 PUBLIC = frozenset(
     {
+        "motif.agent",
         "motif.agent.app",
         "motif.agent.app.pack",
         "motif.agent.sdk",

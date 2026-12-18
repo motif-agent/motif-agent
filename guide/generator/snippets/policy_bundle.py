@@ -1,7 +1,13 @@
 from datetime import UTC, datetime, timedelta
 
-from motif.agent.app import Ed25519Signer, Permission, PolicyBundle, PolicyLayer, seal
-from motif.agent.kernel.policy.codec import encode_bundle
+from motif.agent.app import (
+    Ed25519Signer,
+    Permission,
+    PolicyBundle,
+    PolicyLayer,
+    encode_bundle,
+    seal,
+)
 from motif.agent.sdk import MODEL_ACTION
 
 

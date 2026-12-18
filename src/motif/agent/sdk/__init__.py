@@ -60,6 +60,7 @@ from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.development import FaultProfile, VirtualClock
 from motif.agent.sdk.execution.health import RuntimeHealth
 from motif.agent.sdk.execution.lifecycle import RunNotActive
+from motif.agent.sdk.execution.limits import RuntimeLimits
 from motif.agent.sdk.execution.runtime import Runtime, RuntimeInventory
 from motif.agent.sdk.profile import Profile, Setting
 from motif.agent.sdk.release.gate import GateMode, GateResult, OutputGate
@@ -117,6 +118,7 @@ __all__ = [
     "RuntimeInventory",
     "RuntimeClosed",
     "RuntimeHealth",
+    "RuntimeLimits",
     "EffectError",
     "EffectIdConflict",
     "EffectKeyRequired",

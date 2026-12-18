@@ -24,8 +24,13 @@ from collections.abc import Mapping
 from typing import Any
 
 from motif.agent.blocks import json_value
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
+from motif.agent.blocks.repository import (
+    Document,
+    ModelProvider,
+    ModelRequest,
+    SearchProvider,
+    SearchRequest,
+)
 
 POLICIES = [
     Document("refund", "Unused items can be refunded within 14 days of delivery."),
@@ -193,7 +198,7 @@ True () {'phone': '010-1234-5678', 'visit': '2026-12-01'}</code></pre>
 <p><strong>Result.</strong> <code>SlotTurn</code>: <code>state</code> (keep it for the next turn), <code>updated</code>, <code>unresolved</code> (slot → reason), <code>clarification</code>, <code>questions</code>, <code>complete</code>, <code>slots</code>.</p>
 <h2 id="sql">Safe Text-to-SQL</h2>
 <p><strong>Problem.</strong> A question becomes SQL only through a model, so the SQL must be checked against a policy before it runs, checked again where it runs, limited in rows, and released with the SQL so the policy can be verified at release.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.repository import SqlProvider, SqlQuery
 from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
 from motif.agent.recipes.safe_sql import ask_database
 

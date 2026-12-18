@@ -6,8 +6,8 @@
 
 ### 호환되지 않는 변경
 
-- 효과 저널의 선택 속성(`blocking`, `process_local`, `owner_pid`, `write_many`와 `max_batch`, `max_dispatch_seconds`, `dispatch_settled`, `discard_settled_calls`, `close`)은 `journal_traits(journal)` 한 곳에서 읽고, 선언했는데 형식이 틀리면 기본값으로 넘어가지 않고 런타임을 만들 때 `SecurityConfigurationError`(`JournalContractError`를 감쌈)입니다. 전에는 `blocking = "yes"`나 `max_batch = 0`을 조용히 무시했습니다. 각 속성은 `motif.agent.core.effects.journal`의 Protocol(`BlockingJournal`, `ProcessLocalJournal`, `OwnedJournal`, `BatchingJournal`, `DispatchDeadlineJournal`, `SettlementTrackingJournal`, `SettledCallsDiscarding`, `ClosableJournal`)이 정합니다. 따로 읽던 함수 `is_blocking`·`is_volatile`·`declares_durability`·`is_process_local`·`declares_process_locality`·`declares_dispatch_limit`·`owner_pid_of`·`batch_writer`·`dispatch_limit_of`·`settlement_check`·`discard_settled_calls`는 없앴습니다.
-- 검증기·서명 검증기·주체 디렉터리·상태 로그·감사 싱크의 선택 멤버(`method`, `independent_of_generator`, `uses_evidence`, `symmetric`, `key_state`, `tenant_scoped`, `permissions_for`, `anchored`, `add_execution_guard`)도 선언했는데 형식이 틀리면 `DeclarationError`(`motif.agent.core.checks`, `TypeError`이자 `ValueError`)입니다. 전에는 `symmetric = 0`이나 `method = "deterministic"`을 조용히 기본값으로 읽었습니다. `None`은 선언하지 않은 것으로 봅니다.
+- 효과 저널의 선택 속성(`blocking`, `process_local`, `owner_pid`, `write_many`와 `max_batch`, `max_dispatch_seconds`, `dispatch_settled`, `discard_settled_calls`, `close`)은 `journal_traits(journal)` 한 곳에서 읽고, 선언했는데 형식이 틀리면 기본값으로 넘어가지 않고 런타임을 만들 때 `SecurityConfigurationError`(`JournalContractError`를 감쌈)입니다. 전에는 `blocking = "yes"`나 `max_batch = 0`을 조용히 무시했습니다. 각 속성은 `motif.agent.ports.journal`의 Protocol(`BlockingJournal`, `ProcessLocalJournal`, `OwnedJournal`, `BatchingJournal`, `DispatchDeadlineJournal`, `SettlementTrackingJournal`, `SettledCallsDiscarding`, `ClosableJournal`)이 정합니다. 따로 읽던 함수 `is_blocking`·`is_volatile`·`declares_durability`·`is_process_local`·`declares_process_locality`·`declares_dispatch_limit`·`owner_pid_of`·`batch_writer`·`dispatch_limit_of`·`settlement_check`·`discard_settled_calls`는 없앴습니다.
+- 검증기·서명 검증기·주체 디렉터리·상태 로그·감사 싱크의 선택 멤버(`method`, `independent_of_generator`, `uses_evidence`, `symmetric`, `key_state`, `tenant_scoped`, `permissions_for`, `anchored`, `add_execution_guard`)도 선언했는데 형식이 틀리면 `DeclarationError`(`motif.agent.kernel.checks`, `TypeError`이자 `ValueError`)입니다. 전에는 `symmetric = 0`이나 `method = "deterministic"`을 조용히 기본값으로 읽었습니다. `None`은 선언하지 않은 것으로 봅니다.
 - `VerificationCalls`에 `principal`이 필수 멤버로 들어갔습니다. 검증기에 넘기는 호출 객체는 실행 주체를 가집니다. `HumanReviewVerifier`는 이 값으로 요청자를 대조하고, 없을 때 내던 `human_review_principal_missing`은 없앴습니다.
 - `motif.agent.sdk.errors`의 확실성은 `EffectCertainty` 값입니다. `EffectError.certainty`와 `EffectIdConflict(certainty=)`는 `EffectCertainty`를 쓰고, 문자열 상수 `CONFIRMED`·`NOT_EXECUTED`·`IN_PROGRESS`·`FAILED`·`UNKNOWN`과 `certainty_of_error`를 없앴습니다. 상태에서 확실성을 읽는 함수는 `recorded_certainty`입니다. `EffectCertainty`는 `StrEnum`이라 `"confirmed"`와의 비교는 그대로 맞습니다.
 - 직접 만든 효과 저널은 `durable = True` 또는 `False`를 선언해야 합니다. 선언하지 않은 저널은 런타임을 만들 때 `SecurityConfigurationError`(`effect_journal: ... must declare durable`)입니다. 전에는 선언이 없으면 재시작해도 남는 저널로 보았습니다. 
@@ -98,7 +98,7 @@
 - `generate`의 `maximum_length`는 bool·소수·문자열을 `maximum_length: must be at least 1`로 거부합니다. 전에는 `True`를 1로 받고 `2.0`을 스키마에 그대로 넣었습니다.
 - 녹화의 `occurrence` 검사는 새 녹화와 저장된 녹화에서 같은 메시지(`occurrence: must be at least 0`)를 냅니다.
 - `Runtime.local`(그리고 `development`, `OutputGate`, 앱)은 프로필을 검사기마다 한 번만 적용합니다. 전에는 런타임이 쓰는 검사기에 프로필이 두 번 적용되어 `runtime.components`·영수증 권한이 가진 검사기와 달랐습니다.
-- 저널은 이미 기록이 있는 효과 id의 `begin`을 `EffectAlreadyRecorded`(`IllegalTransition`의 하위 클래스, `motif.agent.core.effects`)로 거부합니다. 직접 만든 저널도 이 예외를 내야 합니다. 등록된 도구는 이 예외와 `EffectRecordExists`만 `EffectIdConflict`로 바꾸며, 메시지에 "already has a record"가 든 다른 `IllegalTransition`은 그대로 올라갑니다. `ManagedEffect`도 의도 기록 중 이 예외만 같은 id의 다음 세대로 넘기는 근거로 봅니다.
+- 저널은 이미 기록이 있는 효과 id의 `begin`을 `EffectAlreadyRecorded`(`IllegalTransition`의 하위 클래스, `motif.agent.kernel.effects.errors`)로 거부합니다. 직접 만든 저널도 이 예외를 내야 합니다. 등록된 도구는 이 예외와 `EffectRecordExists`만 `EffectIdConflict`로 바꾸며, 메시지에 "already has a record"가 든 다른 `IllegalTransition`은 그대로 올라갑니다. `ManagedEffect`도 의도 기록 중 이 예외만 같은 id의 다음 세대로 넘기는 근거로 봅니다.
 - `ToolOutcomeUnconfirmed`는 `motif.agent.sdk.errors`(그리고 `motif.agent.sdk`)의 클래스 하나뿐이며 `EffectError`입니다. `core.effects.errors`·`core.effects`와 `sdk.agents.decorators`에서는 사라졌고, 만들 때 `module=`이 필요합니다. LangChain 도구가 내는 확인되지 않은 결과를 `tool_execution.run_tool`이 이제 `unconfirmed`로 보고합니다(전에는 예외가 빠져나갔습니다).
 - `sdk.agents.tool_keys.UNKEYED_SCOPES`와 `app.registry.KEYED_SCOPES`를 `tool_keys.KEYLESS_SCOPES` 하나로 합쳤습니다.
 - `FileEffectJournal(max_batch=)`와 아웃박스의 `max_pending_bytes`·`batch_size`·`rotate_bytes`·`max_read_bytes`는 bool·소수를 거부합니다. `FileEffectJournal`의 메시지는 `max_batch: must be at least 1`입니다.
@@ -144,7 +144,7 @@
 
 ### 모듈 경로 이동
 
-`motif.agent.core`를 없애고 다섯 부분으로 나눴습니다(ADR 0007). `kernel`은 시각·IO·잠금·asyncio 없이 값과 판단만 담고, `ports`는 바깥 구현이 맞추는 Protocol, `platform`은 실행 엔진과 포트 구현이 함께 쓰는 프로세스 도구(시각, 식별자, fork 대비, 직렬 스레드, 영속 상태 로그, 승인 원장), `adapters`는 포트의 기본 구현, `_internal/runtime`은 상태를 가진 실행 엔진입니다. `scripts/check_boundary.py`가 `kernel < ports < platform < adapters < _internal < contracts·sdk < …` 층을 검사하고, `adapters`·`bridge`·`ext`가 `_internal`을 import하면 실패합니다(`BND120`). Extension 등급은 `kernel`과 `ports`의 계약 모듈에만 있고 `_internal`은 Internal입니다.
+`motif.agent.core`를 없애고 다섯 부분으로 나눴습니다(ADR 0007). `kernel`은 시각·IO·잠금·asyncio 없이 값과 판단만 담고, `ports`는 바깥 구현이 맞추는 Protocol, `platform`은 실행 엔진과 포트 구현이 함께 쓰는 프로세스 도구(시각, 식별자, fork 대비, 직렬 스레드, 영속 상태 로그, 승인 원장), `adapters`는 포트의 기본 구현, `_internal/runtime`은 상태를 가진 실행 엔진입니다. `scripts/check_boundary.py`가 `kernel < ports < platform < adapters < _internal < contracts·sdk < …` 층을 검사하고, `adapters`·`bridge`·`ext`가 `_internal`을 import하면 실패합니다(`BND120`). `kernel`과 `ports`에서는 계약 모듈만 Extension이고 `_internal`은 Internal입니다. 등급 목록은 `src/motif/agent/_surface.py`에 있습니다.
 
 | 옛 경로 | 새 경로 |
 |---|---|
@@ -169,7 +169,7 @@
 | `core.runs.forking`, `loops`, `offload`, `ids` / 나머지 `core.runs.*`, `core.policy.rules` | `platform.*` / `_internal.runtime.runs.*`, `_internal.runtime.policy.rules` |
 | `core.state_log`의 `StateLog`, `StateMode`, `StatePurpose` / 나머지 | `ports.state_log` / `platform.state_log` |
 
-큰 모듈을 관심사별로 나눴습니다. 옛 경로는 남기지 않았으므로 아래 표의 이름은 새 경로에서 import합니다. `motif.agent.app`, `motif.agent.sdk` 같은 상위 진입점의 이름은 그대로입니다. 패키지로 나눈 `core.effects`와 `ext.integrations.otel`은 패키지에서 공개 이름을 내보내므로 `from motif.agent.core.effects import InMemoryJournal`, `from motif.agent.ext.integrations.otel import OtelBridge, observe, span_file_provider`는 전처럼 됩니다.
+큰 모듈을 관심사별로 나눴습니다. 옛 경로는 남기지 않았으므로 아래 표의 이름은 새 경로에서 import합니다. `motif.agent.app`, `motif.agent.sdk` 같은 상위 진입점의 이름은 그대로입니다. 패키지로 나눈 `ext.integrations.otel`은 패키지에서 공개 이름을 내보내므로 `from motif.agent.ext.integrations.otel import OtelBridge, observe, span_file_provider`는 전처럼 됩니다. `kernel.effects`는 다시 내보내지 않으므로 위 표의 모듈에서 가져옵니다.
 
 | 옛 경로 | 새 경로 |
 |---|---|
@@ -199,6 +199,8 @@
 | `sdk.execution.context`의 `EffectAuditWriteFailed`, `effect_unaudited` | `sdk.execution.unaudited` |
 | `cli.commands`의 명령 처리 함수 | `cli.trace`, `cli.run`, `cli.inspection`, `cli.dev`, 공용 도우미는 `cli.common` |
 
+사용자가 직접 쓰는 이름 중 Internal 모듈에만 있던 것은 공개 모듈에서도 내보냅니다: 정책 번들의 `encode_bundle`·`decode_bundle`은 `motif.agent.app`, 런타임 용량 `RuntimeLimits`는 `motif.agent.sdk`, 직접 구현하는 provider 계약(`ModelProvider`, `ModelRequest`, `chat_model`, `SearchProvider`, `SearchRequest`, `Document`, `SqlProvider`, `SqlQuery`, `Rows`)은 `motif.agent.blocks.repository`. 최상위 `motif.agent`(`App`, `Profile` 등, `motif.agent.app`과 같은 객체)도 `_surface.py`의 Public 목록에 들어갑니다.
+
 ### 보안
 
 - 영수증 서명 캐시는 검증기가 밝힌 키 상태와 함께 기억합니다(`key_state`, `core/signing.key_state_of`). 폐기되거나 유효 기간이 지난 키의 영수증은 전에 검증됐어도 거부하고, 키 상태를 밝히지 않는 검증기는 매번 검증합니다.
@@ -209,7 +211,7 @@
 - `hwpx`는 ZIP 중앙 디렉터리의 항목 수를 열기 전에 확인합니다.
 - CI: Pages 배포 action을 커밋 SHA로, uv·twine·hatchling·pip-audit과 Postgres 이미지를 정확한 버전으로 고정했고, 릴리스는 태그된 커밋이 `main`에 있을 때만 빌드합니다.
 - `permissions_for`가 있어도 `tenant_scoped = True`를 선언하지 않은 디렉터리는 테넌트를 격리한다고 보지 않고, 보안 보고서도 그렇게 적습니다. 전에는 선언 없이도 격리한다고 보고했습니다.
-- `PrincipalContext`, `SignedDelegation`, `ServicePurpose`, `StaticDirectory.permissions_for`, `ApprovalLedger.request`는 문자열이 아닌 테넌트를 바로 `ValueError`로 거부합니다. 내부에서는 테넌트를 `TenantId`(`core.mediation.principal`)로 다룹니다.
+- `PrincipalContext`, `SignedDelegation`, `ServicePurpose`, `StaticDirectory.permissions_for`, `ApprovalLedger.request`는 문자열이 아닌 테넌트를 바로 `ValueError`로 거부합니다. 내부에서는 테넌트를 `TenantId`(`kernel.principal`)로 다룹니다.
 - `SecurityConfig.audit_principal_key`(32바이트 이상)를 주면 감사 기록의 `principal_id`를 키 지문(`hmac:v1:...`)으로 남깁니다. 보안 보고서의 감사 항목이 요청자 id를 지문으로 남기는지 그대로 남기는지 알립니다(`ProtectionFacts.audit_principals_fingerprinted`).
 - 설정만으로 판단할 수 있는 보안 검사(면제, 위임, 재생 방지, 상태 내구성, 감사 키 길이)를 `validate_settings`로 나눠 `App.secure`가 앱을 만들 때 돌립니다. 금지된 옵션이 첫 실행이 아니라 앱을 만들 때 실패합니다. 런타임은 여전히 모든 검사를 돌립니다.
 - CI 의존성 감사의 orjson 예외(PYSEC-2026-4403~4406, #26)를 없앴습니다. `langsmith` 0.17.0이 orjson 대신 Trail of Bits의 `meteorjson` 포크를 쓰므로 잠금 파일에 orjson이 없습니다.
@@ -240,7 +242,7 @@
 - `VerificationResult`와 `Receipt`에 `revisable`(기본 `True`)이 생겼습니다. `revisable=False`는 서명에 들어가 바꿀 수 없습니다. 기본값인 영수증의 서명 바이트는 그대로입니다.
 - `Setting`은 `enforce=`로 프로필 값을 커널의 페이로드 가드로 만들 수 있습니다.
 - 공개 판정의 정책과 정책 버전을 `PolicyHolder.view()` 한 번으로 읽습니다. 전에는 거부 사유와 유효 정책을 따로 읽어, 사이에 번들이 폐기되거나 만료되면 `bundle_revoked`·`bundle_expired` 대신 `no_policy_bundle`로 막았습니다.
-- 같은 결정 안에서는 위조·대상 불일치 같은 사유가 검증 미달(`failed:` 등)보다 앞섭니다. 전에는 사유를 이름순으로 골라 `failed:`가 `forged_receipt:`를 가렸고, `allow_unenforced_release`에서 위조 영수증이 섞인 결과가 공개될 수 있었습니다. 게이트는 사유를 종류로 분류하고, 문자열이 검증 미달인지는 `core.assurance.release.is_shortfall_reason`으로 봅니다.
+- 같은 결정 안에서는 위조·대상 불일치 같은 사유가 검증 미달(`failed:` 등)보다 앞섭니다. 전에는 사유를 이름순으로 골라 `failed:`가 `forged_receipt:`를 가렸고, `allow_unenforced_release`에서 위조 영수증이 섞인 결과가 공개될 수 있었습니다. 게이트는 사유를 종류로 분류하고, 문자열이 검증 미달인지는 `kernel.release.is_shortfall_reason`으로 봅니다.
 - `GuardrailVerifier`·`GroundingVerifier`는 검사할 필드가 없으면 `field_missing`으로 UNKNOWN입니다. 전에는 가드레일이 PASS했고, grounding은 judge에게 `None`을 물었습니다.
 - `@block(grants=...)`는 `BLOCK_COMPLETED`와 결과 관찰자보다 먼저 grant를 검증하고, 실패하면 `BLOCK_FAILED`로 기록합니다.
 - 기본 PII 패턴은 ASCII가 아닌 이메일 아이디(`josé@…`)를 찾고 통째로 가립니다. 카드 번호는 대시류·`/`·`_`·두세 칸 공백으로 나뉘어도 찾고, 이 구분자는 Luhn 검사를 통과해야 합니다.
@@ -286,7 +288,7 @@
 - `make bench`의 `mixed-load` 두 시나리오는 함께 돌아 메모리를 따로 잴 수 없으므로 `mem=n/a`(`--json`은 `null`)로 적습니다. 전에는 재지 않은 `0.0KB`를 적었습니다.
 - `reconcile`은 문자열로 온 조회 결과(`"not_applied"`)도 dispatch가 끝났는지 확인합니다. 전에는 이 확인을 건너뛰어, 진행 중일 수 있는 효과를 `retry`가 다시 실행할 수 있었습니다. `LookupResult`가 아닌 답은 UNKNOWN입니다.
 - 저널의 `max_dispatch_seconds`는 NaN과 무한대를 거부합니다.
-- 다른 프로세스와 공유하는(또는 `max_dispatch_seconds`를 밝힌) 저널에 `dispatch_settled`가 없으면, 그 검사에 기대는 첫 순간에 `JournalCapabilityWarning`(`core.effects`)을 냅니다. 그런 저널에서는 진행 중인 dispatch를 끝난 것으로 보아 한 번만 실행한다는 보장이 약해집니다. 다음 메이저에서 오류로 바꿀 예정입니다.
+- 다른 프로세스와 공유하는(또는 `max_dispatch_seconds`를 밝힌) 저널에 `dispatch_settled`가 없으면, 그 검사에 기대는 첫 순간에 `JournalCapabilityWarning`(`UserWarning`의 하위 클래스)을 냅니다. 그런 저널에서는 진행 중인 dispatch를 끝난 것으로 보아 한 번만 실행한다는 보장이 약해집니다. 다음 메이저에서 오류로 바꿀 예정입니다.
 
 - 첫 실행 전 저널 복구(`FirstRecovery`, `sdk/execution/recovery.py`)는 한 번만 돌고, 여러 이벤트 루프에서 동시에 들어온 실행이 모두 그 복구가 끝날 때까지 기다립니다. 복구가 실패하면 기다리던 실행과 이후 실행이 모두 `JournalRecoveryFailed`(`SdkError`, 원인 예외를 `__cause__`로 가짐)이고, `runtime.recover_effects()`(또는 `JournaledBackend.arecover_interrupted()`)가 성공해야 실행이 다시 열립니다. 기다리던 실행이 취소돼도 복구는 계속되고, 복구 작업이 취소되면 다음 실행이 다시 시작합니다. 런타임을 닫을 때는 진행 중인 복구를 기다린 뒤 저널을 닫습니다. 전에는 완료 표시를 복구 전에 해서, 복구가 실패하거나 늦어지면 다른 실행이 복구 없이 진행했습니다.
 - `max_verifications_in_flight`는 런타임 전체의 상한입니다. 여러 이벤트 루프(스레드마다 `asyncio.run` 등)에서 실행해도 동시에 도는 검증 수가 이 값을 넘지 않습니다(`SharedSemaphore`, `platform/loops.py`). 전에는 루프마다 세마포어를 따로 두어 루프 세 개면 상한 1이 3이 되었습니다. `ThreadedAuditSink`의 `max_pending`도 루프를 합쳐 셉니다.
@@ -337,7 +339,7 @@
 
 ### 팩
 
-- 팩은 코어를 `contracts`, `sdk`, `blocks`, `bridge`와 `motif.agent.app.pack`의 `Pack`에서만 import합니다(`scripts/check_boundary.py`가 검사). `motif.agent.sdk`가 `json_value`, `json_object`, `strict_json`을 내보내고, 팩은 `motif.agent.core`를 직접 쓰지 않습니다. `finance`·`pdf`·`dart`·`ecos`·`kosis`는 인자 검사(`is_count` 등)를 `packs/_shared`에서 가져오는 공용 코드 팩이 되었습니다.
+- 팩은 코어를 `contracts`, `sdk`, `blocks`, `bridge`와 `motif.agent.app.pack`의 `Pack`에서만 import합니다(`scripts/check_boundary.py`가 검사). `motif.agent.sdk`가 `json_value`, `json_object`, `strict_json`을 내보내고, 팩은 `kernel` 같은 코어 내부를 직접 쓰지 않습니다. `finance`·`pdf`·`dart`·`ecos`·`kosis`는 인자 검사(`is_count` 등)를 `packs/_shared`에서 가져오는 공용 코드 팩이 되었습니다.
 - 팩 공용 코드는 wheel에 `motif.packs._shared` 하나로 들어갑니다. 전에는 공용 코드를 쓰는 팩마다 자기 사본(`motif.packs.<팩>._shared`)을 담았습니다.
 - 코어가 팩에 기대던 곳을 없앴습니다. 코어 테스트는 팩을 import하지 않고(예외 없음), 공개 API 스냅샷은 코어(`tests/project/public_surface.json`)와 팩(`packs/_shared/tests/public_surface.json`)으로 나뉘었으며, Slot Filling 레시피 예제는 `ko` 팩 없이 돕니다. `packs/`를 떼어 내도 코어의 런타임 테스트가 통과합니다. 선형 시간 테스트 도우미 `size_growth`, `text_growth`, `GROWTH`, `LINEAR_LIMIT`는 `motif.agent.sdk.testing`에서 공개합니다(전에는 저장소 안의 `scaling` 모듈).
 - 저장소 검사가 코어와 팩 어느 한쪽 없이도 돕니다. `make lint`·`make typecheck`·테스트를 `packs/` 없는 사본과 `src/` 없는(코어를 wheel로 설치한) 사본에서 확인했습니다. 죽은 코드 검사는 `scripts/check_dead_code.py`가 vulture를 감싸 이 저장소의 결과만 보고하고, ruff는 `motif`를 first-party로 봅니다(그래서 `motif.packs._shared` import가 제자리로 정렬되었습니다). 배포 검사(`check_dist.py`)는 코어와 `motif-packs`의 wheel·sdist를 따로 보고, 코어 wheel만 설치한 환경에 팩이 없는지 확인합니다. CI `core-alone`(`make test-core-alone`)은 `motif-packs`를 뺀 환경에서 코어 테스트를 돌립니다.
@@ -389,6 +391,7 @@
 
 ### 기여 환경
 
+- `guide/generator/check_sources.py`가 가이드 본문과 예제의 `from motif.agent... import`가 Public이나 Extension 모듈을 가리키는지도 확인합니다. Internal 모듈을 안내하면 `make test-docs`와 `guide` 워크플로가 실패합니다.
 - `make mutation` 대상(`kernel/digest.py`, `values.py`, `checks.py`, `text.py`)에서 살아남는 변이가 없습니다. 결과가 같은 변이를 만들던 군더더기 분기(`converted`의 빠른 경로, `declared_member`의 `bool` 분기)를 없애고, 의미가 같은 인자 값(`ensure_ascii=False` 등)에는 `# pragma: no mutate`를 달았습니다. 같은 프로세스에서 두 번 돌면 실패하던 시험(`test_core_journal_capabilities.py`가 저널 인스턴스를 매개변수로 공유함)을 고쳤습니다.
 - pytest가 `ResourceWarning`과 `PytestUnraisableExceptionWarning`을 오류로 올립니다. 시험이 닫지 않은 런타임·파일·소켓·이벤트 루프를 남기면 실패합니다.
 - 저장소는 코어와 `packs/`(`motif-packs`)를 멤버로 둔 uv 작업 공간입니다. `make build`는 두 배포본을 함께 빌드하고(`uv build --all-packages`), `scripts/set_version.py`는 두 버전과 서로를 고정한 요구사항을 함께 바꾸며, `scripts/new_pack.py`는 팩을 `packs/pyproject.toml`과 코어 extra에 함께 등록합니다. 배포 작업(`publish.yml`)은 두 배포본의 wheel·sdist 네 파일을 올리므로, 릴리스 전에 PyPI·TestPyPI의 `motif-packs` 프로젝트에 trusted publisher를 등록해야 합니다.

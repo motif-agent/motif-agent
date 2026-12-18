@@ -24,8 +24,13 @@ from collections.abc import Mapping
 from typing import Any
 
 from motif.agent.blocks import json_value
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
+from motif.agent.blocks.repository import (
+    Document,
+    ModelProvider,
+    ModelRequest,
+    SearchProvider,
+    SearchRequest,
+)
 
 POLICIES = [
     Document("refund", "Unused items can be refunded within 14 days of delivery."),
@@ -193,7 +198,7 @@ True () {'phone': '010-1234-5678', 'visit': '2026-12-01'}</code></pre>
 <p><strong>결과.</strong> <code>SlotTurn</code>: <code>state</code>(다음 턴에 넘길 상태), <code>updated</code>, <code>unresolved</code>(슬롯 → 이유), <code>clarification</code>, <code>questions</code>, <code>complete</code>, <code>slots</code>.</p>
 <h2 id="sql">Safe Text-to-SQL</h2>
 <p><strong>문제.</strong> 질문은 모델을 거쳐야만 SQL이 되므로, SQL은 실행 전에 정책으로 검사하고, 실행하는 곳에서 다시 검사하고, 행 수를 제한하고, 송출 때 정책을 검증할 수 있도록 SQL과 함께 내보내야 합니다.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.repository import SqlProvider, SqlQuery
 from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
 from motif.agent.recipes.safe_sql import ask_database
 

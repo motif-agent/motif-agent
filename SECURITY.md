@@ -32,7 +32,7 @@ If a report goes unanswered for 14 days, reply on the same report to raise it ag
 
 ## Scope
 
-In scope: the code in this repository, including every pack under `packs/`, and the published `motif-agent` distribution.
+In scope: the code in this repository, including every pack under `packs/`, and the published `motif-agent` and `motif-packs` distributions.
 
 Out of scope:
 

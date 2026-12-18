@@ -10,7 +10,7 @@ await app.arun(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) 
 <tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>Local principal</td><td>Required explicitly in SECURE. Use the <a href="#production/principals">authenticated request identity</a>.</td></tr>
 <tr><th scope="row"><code>**kwargs</code></th><td><code>Any</code></td><td>Depends on entry</td><td>Inputs forwarded to the entry, e.g. <code>topic="refunds"</code>.</td></tr>
 </tbody></table>
-<p>Returns whatever the entry returns. Unknown names and nested App runs raise <code>SdkError</code>. In an event loop use <code>await app.arun(...)</code>. Register models, agents and checks before the first runtime access.</p>
+<p>Returns whatever the entry returns. Unknown names and nested App runs raise <code>SdkError</code>. In an event loop use <code>await app.arun(...)</code>. <code>app.run</code> runs every synchronous call on one event loop the App owns, so an App run synchronously is closed with <code>app.close()</code>, after which <code>await app.aclose()</code> is refused. <code>OutputGate.check</code> and <code>gate.close()</code> work the same way. Register models, agents and checks before the first runtime access.</p>
 <h3 id="runtime-run">Runtime.run</h3>
 <pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime
 async with runtime.run(&quot;request-42&quot;, closing_seconds=30.0) as ctx:

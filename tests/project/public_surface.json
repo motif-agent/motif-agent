@@ -20,6 +20,7 @@
    ".audit_path:property",
    ".block:method(self:positional_only,function:positional_only=,grants:keyword_only=,role:keyword_only=,description:keyword_only=,calls:keyword_only=,settings:keyword_only=)",
    ".check:method(self:positional_or_keyword,dimension:positional_or_keyword,verifier_id:keyword_only=,version:keyword_only=,description:keyword_only=,needs_evidence:keyword_only=)",
+   ".close:method(self:positional_or_keyword,drain_seconds:keyword_only=)",
    ".closed:property",
    ".development:classmethod(audit:keyword_only=,journal:keyword_only=,mode:keyword_only=,require:keyword_only=,revisable:keyword_only=,runtime_options:keyword_only=,profile:keyword_only=,banner:keyword_only=,summary:keyword_only=,trace:keyword_only=)",
    ".include:method(self:positional_or_keyword,module:positional_or_keyword)",
@@ -3581,6 +3582,7 @@
    ".acheck:method(self:positional_or_keyword,value:positional_or_keyword,evidence:keyword_only=,run_id:keyword_only=,principal:keyword_only=)",
    ".aclose:method(self:positional_or_keyword)",
    ".check:method(self:positional_or_keyword,value:positional_or_keyword,evidence:keyword_only=,run_id:keyword_only=,principal:keyword_only=)",
+   ".close:method(self:positional_or_keyword)",
    ".runtime:property"
   ],
   "PolicyLayer": [

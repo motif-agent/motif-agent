@@ -4411,7 +4411,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>로컬 기본 주체</td><td>SECURE에서는 <a href="#production/principals">인증된 요청 신원</a>을 명시적으로 전달해야 합니다.</td></tr>
 <tr><th scope="row"><code>**kwargs</code></th><td><code>Any</code></td><td>엔트리에 따라 다름</td><td>엔트리 함수에 그대로 전달할 입력. 예를 들어 <code>topic="refunds"</code>.</td></tr>
 </tbody></table>
-<p>엔트리 함수의 값을 반환합니다. 등록되지 않은 이름이나 중첩 App 실행에는 <code>SdkError</code>가 발생합니다. 이벤트 루프에서는 <code>await app.arun(...)</code>을 사용하세요. 첫 런타임 접근 전에 모델, 에이전트, 검사를 등록합니다.</p>
+<p>엔트리 함수의 값을 반환합니다. 등록되지 않은 이름이나 중첩 App 실행에는 <code>SdkError</code>가 발생합니다. 이벤트 루프에서는 <code>await app.arun(...)</code>을 사용하세요. <code>app.run</code>은 App이 소유한 이벤트 루프 하나에서 모든 동기 실행을 돌리므로, 동기로 실행했다면 <code>app.close()</code>로 닫습니다. 그 뒤에는 <code>await app.aclose()</code>를 쓸 수 없습니다. <code>OutputGate.check</code>와 <code>gate.close()</code>도 같습니다. 첫 런타임 접근 전에 모델, 에이전트, 검사를 등록합니다.</p>
 <h3 id="v-api-runtime-run">Runtime.run</h3>
 <pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">Runtime</span></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">with</span> runtime.run(<span class="syntax-string">&quot;request-42&quot;</span>, closing_seconds<span class="syntax-option">=</span><span class="syntax-number">30.0</span>) <span class="syntax-keyword">as</span> ctx:</span>
@@ -4567,7 +4567,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>Local principal</td><td>Required explicitly in SECURE. Use the <a href="#production/principals">authenticated request identity</a>.</td></tr>
 <tr><th scope="row"><code>**kwargs</code></th><td><code>Any</code></td><td>Depends on entry</td><td>Inputs forwarded to the entry, e.g. <code>topic="refunds"</code>.</td></tr>
 </tbody></table>
-<p>Returns whatever the entry returns. Unknown names and nested App runs raise <code>SdkError</code>. In an event loop use <code>await app.arun(...)</code>. Register models, agents and checks before the first runtime access.</p>
+<p>Returns whatever the entry returns. Unknown names and nested App runs raise <code>SdkError</code>. In an event loop use <code>await app.arun(...)</code>. <code>app.run</code> runs every synchronous call on one event loop the App owns, so an App run synchronously is closed with <code>app.close()</code>, after which <code>await app.aclose()</code> is refused. <code>OutputGate.check</code> and <code>gate.close()</code> work the same way. Register models, agents and checks before the first runtime access.</p>
 <h3 id="v-api-runtime-run">Runtime.run</h3>
 <pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">Runtime</span></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">async</span> <span class="syntax-keyword">with</span> runtime.run(<span class="syntax-string">&quot;request-42&quot;</span>, closing_seconds<span class="syntax-option">=</span><span class="syntax-number">30.0</span>) <span class="syntax-keyword">as</span> ctx:</span>

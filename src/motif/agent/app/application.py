@@ -1,4 +1,3 @@
-import asyncio
 import json
 import os
 import sys
@@ -38,6 +37,7 @@ from motif.agent.sdk.execution.lifecycle import current_run
 from motif.agent.sdk.execution.providers import ProviderClients
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from motif.agent.sdk.execution.runtime import Runtime
+from motif.agent.sdk.execution.sync_loop import SyncLoop
 from motif.agent.sdk.profile import Profile
 from motif.agent.sdk.security.config import SecurityPosture
 
@@ -98,6 +98,7 @@ class App(Registrar):
         self._settings = settings
         self._runtime: Runtime | None = None
         self._closed = False
+        self._sync = SyncLoop("App")
         self._models: dict[str, JsonFunction] = {}
         self._providers: dict[str, Any] = {}
         self._modules: dict[str, Module] = {}
@@ -285,6 +286,7 @@ class App(Registrar):
 
     async def aclose(self, *, drain_seconds: float | None = None) -> None:
         """Closes the app once; later registrations and runs are refused."""
+        self._sync.require_own_loop("aclose")
         if self._closed:
             return
         if self._runtime is None:
@@ -292,6 +294,10 @@ class App(Registrar):
         else:
             await self._runtime.aclose(drain_seconds=drain_seconds)
         self._closed = True
+
+    def close(self, *, drain_seconds: float | None = None) -> None:
+        """Closes the app from synchronous code, on the loop its synchronous runs used."""
+        self._sync.close(lambda: self.aclose(drain_seconds=drain_seconds))
 
     def agent_app(
         self,
@@ -359,12 +365,10 @@ class App(Registrar):
         **kwargs: Any,
     ) -> Any:
         self._refuse_nested("run")
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            return asyncio.run(self.arun(entry, run_id=run_id, principal=principal, **kwargs))
-        raise SdkError(
-            f"{MODULE}: run: an event loop is already running; use `await app.arun(...)`"
+        return self._sync.run(
+            "run",
+            "await app.arun(...)",
+            lambda: self.arun(entry, run_id=run_id, principal=principal, **kwargs),
         )
 
     def _print_summary(self, run_id: str, result: Any) -> None:

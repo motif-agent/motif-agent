@@ -12,3 +12,5 @@
 | [0004](0004-phone-numbers.md) | 국가 팩 전화번호를 phonenumbers로 옮길지 | 보류 |
 | [0005](0005-presidio.md) | PII 탐지에 Presidio를 쓸지 | 보류 |
 | [0006](0006-small-block-layout.md) | 작은 표준 블록의 파일 구조 | 보류 |
+| [0007](0007-target-structure.md) | 0.4.0 목표 구조: kernel, ports, adapters, 단일 조립 | 채택 |
+| [0008](0008-resource-ownership-and-sync-api.md) | 자원 소유권과 동기 API(`asyncio.Runner` 소유) | 채택 |

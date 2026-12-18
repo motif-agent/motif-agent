@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 
 from motif.agent import App
-from motif.agent.sdk import Context, RuntimeClosed
+from motif.agent.sdk import Context, RuntimeClosed, SdkError
 
 
 async def test_app_drain_waits_for_the_run_in_progress_and_refuses_new_ones() -> None:
@@ -146,3 +146,19 @@ async def test_closing_a_built_app_refuses_further_runs() -> None:
     await app.aclose()
     with pytest.raises(RuntimeClosed):
         await app.arun("hello")
+
+
+def test_synchronous_runs_share_one_loop_and_close_ends_it() -> None:
+    app = App.development(audit=None, trace=None, banner=False, summary=False)
+
+    @app.agent
+    async def loop_id(ctx: Context) -> int:
+        return id(asyncio.get_running_loop())
+
+    assert app.run("loop_id") == app.run("loop_id")
+    with pytest.raises(SdkError, match="close it with close"):
+        asyncio.run(app.aclose())
+    app.close()
+    assert app.closed
+    with pytest.raises(RuntimeClosed):
+        app.run("loop_id")

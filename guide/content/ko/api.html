@@ -10,7 +10,7 @@ await app.arun(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) 
 <tr><th scope="row"><code>principal</code></th><td><code>PrincipalContext</code></td><td>로컬 기본 주체</td><td>SECURE에서는 <a href="#production/principals">인증된 요청 신원</a>을 명시적으로 전달해야 합니다.</td></tr>
 <tr><th scope="row"><code>**kwargs</code></th><td><code>Any</code></td><td>엔트리에 따라 다름</td><td>엔트리 함수에 그대로 전달할 입력. 예를 들어 <code>topic="refunds"</code>.</td></tr>
 </tbody></table>
-<p>엔트리 함수의 값을 반환합니다. 등록되지 않은 이름이나 중첩 App 실행에는 <code>SdkError</code>가 발생합니다. 이벤트 루프에서는 <code>await app.arun(...)</code>을 사용하세요. 첫 런타임 접근 전에 모델, 에이전트, 검사를 등록합니다.</p>
+<p>엔트리 함수의 값을 반환합니다. 등록되지 않은 이름이나 중첩 App 실행에는 <code>SdkError</code>가 발생합니다. 이벤트 루프에서는 <code>await app.arun(...)</code>을 사용하세요. <code>app.run</code>은 App이 소유한 이벤트 루프 하나에서 모든 동기 실행을 돌리므로, 동기로 실행했다면 <code>app.close()</code>로 닫습니다. 그 뒤에는 <code>await app.aclose()</code>를 쓸 수 없습니다. <code>OutputGate.check</code>와 <code>gate.close()</code>도 같습니다. 첫 런타임 접근 전에 모델, 에이전트, 검사를 등록합니다.</p>
 <h3 id="runtime-run">Runtime.run</h3>
 <pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime
 async with runtime.run(&quot;request-42&quot;, closing_seconds=30.0) as ctx:

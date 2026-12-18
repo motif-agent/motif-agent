@@ -660,3 +660,32 @@ def test_an_output_gate_checked_on_new_event_loops_keeps_working() -> None:
 def test_the_in_flight_bound_must_be_positive() -> None:
     with pytest.raises(SdkError, match="max_verifications_in_flight"):
         RuntimeLimits(max_verifications_in_flight=0)
+
+
+class SlowJudge(Judge):
+    async def __call__(self, content: bytes, operation: Operation) -> bytes:
+        await asyncio.sleep(0.02)
+        return json.dumps({"verdict": "pass"}).encode()
+
+
+def test_verifications_on_different_event_loops_share_the_runtime_bound() -> None:
+    verifiers = [judged(i) for i in range(3)]
+    runtime = bounded_runtime(
+        verifiers, SlowJudge(), 1, require=[v.dimension_id for v in verifiers]
+    )
+    decisions: list[ReleaseDecision] = []
+
+    async def one(name: str) -> None:
+        async with runtime.run(name) as ctx:
+            decisions.append((await ctx.release({"answer": name})).decision)
+
+    threads = [
+        threading.Thread(target=asyncio.run, args=(one(f"loop-{index}"),)) for index in range(3)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(10)
+    assert decisions == [ReleaseDecision.RELEASE] * 3
+    assert services_of(runtime).verification_slots.peak == 1
+    assert services_of(runtime).verification_slots.in_flight == 0

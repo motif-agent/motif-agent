@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Callable, Coroutine, Sequence
 from contextlib import asynccontextmanager
 from typing import Any, cast
 
-from motif.agent.platform.loops import PerLoop
+from motif.agent.platform.loops import SharedSemaphore
 from motif.agent.sdk.errors import SdkError
 
 MODULE = "sdk/execution/parallel.py"
@@ -133,14 +133,14 @@ class SharedSlots:
         self.in_flight = 0
         self.peak = 0
         self._lock = threading.Lock()
-        self._slots = PerLoop(lambda: asyncio.Semaphore(limit))
+        self._slots = SharedSemaphore(limit)
 
     @asynccontextmanager
     async def held(self) -> AsyncIterator[None]:
         if _HOLDING_SLOT.get():
             yield
             return
-        async with self._slots.get():
+        async with self._slots.held():
             token = _HOLDING_SLOT.set(True)
             self._count(1)
             try:

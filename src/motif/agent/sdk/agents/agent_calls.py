@@ -77,6 +77,7 @@ async def enter_agent(
         stack=(*frame.invocation.stack, node_id),
         calls_agents=calls_agents,
         delegates_to=delegates_to,
+        held=frame.invocation.held,
     )
 
 

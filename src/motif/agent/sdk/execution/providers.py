@@ -1,10 +1,14 @@
 from collections.abc import Sequence
 from types import MappingProxyType
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from motif.agent.kernel.checks import is_nonempty_text
 from motif.agent.kernel.effects.outcome import MediatedContext
 from motif.agent.sdk.errors import SdkError
+from motif.agent.sdk.execution.frame import frame_of
+
+if TYPE_CHECKING:
+    from motif.agent.sdk.execution.context import Context
 
 MODULE = "sdk/execution/providers.py"
 
@@ -79,4 +83,13 @@ async def _close_all(closables: Any) -> None:
         raise failures[0]
 
 
-__all__ = ["HttpProvider", "ProviderClients"]
+def run_clients(context: "Context") -> ProviderClients:
+    """The provider clients of the runtime that started the run of ``context``."""
+    return frame_of(context).services.providers
+
+
+def require_run_active(context: "Context") -> None:
+    frame_of(context).require_active()
+
+
+__all__ = ["HttpProvider", "ProviderClients", "require_run_active", "run_clients"]

@@ -26,7 +26,8 @@
 | `kernel` | 같은 입력에 같은 결과를 내는 판정: 권한, 레이블 결합, 영수증 대체, 송출, 효과 상태 전이, 정책 합성, 감사 이벤트 값 | 현재 시각 조회, 원장 갱신, 감사 저장, 잠금, 외부 호출, asyncio |
 | `ports` | 저장소·감사·검증 호출·도구 실행의 Protocol. 기본 계약과 선택 기능 Protocol을 나눔 | 구현 |
 | `adapters` | 포트 구현(메모리, 파일, Postgres, SQLite, HTTP, MCP, OTel, 모델 SDK 브리지) | 판정 |
-| `_internal/runtime` | `Runtime`, `Run`(합성: 식별, 수명, 송출 원장, 효과 디스패처, 감사 세션), 불변 `Scope`, 공개 파사드 `Context` | 판정, 구체 어댑터 |
+| `_internal/runtime` | sdk에 기대지 않는 실행 엔진: 중재 `Kernel`, 승인 원장, 영수증 권한, `ReleaseGate`, 정책 홀더, 실행 식별·수명주기, 효과 디스패치 | 판정, 구체 어댑터 |
+| `sdk/execution` | 감사 발행·보안 조립·검증과 엮이는 실행: `Runtime`, 실행 하나의 합성 `RunScope`(식별, 수명, 송출 원장 `ReleaseLedger`, 효과 ID, 감사 세션 `RunAudit`), 바뀌지 않는 범위 `Frame`(호출 사이 공유 상태는 `InvocationScope`에 둠), 공개 파사드 `Context` | `frame_of`·`derived`·`services_of`를 실행 엔진(`sdk/execution`, `sdk/agents`, `sdk/release`) 밖에 내주기(`STR108`) |
 | `sdk/execution/assembly.py` | frozen `RuntimeConfig`(`sdk/execution/config.py`)를 받아 실행 엔진을 만들고 연결하는 유일한 지점. 엔진 사이의 연결(`bind`)과 사용자가 가진 `PolicyHolder`에 대한 구독(`attach`)도 여기서만 함 | 조립 밖에서의 엔진 생성(`STR107`) |
 | `blocks`, `recipes`, `app`, `cli`, `testing` | 공개 API만 쓰는 사용자 쪽 코드 | `_internal` import |
 

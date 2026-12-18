@@ -479,6 +479,27 @@ def wiring_outside_assembly(path: Path, module: str, tree: ast.Module) -> Iterat
             )
 
 
+ENGINE_ACCESS = frozenset({"derived", "frame_of", "services_of"})
+ENGINE_PACKAGES = ("sdk/execution/", "sdk/agents/", "sdk/release/")
+
+
+def engine_access_outside(path: Path, module: str, tree: ast.Module) -> Iterator[Finding]:
+    if module.startswith(ENGINE_PACKAGES):
+        return
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name in ENGINE_ACCESS:
+                    yield Finding(
+                        path,
+                        node.lineno,
+                        "STR108",
+                        f"imports {alias.name}; only the run engine "
+                        f"({', '.join(ENGINE_PACKAGES)}) reads a context's frame or "
+                        "a runtime's services",
+                    )
+
+
 def problems() -> list[str]:
     found: list[Finding] = []
     core: dict[str, ast.Module] = {}
@@ -489,6 +510,7 @@ def problems() -> list[str]:
             core[module] = tree
             found += module_state(path, module, tree)
             found += wiring_outside_assembly(path, module, tree)
+            found += engine_access_outside(path, module, tree)
     found += private_access(core)
     found += duplicate_classes(core)
     found += shared_function_names(core)
@@ -574,6 +596,12 @@ RULES = (
         "실행 엔진(`WIRED_CLASSES`: `Kernel`, `ReleaseGate`, `ManagedEffect`, `AuditEmitter` 등)을 "
         "조립 모듈(`sdk/execution/assembly.py`, `sdk/execution/wiring.py`) 밖에서 만듦",
     ),
+    Rule(
+        "STR108",
+        "코어 `src/motif/agent`",
+        "실행 엔진(`sdk/execution/`, `sdk/agents/`, `sdk/release/`) 밖의 모듈이 `frame_of`, "
+        "`derived`, `services_of`를 import함",
+    ),
 )
 
 
@@ -592,7 +620,7 @@ def main(argv: list[str] | None = None) -> int:
     if not failures:
         print(
             "ok  private names, module state, sync/async pairs, class and function names, "
-            "test clocks, engines built only in assembly"
+            "test clocks, engines built only in assembly, frames read only by the engine"
         )
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)

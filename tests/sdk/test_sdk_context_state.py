@@ -65,8 +65,8 @@ async def test_entering_an_invocation_gives_fresh_invocation_state() -> None:
         frame = frame_of(ctx)
         child = frame.enter_invocation()
         assert child.invocation is not frame.invocation
-        assert child.receipts == frame.receipts
-        assert child.receipts is not frame.receipts
+        assert child.invocation.held == frame.invocation.held
+        assert child.invocation.held is not frame.invocation.held
 
 
 @pytest.mark.parametrize("name", [n for n in DERIVATIONS if n != "enter_invocation"])
@@ -76,7 +76,6 @@ async def test_other_derivations_share_the_invocation_state(name: str) -> None:
         frame = frame_of(ctx)
         child = DERIVATIONS[name](frame)
         assert child.invocation is frame.invocation
-        assert child.receipts is frame.receipts
 
 
 seen: list[Context] = []

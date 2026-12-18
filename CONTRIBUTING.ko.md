@@ -804,6 +804,7 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | `STR105` | `tests`, 팩 `tests` | `time.sleep(...)`이나 `asyncio.sleep(...)`을 0이 아닌 값으로 부름. `REAL_TIME_TESTS`에 이유와 함께 적은 파일은 통과. 목록의 파일에 그런 대기가 더 없으면 목록에서 빼라고 실패 |
 | `STR106` | 코어 `src/motif/agent` | 한 모듈이 `__all__`이나 그 패키지의 `__all__`로 내보내는 공개 함수 이름을 다른 모듈이 모듈 최상단 공개 함수로 또 정의함. 내보내지 않는 모듈 안 도우미끼리 이름이 같은 것은 검사하지 않음. `SHARED_FUNCTION_NAMES`에 이유와 함께 적은 이름은 통과 |
 | `STR107` | 코어 `src/motif/agent` | 실행 엔진(`WIRED_CLASSES`: `Kernel`, `ReleaseGate`, `ManagedEffect`, `AuditEmitter` 등)을 조립 모듈(`sdk/execution/assembly.py`, `sdk/execution/wiring.py`) 밖에서 만듦 |
+| `STR108` | 코어 `src/motif/agent` | 실행 엔진(`sdk/execution/`, `sdk/agents/`, `sdk/release/`) 밖의 모듈이 `frame_of`, `derived`, `services_of`를 import함 |
 
 ### 14.8 `scripts/check_wording.py`
 

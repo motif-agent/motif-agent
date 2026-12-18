@@ -335,7 +335,7 @@ class RuntimeServices:
         """Retire the run, or keep it suspended when its end went unrecorded, and drop its state."""
         frame.run.lifecycle.end(recorded=recorded)
         self._runs.end(frame.run.key, recorded=recorded)
-        frame.receipts.clear()
+        frame.invocation.held.clear()
         frame.run.releases.last = None
 
     async def drain_run(

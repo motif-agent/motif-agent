@@ -215,6 +215,10 @@
 - 설정만으로 판단할 수 있는 보안 검사(면제, 위임, 재생 방지, 상태 내구성, 감사 키 길이)를 `validate_settings`로 나눠 `App.secure`가 앱을 만들 때 돌립니다. 금지된 옵션이 첫 실행이 아니라 앱을 만들 때 실패합니다. 런타임은 여전히 모든 검사를 돌립니다.
 - CI 의존성 감사의 orjson 예외(PYSEC-2026-4403~4406, #26)를 없앴습니다. `langsmith` 0.17.0이 orjson 대신 Trail of Bits의 `meteorjson` 포크를 쓰므로 잠금 파일에 orjson이 없습니다.
 
+- 위임 증명의 재사용 방지 장부가 거절한 이유를 그대로 남깁니다. 상태 저장 실패는 `delegation_replay_state_failed`, 시계 역행은 `delegation_replay_clock_regressed`, 인코딩할 수 없는 키는 `delegation_replay_unencodable`입니다. 전에는 모두 `delegation_replayed`(재사용 공격)로 감사에 남았습니다.
+- 환경 증거의 발급 시각이 현재보다 뒤면 `evidence_not_yet_valid`로 거부합니다. 전에는 만료 시각만 보았습니다.
+- 상태만 보고 효과의 확실성을 정할 때(`recorded_certainty`, 효과 예외의 `certainty`·`retry_safe`) 그 상태로 끝나는 모든 이력이 같은 답을 내는 경우에만 답하고 나머지는 `unknown`입니다. `authorized`, `dispatched`, `abandoned`가 `unknown`이 되어, 디스패치 뒤에 버려진 효과를 재시도 안전으로 안내하지 않습니다.
+
 ### 공개와 권한
 
 - 판정하지 못한(`unknown`) 영수증의 진단도 공개 결과에 실립니다. 검증기가 예외를 내면 `abstain`(또는 사람 검토) 결과의 `diagnostics`에 `verifier_error`와 검증기 id, 예외 타입이 남습니다. 전에는 `fail` 영수증의 진단만 실려, 검증기가 죽어 보류된 이유를 로그에서만 볼 수 있었습니다.

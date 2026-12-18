@@ -123,9 +123,11 @@ def _required_text(record: Mapping[str, Any], name: str) -> str:
 
 
 def audit_event_from_record(record: Mapping[str, Any]) -> AuditEvent:
+    event_text = _required_text(record, "event_type")
+    timestamp_text = _required_text(record, "timestamp")
     try:
-        event_type = AuditEventType(_required_text(record, "event_type"))
-        timestamp = datetime.fromisoformat(_required_text(record, "timestamp"))
+        event_type = AuditEventType(event_text)
+        timestamp = datetime.fromisoformat(timestamp_text)
     except ValueError as error:
         raise AuditRecordInvalid(f"{MODULE}: record: {error}") from error
     attributes = record.get("attributes", {})

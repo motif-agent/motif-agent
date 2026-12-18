@@ -2,14 +2,13 @@ import copy
 import logging
 from collections.abc import Mapping
 from contextlib import AbstractContextManager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Self
 
 from motif.agent.kernel.audit import AuditEventType
 from motif.agent.kernel.effects.ids import EffectIds
 from motif.agent.kernel.operation import MediationDenied, Operation, Route
-from motif.agent.kernel.receipts import Receipt
 from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
 from motif.agent.sdk.audit.emitter import RUN_IDENTITY_ATTRIBUTE, AuditWriteFailed
 from motif.agent.sdk.audit.observation import ResultKind, ResultObservation
@@ -34,7 +33,7 @@ NO_JOURNAL_IDS: Mapping[str, str] = MappingProxyType({})
 # - "run": one object for the whole run; every derivation shares it. State the run owns
 #   goes in RunScope, not in a new field.
 # - "invocation": shared within an agent invocation; enter_invocation gives the child
-#   a fresh InvocationScope and a copy of the receipts list.
+#   a fresh InvocationScope that starts with a copy of the held receipts.
 # - "scope": an immutable value (or a block's own annotations dict) that a derivation
 #   may replace on the child; the parent never sees the change.
 STATE_LIFETIMES: Mapping[str, str] = MappingProxyType(
@@ -43,7 +42,6 @@ STATE_LIFETIMES: Mapping[str, str] = MappingProxyType(
         "run": "run",
         "journal_ids": "run",
         "invocation": "invocation",
-        "receipts": "invocation",
         "isolated": "invocation",
         "nested": "invocation",
         "scope_operation_id": "scope",
@@ -63,7 +61,6 @@ class Frame:
     services: "RuntimeServices"
     run: RunScope
     invocation: InvocationScope
-    receipts: list[Receipt] = field(default_factory=list)
     journal_ids: Mapping[str, str] = NO_JOURNAL_IDS
     isolated: bool = False
     nested: bool = False
@@ -100,8 +97,8 @@ class Frame:
         return self._replaced(
             nested=isolated and self.isolated,
             isolated=isolated,
-            invocation=scope or InvocationScope.opened(self.services.max_release_records),
-            receipts=list(self.receipts),
+            invocation=scope
+            or InvocationScope.opened(self.services.max_release_records, held=self.invocation.held),
         )
 
     def within(self, calls: frozenset[Route] | None) -> Self:

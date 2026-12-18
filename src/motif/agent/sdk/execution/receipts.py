@@ -153,7 +153,7 @@ async def _issue_receipts(
 
 def _remember_receipt(frame: Frame, receipt: Receipt) -> None:
     services = frame.services
-    held = frame.receipts
+    held = frame.invocation.held
     kept: list[Receipt] = []
     for earlier in held:
         if _is_superseded(frame, earlier, receipt):
@@ -176,7 +176,7 @@ def _supersede_stale(frame: Frame, receipt: Receipt) -> None:
 
 
 def _own_receipts(frame: Frame, subject_digest: str) -> list[Receipt]:
-    return [r for r in frame.receipts if r.subject_digest == subject_digest]
+    return [r for r in frame.invocation.held if r.subject_digest == subject_digest]
 
 
 def _adopted_receipts(frame: Frame, subject_digest: str) -> list[Receipt]:

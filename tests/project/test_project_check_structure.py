@@ -222,3 +222,11 @@ def test_engines_are_built_only_in_assembly() -> None:
         checker.ROOT / "x.py", "sdk/execution/assembly.py", source
     )
     assert list(inside) == []
+
+
+def test_only_the_run_engine_reads_frames() -> None:
+    source = ast.parse("from motif.agent.sdk.execution.frame import frame_of, Frame\n")
+    outside = list(checker.engine_access_outside(checker.ROOT / "x.py", "bridge/http.py", source))
+    assert [finding.code for finding in outside] == ["STR108"]
+    inside = checker.engine_access_outside(checker.ROOT / "x.py", "sdk/agents/x.py", source)
+    assert list(inside) == []

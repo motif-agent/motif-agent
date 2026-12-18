@@ -232,6 +232,7 @@
 
 ### 실행과 종료
 
+- 컨텍스트의 `Frame`은 바뀌는 목록을 갖지 않습니다. 호출 안에서 쥔 영수증은 `InvocationScope.held`에 두고, 에이전트 호출에 들어갈 때 복사합니다. 실행 엔진(`sdk/execution`, `sdk/agents`, `sdk/release`) 밖의 코드는 `frame_of`·`derived`·`services_of`를 쓰지 않습니다(`scripts/check_structure.py` `STR108`). HTTP 브리지는 `run_clients`·`require_run_active`(`sdk/execution/providers.py`)로 실행의 제공자를 읽습니다.
 - 런타임은 고정된 `RuntimeConfig`(`sdk/execution/config.py`) 하나에서 만들어집니다. `Runtime.local`은 인자를 이 값으로 묶어 `assemble_runtime`(`sdk/execution/assembly.py`)에 넘기고, 실행 엔진(`Kernel`, `ReleaseGate`, `ManagedEffect`, `AuditEmitter` 등)은 조립 모듈에서만 만듭니다(`scripts/check_structure.py` `STR107`). 넘긴 목록과 사전은 복사해 두므로 만든 뒤 원본을 바꿔도 런타임에 닿지 않습니다.
 - `motif.agent.sdk.testing.running()`은 연 런타임을 끝에서 닫습니다. `OutputGate`는 `aclose()`와 `async with`를 가지며, 스스로 만든 런타임만 닫고 `runtime=`으로 받은 런타임은 그대로 둡니다. `Runtime.development`와 `runtime=` 없는 `OutputGate`는 보안 설정·정책 층·등록부를 한 함수에서 만듭니다.
 - `App.run`과 `OutputGate.check`는 호출마다 새 이벤트 루프를 만들지 않고, 객체가 소유한 루프 하나(전용 스레드)에서 모든 동기 호출을 돌립니다. 여러 스레드가 같은 객체를 동시에 불러도 같은 루프를 씁니다. 동기로 쓴 객체는 `app.close()`·`gate.close()`로 닫고, 그 뒤 다른 루프에서 `aclose()`를 부르면 `SdkError`입니다(ADR 0008).

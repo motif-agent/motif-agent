@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Self
@@ -99,6 +100,7 @@ class InvocationScope:
     adopted: ReceiptShelf = field(default_factory=ReceiptShelf)
     stale: ReceiptShelf = field(default_factory=ReceiptShelf)
     releases: ReleaseLedger = field(kw_only=True)
+    held: list[Receipt] = field(default_factory=list, kw_only=True)
 
     @classmethod
     def opened(
@@ -108,12 +110,14 @@ class InvocationScope:
         stack: tuple[str, ...] = (),
         calls_agents: frozenset[str] | None = None,
         delegates_to: frozenset[str] | None = None,
+        held: Sequence[Receipt] = (),
     ) -> Self:
         return cls(
             stack=stack,
             calls_agents=calls_agents,
             delegates_to=delegates_to,
             releases=ReleaseLedger(max_release_records),
+            held=list(held),
         )
 
 

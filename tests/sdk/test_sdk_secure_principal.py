@@ -139,7 +139,7 @@ async def test_a_new_policy_bundle_reverifies_instead_of_trusting_older_receipts
     now = datetime.now(UTC)
     async with runtime.run("r1", TEST_PRINCIPAL) as ctx:
         await ctx.verify(GROUNDED, {"a": 1})
-        first = frame_of(ctx).receipts[-1]
+        first = frame_of(ctx).invocation.held[-1]
         holder.offer(
             seal(
                 HmacSigner(BUNDLE_KEY),

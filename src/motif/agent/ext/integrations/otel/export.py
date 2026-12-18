@@ -4,9 +4,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from motif.agent.core.digest import strict_json
 from motif.agent.ext.fileio import append_owned
 from motif.agent.ext.integrations.otel.loader import load_sdk
+from motif.agent.kernel.digest import strict_json
 
 if TYPE_CHECKING:
     from opentelemetry.sdk.trace import ReadableSpan

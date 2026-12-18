@@ -100,23 +100,27 @@ LAYERS = {
 MONEY = frozenset({"motif.agent.contracts.Money", "motif.agent.contracts.money.Money"})
 LAYER_RULE = "a pack imports only lower-layer packs that its pyproject lists in [tool.motif] packs"
 CORE_LAYERS = {
-    "core": 0,
-    "contracts": 1,
-    "sdk": 1,
-    "blocks": 2,
-    "bridge": 2,
-    "ext": 2,
-    "devtools": 3,
-    "recipes": 3,
-    "app": 4,
-    "cli": 5,
+    "kernel": 0,
+    "ports": 1,
+    "adapters": 2,
+    "_internal": 3,
+    "contracts": 4,
+    "sdk": 4,
+    "blocks": 5,
+    "bridge": 5,
+    "ext": 5,
+    "devtools": 6,
+    "recipes": 6,
+    "app": 7,
+    "cli": 8,
 }
 # Why: motif.agent lends the names of motif.agent.app (App, Pack, ...) lazily, so importing a
 # name from the package itself reaches the app part.
 PACKAGE_NAMES_PART = "app"
 CORE_LAYER_RULE = (
     "a part of motif.agent imports only lower parts: "
-    "core < contracts, sdk < blocks, bridge, ext < devtools, recipes < app < cli"
+    "kernel < ports < adapters < _internal < contracts, sdk < blocks, bridge, ext "
+    "< devtools, recipes < app < cli"
 )
 SCRIPT = re.compile(
     "["
@@ -441,6 +445,57 @@ def imported_part(name: str) -> str | None:
     return PACKAGE_NAMES_PART
 
 
+PURE_PARTS = frozenset({"kernel", "ports"})
+IMPURE_STDLIB = frozenset(
+    {
+        "asyncio",
+        "concurrent",
+        "contextvars",
+        "inspect",
+        "io",
+        "logging",
+        "multiprocessing",
+        "os",
+        "pathlib",
+        "queue",
+        "random",
+        "secrets",
+        "shutil",
+        "signal",
+        "socket",
+        "sqlite3",
+        "subprocess",
+        "sys",
+        "tempfile",
+        "threading",
+        "time",
+        "uuid",
+        "weakref",
+    }
+)
+PURE_RULE = "kernel and ports hold values and decisions: no clock, I/O, locks, threads or asyncio"
+RUNTIME_PACKAGE = "motif.agent._internal.runtime"
+ADAPTERS_PACKAGE = "motif.agent.adapters"
+RUNTIME_RULE = "the runtime reaches adapters only through ports; assembly wires the concrete ones"
+
+
+def purity_problems(path: Path, module: ast.Module) -> Iterator[str]:
+    part = part_of(path)
+    if part in PURE_PARTS:
+        for line, name, how in imported(module):
+            if name.split(".")[0] in IMPURE_STDLIB:
+                yield f"{relative(path)}:{line}: {part} imports {name}{how}; {PURE_RULE}"
+        for node in ast.walk(module):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                if node.func.id == "open":
+                    yield f"{relative(path)}:{node.lineno}: {part} calls open; {PURE_RULE}"
+    dotted = ".".join(("motif", *path.relative_to(SOURCE).with_suffix("").parts))
+    if dotted.startswith(RUNTIME_PACKAGE + ".") or dotted == RUNTIME_PACKAGE:
+        for line, name, how in imported(module):
+            if name == ADAPTERS_PACKAGE or name.startswith(ADAPTERS_PACKAGE + "."):
+                yield f"{relative(path)}:{line}: the runtime imports {name}{how}; {RUNTIME_RULE}"
+
+
 def layer_problems(path: Path, module: ast.Module, used: set[tuple[str, str]]) -> Iterator[str]:
     part = part_of(path)
     if part is None:
@@ -624,6 +679,7 @@ def problems() -> list[str]:
     for path, module in modules(CORE):
         found += import_problems(path, module, None)
         found += layer_problems(path, module, upward)
+        found += purity_problems(path, module)
         found += relative_problems(path, module)
         unread = list(run_time_problems(path, module))
         if relative(path) in ALLOWED_RUN_TIME:
@@ -786,6 +842,17 @@ RULES = (
         "모든 예외 목록",
         "대상이 사라졌거나 더는 필요 없음",
     ),
+    Rule(
+        "BND118",
+        "`kernel`, `ports`",
+        "시각·I/O·잠금·스레드·asyncio를 쓰는 표준 라이브러리(`IMPURE_STDLIB`)를 import하거나 "
+        "내장 `open`을 씀",
+    ),
+    Rule(
+        "BND119",
+        "`_internal/runtime`",
+        "`motif.agent.adapters`를 import함. 구체 구현은 조립 지점이 `ports`로 넘김",
+    ),
 )
 
 
@@ -809,6 +876,7 @@ def main(argv: list[str] | None = None) -> int:
         print("ok  core tests import no pack; packs import only lower layers they depend on")
         print("ok  packs import the core only from its Public and Extension modules and app.pack")
         print("ok  each part of motif.agent imports only lower parts")
+        print("ok  kernel and ports stay pure; the runtime imports no adapter")
         print("ok  packs outside the integration group declare key_scope='call', import no I/O")
         print("ok  imports are absolute, and each run-time import names its module")
         for where, allowed in {**ALLOWED, **ALLOWED_TESTS, **ALLOWED_RUN_TIME}.items():

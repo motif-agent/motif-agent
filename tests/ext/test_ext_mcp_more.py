@@ -11,8 +11,6 @@ from typing import Any
 import pytest
 from mcp.types import TextContent
 
-from motif.agent.core.effects.errors import DefinitelyNotExecuted
-from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.ext.integrations.mcp import (
     MAX_LIST_PAGES,
     CacheMode,
@@ -23,6 +21,8 @@ from motif.agent.ext.integrations.mcp import (
     mcp_tools,
     mcp_toolset,
 )
+from motif.agent.kernel.effects.errors import DefinitelyNotExecuted
+from motif.agent.kernel.permission_value import Permission
 
 ADD_SCHEMA: dict[str, Any] = {
     "type": "object",

@@ -25,9 +25,9 @@ from motif.agent.bridge.mediation import (
     require_limit,
     url_origin,
 )
-from motif.agent.core.checks import require_nonempty_text
-from motif.agent.core.effects.outcome import MediatedContext
-from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
+from motif.agent.kernel.checks import require_nonempty_text
+from motif.agent.kernel.effects.outcome import MediatedContext
+from motif.agent.kernel.operation import Adapter, Operation, OperationKind, Route
 from motif.agent.sdk.errors import install_hint
 
 MODULE = "bridge/bedrock_boto.py"

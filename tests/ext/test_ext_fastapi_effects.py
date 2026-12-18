@@ -10,11 +10,11 @@ from fastapi import Depends, FastAPI, Request
 
 from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, secure_kwargs
 from motif.agent import App
-from motif.agent.core.audit import AuditEvent
-from motif.agent.core.effects.errors import JournalUnavailable
-from motif.agent.core.mediation.permission_value import Permission
-from motif.agent.core.mediation.principal import PrincipalContext
 from motif.agent.ext.integrations.fastapi import install, motif_context
+from motif.agent.kernel.audit import AuditEvent
+from motif.agent.kernel.effects.errors import JournalUnavailable
+from motif.agent.kernel.permission_value import Permission
+from motif.agent.kernel.principal import PrincipalContext
 from motif.agent.sdk import Context, Runtime
 
 

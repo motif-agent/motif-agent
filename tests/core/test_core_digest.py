@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.digest import (
+from motif.agent.kernel.digest import (
     MAX_JSON_DEPTH,
     MAX_OBJECT_STARTS,
     JsonRefused,
@@ -39,13 +39,13 @@ def test_values_with_string_keys_only_are_snapshotted_canonically() -> None:
     ],
 )
 def test_exact_json_refuses_values_a_reader_could_take_two_ways(content: str, problem: str) -> None:
-    with pytest.raises(UnverifiableValue, match=f"core/digest.py: json: {problem}"):
+    with pytest.raises(UnverifiableValue, match=f"kernel/digest.py: json: {problem}"):
         exact_json(content)
 
 
 @pytest.mark.parametrize("content", [b"{not json", b"\xff\xfe[]", "", "[1,]"])
 def test_exact_json_refuses_malformed_content_as_unverifiable(content: bytes | str) -> None:
-    with pytest.raises(UnverifiableValue, match=r"^core/digest.py: exact_json: not UTF-8 JSON: "):
+    with pytest.raises(UnverifiableValue, match=r"^kernel/digest.py: exact_json: not UTF-8 JSON: "):
         exact_json(content)
 
 
@@ -59,7 +59,7 @@ def test_exact_json_refuses_malformed_content_as_unverifiable(content: bytes | s
     ],
 )
 def test_json_copy_refuses_keys_that_are_not_strings(value: Any, path: str) -> None:
-    with pytest.raises(UnverifiableValue, match=f"^core/digest.py: {path}$"):
+    with pytest.raises(UnverifiableValue, match=f"^kernel/digest.py: {path}$"):
         json_copy(value)
 
 
@@ -146,7 +146,7 @@ def test_a_float_literal_that_would_change_names_its_digit_count() -> None:
     with pytest.raises(
         UnverifiableValue,
         match=(
-            r"^core/digest.py: exact_json: a number literal with 20 digits cannot be held "
+            r"^kernel/digest.py: exact_json: a number literal with 20 digits cannot be held "
             r"exactly as a float, so decoding it would silently change the value; send the "
             r"amount as a string \(for example a Decimal rendered with str\) instead$"
         ),
@@ -185,7 +185,7 @@ def test_a_snapshot_is_built_only_from_content_and_its_own_digest() -> None:
     content = b'{"a":[1,null]}'
     assert Snapshot(content, digest_of_bytes(content)).value == {"a": [1, None]}
     with pytest.raises(
-        UnverifiableValue, match=r"^core/digest.py: snapshot: digest does not match content$"
+        UnverifiableValue, match=r"^kernel/digest.py: snapshot: digest does not match content$"
     ):
         Snapshot(content, digest_of_bytes(b"{}"))
 
@@ -194,7 +194,7 @@ def test_a_repeated_key_is_refused_with_the_whole_reason() -> None:
     with pytest.raises(
         JsonRefused,
         match=(
-            r"^core/digest.py: json: the key 'a' appears twice, so the value depends on "
+            r"^kernel/digest.py: json: the key 'a' appears twice, so the value depends on "
             r"which copy a reader keeps; send each key once$"
         ),
     ):
@@ -219,7 +219,7 @@ def test_a_recursion_error_while_reading_is_refused(monkeypatch: pytest.MonkeyPa
         raise RecursionError
 
     monkeypatch.setattr(json, "loads", recursing)
-    with pytest.raises(JsonRefused, match=r"^core/digest.py: json: nested too deeply$"):
+    with pytest.raises(JsonRefused, match=r"^kernel/digest.py: json: nested too deeply$"):
         strict_json("[]")
 
 
@@ -235,6 +235,6 @@ def test_json_object_in_tries_the_very_next_brace() -> None:
 def test_a_value_json_cannot_write_is_refused_with_the_reason() -> None:
     with pytest.raises(
         UnverifiableValue,
-        match=r"^core/digest.py: value: Object of type set is not JSON serializable$",
+        match=r"^kernel/digest.py: value: Object of type set is not JSON serializable$",
     ):
         snapshot_of({"a": {1}})

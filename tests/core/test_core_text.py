@@ -1,6 +1,6 @@
 import pytest
 
-from motif.agent.core.text import TRUNCATION_MARK, shortened
+from motif.agent.kernel.text import TRUNCATION_MARK, shortened
 
 
 @pytest.mark.parametrize(

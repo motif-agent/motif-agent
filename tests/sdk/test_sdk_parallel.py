@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.audit import AuditEventType
+from motif.agent.kernel.audit import AuditEventType
 from motif.agent.sdk import Context, RunNotActive, Runtime, SdkError, agent
 from multi_agent_support import Recorded, echo
 from waiting import park, run_ready_tasks, until

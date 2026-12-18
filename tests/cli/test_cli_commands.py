@@ -12,12 +12,12 @@ import pytest
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
 from golden import assert_golden
+from motif.agent._internal.runtime.runs.ids import CountingIds, ids_from
 from motif.agent.cli import _viewer as cli_viewer
 from motif.agent.cli import run as cli
 from motif.agent.cli.commands import main
-from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
-from motif.agent.core.runs.ids import CountingIds, ids_from
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
+from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
 from motif.agent.sdk import Protection, Runtime, SecurityPosture
 from motif.viewer.schema import validate_manifest, validate_run_response
 from motif.viewer.server import RunCommand
@@ -45,7 +45,7 @@ import os
 from datetime import timedelta
 from typing import Any
 
-from motif.agent.core.mediation.labels import Destination, SecurityLabel
+from motif.agent.kernel.labels import Destination, SecurityLabel
 from motif.agent.devtools.app import AgentApp
 from motif.agent.ext.replay.recording import FileRecordVault, Recorder, RecordingLedger
 from motif.agent.sdk import (

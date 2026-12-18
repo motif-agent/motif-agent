@@ -13,7 +13,7 @@ from hypothesis import strategies as st
 
 from hypothesis_support import examples
 from motif.agent._surface import EXTENSION, PUBLIC
-from motif.agent.core.signing import HmacVerifier, SignatureVerifier, Signer
+from motif.agent.kernel.signing import HmacVerifier, SignatureVerifier, Signer
 from motif.agent.sdk import SdkError, register
 from motif.agent.sdk.security.signing import HmacSigner
 
@@ -25,12 +25,12 @@ BLANK_ALLOWED = {
     ("motif.agent.ext.storage.postgres.PostgresEffectJournal", "dsn"): (
         "an empty DSN connects with libpq's PG* environment defaults"
     ),
-    ("motif.agent.core.assurance.receipt.Receipt", "tag"): "an unsigned receipt has no tag yet",
+    ("motif.agent.kernel.receipts.Receipt", "tag"): "an unsigned receipt has no tag yet",
     (
-        "motif.agent.core.assurance.receipt.SealedReceiptSet",
+        "motif.agent.kernel.receipts.SealedReceiptSet",
         "tag",
     ): "an unsigned set has no tag yet",
-    ("motif.agent.core.policy.bundle.RelaxationApproval", "tag"): (
+    ("motif.agent.kernel.policy.bundle.RelaxationApproval", "tag"): (
         "an unsigned approval has no tag yet"
     ),
     ("motif.agent.ext.replay.recording.RecordingEntry", "model_id"): (
@@ -43,7 +43,7 @@ BLANK_ALLOWED = {
     ("motif.agent.ext.integrations.mcp.McpTool", "description"): (
         "MCP servers may list a tool without a description"
     ),
-    ("motif.agent.core.assurance.release.ReleaseResult", "reason"): (
+    ("motif.agent.kernel.release.ReleaseResult", "reason"): (
         "free text; a release needs no reason"
     ),
     ("motif.agent.sdk.release.gate.GateResult", "reason"): "free text; a release needs no reason",
@@ -51,10 +51,10 @@ BLANK_ALLOWED = {
         "free text; a released stream needs no reason"
     ),
     ("motif.agent.sdk.security.config.ProtectionState", "detail"): "free text about a protection",
-    ("motif.agent.core.mediation.principal.PrincipalContext", "tenant_id"): (
+    ("motif.agent.kernel.principal.PrincipalContext", "tenant_id"): (
         "the empty tenant id is the unspecified tenant"
     ),
-    ("motif.agent.core.mediation.principal.SignedDelegation", "tenant_id"): (
+    ("motif.agent.kernel.principal.SignedDelegation", "tenant_id"): (
         "the empty tenant id is the unspecified tenant"
     ),
 }
@@ -69,8 +69,7 @@ UNSAMPLED = {
     "motif.agent.ext.integrations.langchain.MediatedChatModel": "needs a live run context",
     "motif.agent.ext.integrations.mcp.McpToolset": "needs an MCP session",
     "motif.agent.ext.replay.recording.Recorder": "needs a vault and a recording log",
-    "motif.agent.core.digest.Snapshot": "its digest is computed from its content",
-    "motif.agent.core.assurance.receipt.ReceiptAuthority": "needs open runs from a runtime",
+    "motif.agent.kernel.digest.Snapshot": "its digest is computed from its content",
     "motif.agent.ext.trust.human_review.HumanReviewVerifier": "needs an approval ledger",
     "motif.agent.ext.trust.authoring.ApprovalIssuer": "needs an approval ledger",
     "motif.agent.sdk.security.signing.ReceiptIssuer": "needs an issuance ledger",
@@ -177,10 +176,10 @@ CONSTRUCTED = sorted(text_constructed(), key=lambda case: (case[0], case[2]))
 
 def test_the_probe_finds_the_classes_named_by_text() -> None:
     paths = {path for path, *_ in CONSTRUCTED}
-    assert "motif.agent.core.mediation.permission_value.Permission" in paths
-    assert "motif.agent.core.mediation.principal.PrincipalRef" in paths
+    assert "motif.agent.kernel.permission_value.Permission" in paths
+    assert "motif.agent.kernel.principal.PrincipalRef" in paths
     assert "motif.agent.sdk.execution._records.ExecutionRequest" in paths
-    assert "motif.agent.core.mediation.kernel.Operation" in paths
+    assert "motif.agent.kernel.operation.Operation" in paths
 
 
 def test_every_sampled_class_is_built_from_its_samples() -> None:

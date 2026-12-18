@@ -1,7 +1,7 @@
 from motif.agent.blocks.chunk.service import chunks_of, require_sizes
 from motif.agent.blocks.document.service import ParsedDocument
 from motif.agent.blocks.repository.search import Document
-from motif.agent.core.checks import require_nonempty_text
+from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/chunk/block.py"

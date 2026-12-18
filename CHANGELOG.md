@@ -130,13 +130,38 @@
 
 ### 모듈 경로 이동
 
+`motif.agent.core`를 없애고 네 부분으로 나눴습니다(ADR 0007). `kernel`은 시각·IO·잠금·asyncio 없이 값과 판단만 담고, `ports`는 바깥 구현이 맞추는 Protocol, `adapters`는 그 기본 구현, `_internal/runtime`은 상태를 가진 실행 엔진입니다. `scripts/check_boundary.py`가 `kernel < ports < adapters < _internal < contracts·sdk < …` 층을 검사합니다. Extension 등급은 `kernel`과 `ports`의 계약 모듈에만 있고 `_internal`은 Internal입니다.
+
+| 옛 경로 | 새 경로 |
+|---|---|
+| `core.checks`, `core.digest`, `core.values`, `core.text`, `core.signing` | `kernel.checks`, `kernel.digest`, `kernel.values`, `kernel.text`, `kernel.signing` |
+| `core.mediation.principal`, `permission`, `permission_value`, `reasons`, `environment` | `kernel.principal`, `kernel.permission`, `kernel.permission_value`, `kernel.reasons`, `kernel.environment` |
+| `core.assurance.evidence` / `core.assurance.registry` | `kernel.evidence` / `kernel.dimensions` |
+| `core.policy.bundle`, `codec`, `layers` | `kernel.policy.bundle`, `kernel.policy.codec`, `kernel.policy.layers` |
+| `core.policy.holder`의 `BundlePhase`, `BundleValidator`, `PolicyView`, `PolicyStateInvalid`, `RevocationNotDurable` / `PolicyVersionSink` / `PolicyHolder` | `kernel.policy.view` / `ports.policy` / `_internal.runtime.policy.holder`(`motif.agent.app`에서 그대로 가져옴) |
+| `core.effects.errors`, `ids`, `state` | `kernel.effects.errors`, `kernel.effects.ids`, `kernel.effects.state` |
+| `core.effects.journal`의 Protocol, `EffectMeta`, `JournalWrite`, `JournalTraits`, `journal_traits` / `require_legal_transition` / `EffectSlot`, `effect_slot` | `ports.journal` / `kernel.effects.transitions` / `_internal.runtime.effects.slot` |
+| `core.effects.outcome`의 `Transitions` / 나머지 | `_internal.runtime.effects.transitions` / `kernel.effects.outcome` |
+| `core.effects.memory` | `adapters.journal.memory` |
+| `core.effects`가 다시 내보내던 이름 | 정의한 모듈 (`core.effects` 패키지는 다시 내보내지 않음) |
+| `core.effects.managed`, `dispatch`, `access`, `registry` | `_internal.runtime.effects.*` |
+| `core.mediation.kernel`의 `Operation`, `Route`, `OperationKind`, `ExecutionMode`, `MediationDenied`, `DeniedBeforeDispatch`, `Adapter`, `Rule`, 가드 형식, `MODEL_ACTION`, `discard_pending` / `Kernel`, `Permit` | `kernel.operation` / `_internal.runtime.mediation` |
+| `core.mediation.labels`의 라벨 값과 서명 바이트 / `LabelTracker`, `LabelAuthority`, `DisclosureRule` | `kernel.labels` / `_internal.runtime.labels` |
+| `core.mediation.authorization` | `_internal.runtime.authorization` |
+| `core.assurance.receipt`의 영수증 값과 서명 바이트 / `Verifier`, `VerificationCalls`, `RevocationView`, `DiagnosticRecords`, `IssuanceLedger` / `ReceiptAuthority` | `kernel.receipts` / `ports.verification` / `_internal.runtime.receipts` |
+| `core.assurance.release`의 정책과 결과 값(`ReasonKind` 공개) / `ReleaseGate` | `kernel.release` / `_internal.runtime.release` |
+| `core.audit`의 이벤트와 기록 / 싱크·관찰자·추적 Protocol | `kernel.audit` / `ports.audit` |
+| `core.runs.clock`의 `Clock` / `wall_clock` | `kernel.clock` / `_internal.runtime.clock`(`motif.agent.sdk`에서도 그대로 가져옴) |
+| `core.runs.*`, `core.policy.rules` | `_internal.runtime.runs.*`, `_internal.runtime.policy.rules` |
+| `core.state_log`의 `StateLog` / 나머지 | `ports.state_log` / `_internal.runtime.state_log` |
+
 큰 모듈을 관심사별로 나눴습니다. 옛 경로는 남기지 않았으므로 아래 표의 이름은 새 경로에서 import합니다. `motif.agent.app`, `motif.agent.sdk` 같은 상위 진입점의 이름은 그대로입니다. 패키지로 나눈 `core.effects`와 `ext.integrations.otel`은 패키지에서 공개 이름을 내보내므로 `from motif.agent.core.effects import InMemoryJournal`, `from motif.agent.ext.integrations.otel import OtelBridge, observe, span_file_provider`는 전처럼 됩니다.
 
 | 옛 경로 | 새 경로 |
 |---|---|
-| `core.policy.bundle`의 `encode_bundle`, `decode_bundle`, `signed_bytes`, `relaxation_payload`, `layer_to_json`, `layer_from_json` | `core.policy.codec` |
-| `core.policy.bundle`의 `PolicyHolder`, `BundlePhase`, `BundleValidator`, `PolicyStateInvalid`, `RevocationNotDurable`, `PolicyVersionSink` | `core.policy.holder` |
-| `core.policy.bundle`의 `BundleRule`, `BundlePermissionRule` | `core.policy.rules` |
+| `core.policy.bundle`의 `encode_bundle`, `decode_bundle`, `signed_bytes`, `relaxation_payload`, `layer_to_json`, `layer_from_json` | `kernel.policy.codec` |
+| `core.policy.bundle`의 `PolicyHolder`, `BundlePhase`, `BundleValidator`, `PolicyStateInvalid`, `RevocationNotDurable`, `PolicyVersionSink` | 위 `core.policy.holder` 줄과 같음 |
+| `core.policy.bundle`의 `BundleRule`, `BundlePermissionRule` | `_internal.runtime.policy.rules` |
 | `ext.storage.persistence`의 `FileEffectJournal`, `encode_meta`, `decode_meta` | `ext.storage.journal` |
 | `ext.storage.persistence`의 `FileHeadAnchor`, `MonotonicCounter`, `StoredAnchor` | `ext.storage.anchor` |
 | `ext.storage.persistence`의 `checked_entry_fields`, `encode_entry`, `decode_entry` | `ext.storage.entries` |

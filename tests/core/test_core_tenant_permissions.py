@@ -5,17 +5,17 @@ import pytest
 
 from app_support import secure_kwargs
 from motif.agent import App
-from motif.agent.core.mediation.kernel import ExecutionMode, Operation, OperationKind
-from motif.agent.core.mediation.permission import (
+from motif.agent.kernel.operation import ExecutionMode, Operation, OperationKind
+from motif.agent.kernel.permission import (
     SHARED_TENANT,
     PermissionRule,
     ServicePurpose,
     StaticDirectory,
     isolates_tenants,
 )
-from motif.agent.core.mediation.permission_value import Permission
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
-from motif.agent.core.policy.layers import PolicyLayer, combine
+from motif.agent.kernel.permission_value import Permission
+from motif.agent.kernel.policy.layers import PolicyLayer, combine
+from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
 from motif.agent.sdk import Context
 from motif.agent.sdk.security.config import Protection
 

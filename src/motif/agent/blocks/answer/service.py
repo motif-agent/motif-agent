@@ -11,7 +11,7 @@ from motif.agent.blocks.repository.model import (
     read_within_attempts,
 )
 from motif.agent.blocks.repository.search import Document
-from motif.agent.core.checks import require_nonempty_text
+from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.sdk import Context
 
 MODULE = "blocks/answer/service.py"

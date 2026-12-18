@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
 
-from motif.agent.core.mediation.kernel import Route
 from motif.agent.ext.analysis.facts import (
     AWAITABLE_FACT_KINDS,
     CORE_CONTEXT_METHODS,
@@ -15,6 +14,7 @@ from motif.agent.ext.analysis.facts import (
     FactKind,
     SourceLocation,
 )
+from motif.agent.kernel.operation import Route
 
 MODULE = "ext/analysis/analyzer.py"
 

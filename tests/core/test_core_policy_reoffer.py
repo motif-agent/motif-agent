@@ -3,12 +3,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app_support import BUNDLE_KEY
-from motif.agent.core.policy.bundle import BundleRejected, BundleRejection, PolicyBundle, RiskTier
-from motif.agent.core.policy.holder import PolicyHolder
-from motif.agent.core.policy.layers import PolicyLayer
-from motif.agent.core.runs.clock import wall_clock
-from motif.agent.core.signing import HmacVerifier
+from motif.agent._internal.runtime.clock import wall_clock
+from motif.agent._internal.runtime.policy.holder import PolicyHolder
 from motif.agent.ext.trust.authoring import seal
+from motif.agent.kernel.policy.bundle import BundleRejected, BundleRejection, PolicyBundle, RiskTier
+from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.kernel.signing import HmacVerifier
 from motif.agent.sdk.security.signing import HmacSigner
 
 

@@ -2,8 +2,8 @@ from collections.abc import Sequence
 from types import MappingProxyType
 from typing import Any, Protocol
 
-from motif.agent.core.checks import is_nonempty_text
-from motif.agent.core.effects.outcome import MediatedContext
+from motif.agent.kernel.checks import is_nonempty_text
+from motif.agent.kernel.effects.outcome import MediatedContext
 from motif.agent.sdk.errors import SdkError
 
 MODULE = "sdk/execution/providers.py"

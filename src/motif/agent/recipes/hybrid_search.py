@@ -10,7 +10,7 @@ from motif.agent.blocks.repository.search import Document, SearchProvider
 from motif.agent.blocks.rerank import MAX_DOCUMENTS, RerankProvider, rerank
 from motif.agent.blocks.rerank.service import valid_documents
 from motif.agent.blocks.retrieve import retrieve
-from motif.agent.core.checks import is_count, require_count, require_nonempty_text
+from motif.agent.kernel.checks import is_count, require_count, require_nonempty_text
 from motif.agent.sdk import Context, SdkError, block
 
 __all__ = ["SearchFailed", "SearchResults", "SourceFailure", "hybrid_search"]

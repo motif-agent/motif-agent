@@ -3,12 +3,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from motif.agent.core.checks import require_nonempty_text
-from motif.agent.core.digest import canonical_bytes, canonical_json, strict_json
-from motif.agent.core.signing import hmac_matches, hmac_tag
 from motif.agent.ext.fileio import NotOwnFile, read_owned, replace_file
 from motif.agent.ext.storage.chainlog import GENESIS_HASH, HASH_PATTERN, Anchor
 from motif.agent.ext.storage.errors import AnchorCorrupt, AnchorRegression
+from motif.agent.kernel.checks import require_nonempty_text
+from motif.agent.kernel.digest import canonical_bytes, canonical_json, strict_json
+from motif.agent.kernel.signing import hmac_matches, hmac_tag
 from motif.agent.sdk.security.config import MIN_SIGNING_KEY_BYTES
 
 MODULE = "ext/storage/anchor.py"

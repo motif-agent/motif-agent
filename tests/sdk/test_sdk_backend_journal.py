@@ -7,18 +7,18 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.audit import AuditEventType
-from motif.agent.core.digest import UnverifiableValue
-from motif.agent.core.effects.errors import (
+from motif.agent._internal.runtime.effects.managed import ManagedEffect
+from motif.agent.adapters.journal.memory import InMemoryJournal
+from motif.agent.kernel.audit import AuditEventType
+from motif.agent.kernel.digest import UnverifiableValue
+from motif.agent.kernel.effects.errors import (
     EffectAlreadyRecorded,
     IllegalTransition,
     JournalUnavailable,
 )
-from motif.agent.core.effects.journal import EffectMeta
-from motif.agent.core.effects.managed import ManagedEffect
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.effects.state import EffectState, RecoveryMode
-from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.kernel.effects.state import EffectState, RecoveryMode
+from motif.agent.kernel.operation import OperationKind
+from motif.agent.ports.journal import EffectMeta
 from motif.agent.sdk import (
     AgentRegistry,
     Context,

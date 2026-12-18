@@ -8,10 +8,7 @@ from datetime import datetime
 from types import MappingProxyType
 from typing import Any
 
-from motif.agent.core.effects.errors import JournalUnavailable
-from motif.agent.core.effects.journal import journal_traits
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
-from motif.agent.core.runs.run_identity import (
+from motif.agent._internal.runtime.runs.run_identity import (
     RUN_CAPACITY_EXCEEDED,
     RUN_ID_ACTIVE,
     RUN_ID_SUSPENDED,
@@ -22,6 +19,9 @@ from motif.agent.core.runs.run_identity import (
     RunIdentity,
     RunSequence,
 )
+from motif.agent.kernel.effects.errors import JournalUnavailable
+from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
+from motif.agent.ports.journal import journal_traits
 from motif.agent.sdk.agents.delegation import DELEGATED_RUN_SEPARATOR
 from motif.agent.sdk.errors import RunCapacityExceeded, RunIdActive, SdkError
 from motif.agent.sdk.execution.limits import RuntimeLimits

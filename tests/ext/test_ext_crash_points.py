@@ -12,11 +12,6 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.core.effects.journal import EffectMeta
-from motif.agent.core.effects.state import EffectState, RecoveryMode
-from motif.agent.core.mediation.kernel import Operation, OperationKind
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
 from motif.agent.ext import fileio
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.ext.audit.outbox import OutboxShipper
@@ -34,6 +29,11 @@ from motif.agent.ext.storage import chainlog
 from motif.agent.ext.storage.anchor import FileHeadAnchor
 from motif.agent.ext.storage.errors import PersistenceError
 from motif.agent.ext.storage.journal import FileEffectJournal
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
+from motif.agent.kernel.effects.state import EffectState, RecoveryMode
+from motif.agent.kernel.operation import Operation, OperationKind
+from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
+from motif.agent.ports.journal import EffectMeta
 
 S = EffectState
 

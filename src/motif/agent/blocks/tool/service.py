@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 from motif.agent.blocks.common import BlockInvalid
-from motif.agent.core.checks import require_nonempty_text
+from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.sdk import Context, NodeKind, Registered, node_spec_of
 
 MODULE = "blocks/tool/service.py"

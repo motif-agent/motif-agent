@@ -10,14 +10,13 @@ from typing import Any
 import pytest
 
 from forking_support import FORKING, in_forked_child
-from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable, audit_record
-from motif.agent.core.digest import digest_of_bytes
-from motif.agent.core.effects.journal import EffectMeta
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.effects.state import EffectState, RecoveryMode
-from motif.agent.core.mediation.authorization import ApprovalLedger, ApprovalRequirements, approved
-from motif.agent.core.mediation.kernel import DeniedBeforeDispatch, Operation, OperationKind
-from motif.agent.core.runs import forking
+from motif.agent._internal.runtime.authorization import (
+    ApprovalLedger,
+    ApprovalRequirements,
+    approved,
+)
+from motif.agent._internal.runtime.runs import forking
+from motif.agent.adapters.journal.memory import InMemoryJournal
 from motif.agent.ext.audit.asynchronous import (
     AsyncJsonlAuditSink,
     AsyncOutboxAuditSink,
@@ -27,6 +26,11 @@ from motif.agent.ext.audit.asynchronous import (
 from motif.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
 from motif.agent.ext.audit.sqlite import SqliteAuditSink
 from motif.agent.ext.trust.asymmetric import Ed25519Verifier, generate_private_key
+from motif.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable, audit_record
+from motif.agent.kernel.digest import digest_of_bytes
+from motif.agent.kernel.effects.state import EffectState, RecoveryMode
+from motif.agent.kernel.operation import DeniedBeforeDispatch, Operation, OperationKind
+from motif.agent.ports.journal import EffectMeta
 from motif.agent.sdk import (
     AgentRegistry,
     AuditWriteFailed,
@@ -877,7 +881,7 @@ def test_forked_children_append_through_the_outbox_sink(tmp_path: Path) -> None:
 async def test_a_second_close_after_a_timed_out_one_closes_the_inner_sink() -> None:
     import time as clock
 
-    from motif.agent.core.audit import AuditEvent, AuditEventType
+    from motif.agent.kernel.audit import AuditEvent, AuditEventType
 
     class Slow:
         closed = 0

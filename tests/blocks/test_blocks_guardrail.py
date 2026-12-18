@@ -20,7 +20,7 @@ from motif.agent.blocks.guardrail import (
 )
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
 from motif.agent.blocks.repository.search import Document
-from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.kernel.operation import MediationDenied
 from motif.agent.sdk import (
     MODEL_ACTION,
     Context,

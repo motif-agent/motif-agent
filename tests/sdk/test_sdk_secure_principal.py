@@ -119,10 +119,10 @@ async def test_a_new_policy_bundle_reverifies_instead_of_trusting_older_receipts
     from datetime import UTC, datetime, timedelta
 
     from app_support import BUNDLE_KEY
-    from motif.agent.core.assurance.receipt import ReceiptState
-    from motif.agent.core.policy.bundle import PolicyBundle, RiskTier
-    from motif.agent.core.policy.layers import PolicyLayer
     from motif.agent.ext.trust.authoring import seal
+    from motif.agent.kernel.policy.bundle import PolicyBundle, RiskTier
+    from motif.agent.kernel.policy.layers import PolicyLayer
+    from motif.agent.kernel.receipts import ReceiptState
     from motif.agent.sdk.security.signing import HmacSigner
 
     kwargs = secure_kwargs(tmp_path, required=frozenset({GROUNDED}))

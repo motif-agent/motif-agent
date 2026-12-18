@@ -3,16 +3,16 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from motif.agent.core.audit import (
+from motif.agent.ext.fileio import append_owned, lock_shared, open_regular
+from motif.agent.kernel.audit import (
     AuditEvent,
     AuditRecordInvalid,
     AuditUnavailable,
     audit_event_from_record,
     audit_record,
 )
-from motif.agent.core.checks import require_count
-from motif.agent.core.digest import canonical_bytes, strict_json
-from motif.agent.ext.fileio import append_owned, lock_shared, open_regular
+from motif.agent.kernel.checks import require_count
+from motif.agent.kernel.digest import canonical_bytes, strict_json
 
 MODULE = "ext/audit/jsonl.py"
 

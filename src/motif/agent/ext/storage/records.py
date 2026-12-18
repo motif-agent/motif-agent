@@ -3,9 +3,9 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from motif.agent.core.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
 from motif.agent.ext.fileio import NotOwnFile, make_owner_only_directory, read_owned, replace_file
 from motif.agent.ext.storage.errors import PersistenceError
+from motif.agent.kernel.digest import canonical_bytes, canonical_json, digest_of_bytes, strict_json
 
 MODULE = "ext/storage/records.py"
 

@@ -3,13 +3,13 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from motif.agent.core.assurance.receipt import Verifier
-from motif.agent.core.assurance.registry import AssuranceRegistry
-from motif.agent.core.digest import UnverifiableValue, canonical_json, exact_json
-from motif.agent.core.effects.errors import DefinitelyNotExecuted
-from motif.agent.core.mediation.kernel import Adapter, Operation, OperationKind, Route
-from motif.agent.core.policy.layers import PolicyLayer
-from motif.agent.core.runs.clock import Clock
+from motif.agent.kernel.clock import Clock
+from motif.agent.kernel.digest import UnverifiableValue, canonical_json, exact_json
+from motif.agent.kernel.dimensions import AssuranceRegistry
+from motif.agent.kernel.effects.errors import DefinitelyNotExecuted
+from motif.agent.kernel.operation import Adapter, Operation, OperationKind, Route
+from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.ports.verification import Verifier
 from motif.agent.sdk.agents.nodes import node_spec_of, route_text
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.adapters import MODEL_ACTION, JsonFunction, json_adapter

@@ -4,7 +4,7 @@ from fractions import Fraction
 
 from motif.agent.blocks.ranking.service import fuse_by_reciprocal_rank
 from motif.agent.blocks.repository.search import Document
-from motif.agent.core.checks import require_count
+from motif.agent.kernel.checks import require_count
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/ranking/block.py"

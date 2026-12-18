@@ -1,17 +1,13 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from motif.agent.core.assurance.receipt import (
-    Receipt,
-    ReceiptAuthority,
-    ReceiptState,
-    Verdict,
-    signed_receipt_bytes,
-)
-from motif.agent.core.assurance.release import ReleaseDecision, ReleaseGate, ReleasePolicy
-from motif.agent.core.digest import snapshot_of
-from motif.agent.core.runs.run_identity import OpenRuns
-from motif.agent.core.signing import FIXED_KEY_STATE, HmacVerifier, hmac_tag, key_state_of
+from motif.agent._internal.runtime.receipts import ReceiptAuthority
+from motif.agent._internal.runtime.release import ReleaseGate
+from motif.agent._internal.runtime.runs.run_identity import OpenRuns
+from motif.agent.kernel.digest import snapshot_of
+from motif.agent.kernel.receipts import Receipt, ReceiptState, Verdict, signed_receipt_bytes
+from motif.agent.kernel.release import ReleaseDecision, ReleasePolicy
+from motif.agent.kernel.signing import FIXED_KEY_STATE, HmacVerifier, hmac_tag, key_state_of
 
 KEY = b"k" * 32
 START = datetime(2026, 1, 1, tzinfo=UTC)

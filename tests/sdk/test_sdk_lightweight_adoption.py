@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 
 from motif.agent.cli.run import print_result
-from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.devtools.audit_spans import trace_audit_as_spans
 from motif.agent.devtools.span_trace import span_trace_mermaid, span_trace_tree
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
 from motif.agent.sdk import (
     MODEL_ACTION,
     AssuranceRegistry,

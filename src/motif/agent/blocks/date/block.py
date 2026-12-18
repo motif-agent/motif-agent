@@ -9,7 +9,7 @@ from motif.agent.blocks.date.service import (
 )
 from motif.agent.blocks.date.service import rules as rules_setting
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
-from motif.agent.core.checks import require_nonempty_text
+from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/date/block.py"

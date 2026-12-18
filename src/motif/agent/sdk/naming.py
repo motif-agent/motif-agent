@@ -1,6 +1,6 @@
 import re
 
-from motif.agent.core.checks import require_nonempty_text
+from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.sdk.errors import SdkError
 
 MODULE = "sdk/naming.py"

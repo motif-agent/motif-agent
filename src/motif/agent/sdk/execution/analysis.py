@@ -1,8 +1,8 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from motif.agent.core.assurance.registry import require_known_dimensions
-from motif.agent.core.mediation.kernel import Route
+from motif.agent.kernel.dimensions import require_known_dimensions
+from motif.agent.kernel.operation import Route
 
 
 @dataclass(frozen=True)

@@ -8,10 +8,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.digest import digest_of_bytes
-from motif.agent.core.mediation.kernel import Operation, OperationKind
-from motif.agent.core.mediation.principal import AdmitRefusal, PrincipalContext, PrincipalRef
-from motif.agent.core.state_log import StateMode
+from motif.agent._internal.runtime.state_log import StateMode
 from motif.agent.ext.replay.guard import FileReplayGuard, ReplayStateInvalid
 from motif.agent.ext.replay.recording import (
     FileRecordVault,
@@ -27,6 +24,9 @@ from motif.agent.ext.replay.recording import (
     VaultCapacityExceeded,
 )
 from motif.agent.ext.storage.state_log import FileStateLog
+from motif.agent.kernel.digest import digest_of_bytes
+from motif.agent.kernel.operation import Operation, OperationKind
+from motif.agent.kernel.principal import AdmitRefusal, PrincipalContext, PrincipalRef
 
 T0 = datetime(2026, 5, 1, tzinfo=UTC)
 READERS = frozenset({"replay", "auditor"})

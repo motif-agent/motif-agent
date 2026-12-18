@@ -5,9 +5,9 @@ from enum import StrEnum
 from types import TracebackType
 from typing import Protocol, assert_never
 
-from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
-from motif.agent.core.checks import require_count
-from motif.agent.core.digest import snapshot_of
+from motif.agent.kernel.checks import require_count
+from motif.agent.kernel.digest import snapshot_of
+from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.execution.context import Context
 

@@ -2,7 +2,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from motif.agent.core.effects.managed import ManagedEffect
+from motif.agent._internal.runtime.effects.managed import ManagedEffect
 from motif.agent.sdk.audit.emitter import AuditEmitter
 
 MODULE = "sdk/execution/health.py"

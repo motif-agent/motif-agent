@@ -6,16 +6,16 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from motif.agent.core.checks import require_count
-from motif.agent.core.effects.errors import IllegalTransition
-from motif.agent.core.effects.ids import STABLE_RUN_MARK
-from motif.agent.core.effects.journal import EffectMeta, JournalWrite
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.effects.state import EffectState, RecoveryMode
-from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.adapters.journal.memory import InMemoryJournal
 from motif.agent.ext.fileio import NotOwnFile, lock_exclusive, open_regular
 from motif.agent.ext.storage.chainlog import CHAIN_FIELDS, ChainLog, ChainSpec, HeadAnchor
 from motif.agent.ext.storage.errors import PERSISTENCE_ERRORS, PERSISTENCE_POLICY
+from motif.agent.kernel.checks import require_count
+from motif.agent.kernel.effects.errors import IllegalTransition
+from motif.agent.kernel.effects.ids import STABLE_RUN_MARK
+from motif.agent.kernel.effects.state import EffectState, RecoveryMode
+from motif.agent.kernel.operation import OperationKind
+from motif.agent.ports.journal import EffectMeta, JournalWrite
 
 MODULE = "ext/storage/journal.py"
 

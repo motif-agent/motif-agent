@@ -4,7 +4,6 @@ from datetime import UTC
 from pathlib import Path
 from typing import Any
 
-from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.devtools.span_trace import (
     ERROR_STATUS,
     OK_STATUS,
@@ -37,6 +36,7 @@ from motif.agent.ext.integrations.otel.mapping import (
     span_family,
     span_name,
 )
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
 from motif.agent.sdk.audit.emitter import RUN_END_EVENTS
 
 

@@ -6,8 +6,8 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.core.assurance.release import ReleaseDecision
-from motif.agent.core.audit import AuditEvent, AuditEventType
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
+from motif.agent.kernel.release import ReleaseDecision
 from motif.agent.sdk.audit.emitter import AuditEmitter, FailureTally, OperationAudit
 from motif.agent.sdk.testing import RecordedEvents
 
@@ -222,8 +222,8 @@ def test_policy_changes_are_recorded_from_one_event_loop_after_another() -> None
     import asyncio
     import time
 
-    from motif.agent.core.mediation.kernel import Operation, OperationKind
     from motif.agent.ext.audit.asynchronous import ThreadedAuditSink
+    from motif.agent.kernel.operation import Operation, OperationKind
     from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 
     class Slow(Kept):

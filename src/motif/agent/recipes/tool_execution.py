@@ -14,7 +14,7 @@ from motif.agent.blocks.guardrail import (
 from motif.agent.blocks.guardrail import baseline as baseline_setting
 from motif.agent.blocks.tool import Offered
 from motif.agent.blocks.tool.service import checked_effect_id
-from motif.agent.core.values import json_value
+from motif.agent.kernel.values import json_value
 from motif.agent.sdk import Context, ToolOutcomeUnconfirmed, block
 
 __all__ = ["ToolOutcome", "ToolRun", "run_tool"]

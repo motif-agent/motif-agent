@@ -4,17 +4,24 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import timedelta
 
-from motif.agent.core.assurance.receipt import (
+from motif.agent._internal.runtime.labels import LabelAuthority
+from motif.agent.kernel.checks import require_count, require_nonempty_text
+from motif.agent.kernel.clock import Clock
+from motif.agent.kernel.digest import Snapshot
+from motif.agent.kernel.labels import (
+    DeclassificationGrant,
+    SecurityLabel,
+    SignedLabel,
+    declassification_payload,
+    label_payload,
+)
+from motif.agent.kernel.receipts import (
     Diagnostic,
-    DiagnosticRecords,
-    IssuanceLedger,
     Receipt,
     SealedReceiptSet,
     UnqualifiedVerifier,
     Verdict,
-    VerificationCalls,
     VerificationResult,
-    Verifier,
     context_digest_of,
     declared_evidence_use,
     declared_independence,
@@ -25,18 +32,13 @@ from motif.agent.core.assurance.receipt import (
     signed_receipt_bytes,
     signed_set_bytes,
 )
-from motif.agent.core.checks import require_count, require_nonempty_text
-from motif.agent.core.digest import Snapshot
-from motif.agent.core.mediation.labels import (
-    DeclassificationGrant,
-    LabelAuthority,
-    SecurityLabel,
-    SignedLabel,
-    declassification_payload,
-    label_payload,
+from motif.agent.kernel.signing import Signer, hmac_tag
+from motif.agent.ports.verification import (
+    DiagnosticRecords,
+    IssuanceLedger,
+    VerificationCalls,
+    Verifier,
 )
-from motif.agent.core.runs.clock import Clock
-from motif.agent.core.signing import Signer, hmac_tag
 
 MODULE = "sdk/security/signing.py"
 DEFAULT_MAX_DIAGNOSTIC_ENTRIES = 1024

@@ -4,18 +4,18 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
 from typing import Any, Concatenate, cast, overload
 
-from motif.agent.core.checks import is_nonempty_text
-from motif.agent.core.digest import UnverifiableValue, canonical_bytes, exact_json, strict_json
-from motif.agent.core.effects.errors import (
+from motif.agent.kernel.checks import is_nonempty_text
+from motif.agent.kernel.digest import UnverifiableValue, canonical_bytes, exact_json, strict_json
+from motif.agent.kernel.effects.errors import (
     DefinitelyNotExecuted,
     EffectAlreadyRecorded,
     EffectRecordExists,
     JournalUnavailable,
 )
-from motif.agent.core.effects.ids import RUN_EFFECT_PREFIX
-from motif.agent.core.effects.state import EffectCertainty, EffectState, RecoveryMode
-from motif.agent.core.mediation.kernel import Operation, OperationKind, Route
-from motif.agent.core.mediation.permission_value import Permission
+from motif.agent.kernel.effects.ids import RUN_EFFECT_PREFIX
+from motif.agent.kernel.effects.state import EffectCertainty, EffectState, RecoveryMode
+from motif.agent.kernel.operation import Operation, OperationKind, Route
+from motif.agent.kernel.permission_value import Permission
 from motif.agent.sdk.agents.nodes import (
     NodeKind,
     NodeSpec,

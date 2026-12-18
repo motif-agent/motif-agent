@@ -6,7 +6,7 @@ from typing import Any
 
 from motif.agent.blocks.document.service import MAX_PAGE_CHARS, MAX_PAGES, ParsedDocument
 from motif.agent.blocks.repository.search import Document
-from motif.agent.core.checks import is_count
+from motif.agent.kernel.checks import is_count
 
 MODULE = "blocks/chunk/service.py"
 

@@ -9,19 +9,8 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.assurance.receipt import (
-    Receipt,
-    ReceiptAuthority,
-    ReceiptState,
-    Verdict,
-    signed_receipt_bytes,
-)
-from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable
-from motif.agent.core.digest import digest_of_bytes, snapshot_of
-from motif.agent.core.mediation.kernel import Operation, OperationKind
-from motif.agent.core.mediation.principal import PrincipalContext, PrincipalRef
-from motif.agent.core.runs.run_identity import OpenRuns
-from motif.agent.core.signing import FIXED_KEY_STATE, key_state_of
+from motif.agent._internal.runtime.receipts import ReceiptAuthority
+from motif.agent._internal.runtime.runs.run_identity import OpenRuns
 from motif.agent.ext import fileio
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.ext.audit.outbox import (
@@ -54,6 +43,12 @@ from motif.agent.ext.trust.asymmetric import (
     KeyRingVerifier,
     generate_private_key,
 )
+from motif.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable
+from motif.agent.kernel.digest import digest_of_bytes, snapshot_of
+from motif.agent.kernel.operation import Operation, OperationKind
+from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
+from motif.agent.kernel.receipts import Receipt, ReceiptState, Verdict, signed_receipt_bytes
+from motif.agent.kernel.signing import FIXED_KEY_STATE, key_state_of
 from motif.agent.sdk.security.config import MIN_SIGNING_KEY_BYTES
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)

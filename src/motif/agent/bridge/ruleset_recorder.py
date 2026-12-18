@@ -12,7 +12,7 @@ from motif.agent.bridge.ruleset import (
     ToolRules,
     compile_pattern,
 )
-from motif.agent.core.checks import require_count
+from motif.agent.kernel.checks import require_count
 
 MODULE = "bridge/ruleset_recorder.py"
 DEFAULT_MAX_ENTRIES = 1000

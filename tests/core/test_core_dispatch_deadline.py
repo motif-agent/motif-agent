@@ -4,13 +4,14 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.digest import snapshot_of
-from motif.agent.core.effects.errors import RetryNotSafe
-from motif.agent.core.effects.managed import ManagedEffect
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.effects.state import EffectState, LookupResult, RecoveryMode
-from motif.agent.core.mediation.kernel import Kernel, Operation, OperationKind
-from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from motif.agent._internal.runtime.effects.managed import ManagedEffect
+from motif.agent._internal.runtime.mediation import Kernel
+from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from motif.agent.adapters.journal.memory import InMemoryJournal
+from motif.agent.kernel.digest import snapshot_of
+from motif.agent.kernel.effects.errors import RetryNotSafe
+from motif.agent.kernel.effects.state import EffectState, LookupResult, RecoveryMode
+from motif.agent.kernel.operation import Operation, OperationKind
 from motif.agent.sdk.execution.development import VirtualClock
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from waiting import park

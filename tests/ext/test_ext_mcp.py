@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 from mcp import MCPError
 
-from motif.agent.core.effects.errors import DefinitelyNotExecuted
 from motif.agent.ext.integrations.mcp import CacheMode, McpConnection, mcp_toolset
+from motif.agent.kernel.effects.errors import DefinitelyNotExecuted
 from waiting import park, run_ready_tasks
 
 

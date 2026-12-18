@@ -9,11 +9,11 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.ext.integrations.otel.bridge import OtelBridge
 from motif.agent.ext.integrations.otel.decorator import observe
 from motif.agent.ext.integrations.otel.mapping import INPUT_ATTRIBUTE, OUTPUT_ATTRIBUTE
 from motif.agent.ext.redaction import AMBIGUOUS_JSON, WITHHELD, observable
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
 
 REQUEST: dict[str, Any] = {
     "url": "https://api.example/v1",

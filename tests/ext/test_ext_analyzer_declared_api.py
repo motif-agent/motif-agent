@@ -7,9 +7,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.mediation.kernel import OperationKind, Route
 from motif.agent.ext.analysis.analyzer import AnalysisStatus, check
 from motif.agent.ext.analysis.facts import FactKind, facts_from_source, facts_of
+from motif.agent.kernel.operation import OperationKind, Route
 from motif.agent.sdk import MODEL_ACTION
 
 FILE = "agent.py"

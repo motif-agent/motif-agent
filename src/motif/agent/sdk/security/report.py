@@ -1,5 +1,5 @@
-from motif.agent.core.policy.holder import BundlePhase
-from motif.agent.core.signing import is_symmetric
+from motif.agent.kernel.policy.view import BundlePhase
+from motif.agent.kernel.signing import is_symmetric
 from motif.agent.sdk.security.assembly import ProtectionFacts
 from motif.agent.sdk.security.config import (
     Protection,

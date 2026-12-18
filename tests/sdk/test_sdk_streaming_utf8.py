@@ -1,7 +1,7 @@
 import pytest
 
-from motif.agent.core.assurance.release import ReleaseDecision, ReleaseResult
-from motif.agent.core.digest import snapshot_of
+from motif.agent.kernel.digest import snapshot_of
+from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
 from motif.agent.sdk.release.streaming import ListSink, VerifiedStream
 
 

@@ -3,7 +3,7 @@ from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import Any
 
-from motif.agent.core.runs.clock import wall_clock
+from motif.agent._internal.runtime.clock import wall_clock
 from motif.agent.devtools.app import AgentApp, AppLoadError, agents_by_name
 from motif.agent.devtools.manifest_diagnostics import (
     configuration_diagnostics,

@@ -10,12 +10,12 @@ import pytest
 
 psycopg = pytest.importorskip("psycopg")
 
-from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable  # noqa: E402
-from motif.agent.core.effects.journal import EffectMeta  # noqa: E402
-from motif.agent.core.effects.managed import ManagedEffect  # noqa: E402
-from motif.agent.core.effects.state import EffectState, RecoveryMode  # noqa: E402
-from motif.agent.core.mediation.kernel import OperationKind  # noqa: E402
+from motif.agent._internal.runtime.effects.managed import ManagedEffect  # noqa: E402
 from motif.agent.ext.storage.postgres import PostgresEffectJournal, create_schema  # noqa: E402
+from motif.agent.kernel.effects.errors import IllegalTransition, JournalUnavailable  # noqa: E402
+from motif.agent.kernel.effects.state import EffectState, RecoveryMode  # noqa: E402
+from motif.agent.kernel.operation import OperationKind  # noqa: E402
+from motif.agent.ports.journal import EffectMeta  # noqa: E402
 
 DSN_VARIABLE = "MOTIF_TEST_POSTGRES_DSN"
 LIVE_DSN = os.environ.get(DSN_VARIABLE, "")

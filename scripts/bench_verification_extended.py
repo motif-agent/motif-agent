@@ -16,9 +16,9 @@ from typing import Any
 from motif.agent.blocks.generate import CitationVerifier
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
 from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
-from motif.agent.core.digest import Snapshot
-from motif.agent.core.mediation.kernel import Operation, OperationKind
-from motif.agent.core.policy.layers import PolicyLayer
+from motif.agent.kernel.digest import Snapshot
+from motif.agent.kernel.operation import Operation, OperationKind
+from motif.agent.kernel.policy.layers import PolicyLayer
 from motif.agent.recipes.grounded_rag import answer_from_sources
 from motif.agent.sdk import (
     MODEL_ACTION,

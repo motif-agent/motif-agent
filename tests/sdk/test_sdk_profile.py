@@ -5,7 +5,7 @@ import pytest
 
 from block_fakes import EventLog, running, verified
 from motif.agent.blocks import date, normalize, pii
-from motif.agent.core.audit import AuditEventType
+from motif.agent.kernel.audit import AuditEventType
 from motif.agent.sdk import Context, OutputGate, Profile, Runtime, SdkError, Setting, Verdict, block
 from motif.agent.sdk.execution.runtime import _configured, services_of
 

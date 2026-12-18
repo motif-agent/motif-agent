@@ -263,7 +263,7 @@ ban-relative-imports = "all"
 "src/motif/agent/cli/trace.py" = ["T20"]
 "src/motif/agent/app/application.py" = ["T20"]
 "src/motif/agent/app/trace.py" = ["T20"]
-"src/motif/agent/core/runs/forking.py" = ["T20"]
+"src/motif/agent/_internal/runtime/runs/forking.py" = ["T20"]
 
 [tool.mypy]
 strict = true
@@ -324,10 +324,10 @@ addopts = "--strict-markers --ignore=packs/_shared"
 
 [tool.mutmut]
 paths_to_mutate = [
-    "src/motif/agent/core/digest.py",
-    "src/motif/agent/core/values.py",
-    "src/motif/agent/core/checks.py",
-    "src/motif/agent/core/text.py",
+    "src/motif/agent/kernel/digest.py",
+    "src/motif/agent/kernel/values.py",
+    "src/motif/agent/kernel/checks.py",
+    "src/motif/agent/kernel/text.py",
 ]
 tests_dir = ["tests/core/", "tests/blocks/test_blocks_values.py"]
 also_copy = ["src/motif/", "tests/", "scripts/"]

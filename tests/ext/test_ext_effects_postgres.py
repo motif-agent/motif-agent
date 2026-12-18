@@ -7,10 +7,10 @@ from typing import Any
 import psycopg
 import pytest
 
-from motif.agent.core.effects.journal import EffectMeta
-from motif.agent.core.effects.state import EffectState, RecoveryMode
-from motif.agent.core.mediation.kernel import OperationKind
 from motif.agent.ext.storage.postgres import PostgresEffectJournal
+from motif.agent.kernel.effects.state import EffectState, RecoveryMode
+from motif.agent.kernel.operation import OperationKind
+from motif.agent.ports.journal import EffectMeta
 
 META = EffectMeta((OperationKind.TOOL_CALL, "r", "a"), "0" * 64, RecoveryMode.NONE)
 

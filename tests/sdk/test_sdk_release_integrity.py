@@ -7,10 +7,10 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.core.assurance.receipt import Receipt
-from motif.agent.core.audit import AuditEventType
-from motif.agent.core.policy.layers import PolicyLayer
-from motif.agent.core.runs.clock import wall_clock
+from motif.agent._internal.runtime.clock import wall_clock
+from motif.agent.kernel.audit import AuditEventType
+from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.kernel.receipts import Receipt
 from motif.agent.sdk import (
     Context,
     ReleaseDecision,

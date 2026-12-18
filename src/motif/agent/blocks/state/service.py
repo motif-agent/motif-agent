@@ -5,7 +5,7 @@ from types import MappingProxyType
 from typing import Any, Self
 
 from motif.agent.blocks.common import is_empty, string_tuple
-from motif.agent.core.digest import json_copy
+from motif.agent.kernel.digest import json_copy
 
 MODULE = "blocks/state/service.py"
 

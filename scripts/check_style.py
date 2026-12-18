@@ -19,14 +19,16 @@ TIME_READS = frozenset({"time", "time_ns"})
 MUTABLE = (ast.Dict, ast.List, ast.Set, ast.DictComp, ast.ListComp, ast.SetComp)
 MUTABLE_CALLS = frozenset({"dict", "list", "set"})
 CONSTANT = re.compile(r"^[A-Z][A-Z0-9_]*$")
-CLOCK_OWNERS = frozenset({"agent/core/runs/clock.py"})
-JSON_OWNER = "agent/core/digest.py"
-ID_OWNER = "agent/core/runs/ids.py"
+CLOCK_OWNERS = frozenset({"agent/_internal/runtime/clock.py"})
+JSON_OWNER = "agent/kernel/digest.py"
+ID_OWNER = "agent/_internal/runtime/runs/ids.py"
 RANDOM_IDS = frozenset({"uuid1", "uuid4", "uuid7"})
 RAISED = frozenset({"ValueError", "TypeError", "SdkError"})
-EXPORTING_PARTS = frozenset({"core", "sdk", "ext", "bridge", "devtools"})
+EXPORTING_PARTS = frozenset(
+    {"kernel", "ports", "adapters", "_internal", "sdk", "ext", "bridge", "devtools"}
+)
 TOKEN_CALLS = frozenset({"token_bytes", "token_hex", "token_urlsafe"})
-REASONS_OWNER = "agent/core/mediation/reasons.py"
+REASONS_OWNER = "agent/kernel/reasons.py"
 REASON_MEMBER = re.compile(r'^\s+[A-Z][A-Z0-9_]* = "([a-z_]+)"$', re.MULTILINE)
 ANY_DIGIT = "\\d"
 STRING_TOKENS = frozenset({tokenize.STRING, getattr(tokenize, "FSTRING_MIDDLE", tokenize.STRING)})
@@ -262,7 +264,7 @@ def json_problems(path: Path) -> Iterator[str]:
             line = getattr(node, "lineno", 0)
             yield (
                 f"{relative(path)}:{line}: read JSON with strict_json or exact_json "
-                "from motif.agent.core.digest"
+                "from motif.agent.kernel.digest"
             )
 
 
@@ -326,8 +328,8 @@ def id_problems(path: Path) -> Iterator[str]:
         name = getattr(node.func, "attr", getattr(node.func, "id", None))
         if name in RANDOM_IDS:
             yield (
-                f"{relative(path)}:{node.lineno}: make identifiers with core.runs.ids.new_id "
-                "and secrets with the secrets module"
+                f"{relative(path)}:{node.lineno}: make identifiers with "
+                "_internal.runtime.runs.ids.new_id and secrets with the secrets module"
             )
 
 
@@ -416,13 +418,14 @@ RULES = (
     Rule(
         "STY105",
         "코어 `src`, 팩 소스",
-        "모듈 경로(`core/x.py`, `core/x.py: ...`)를 문자열로 씀. 대문자 상수(`MODULE = "
+        "모듈 경로(`kernel/x.py`, `kernel/x.py: ...`)를 문자열로 씀. 대문자 상수(`MODULE = "
         '"..."`)의 값만 예외이고, 다른 모듈의 경로는 그 모듈의 `MODULE`을 import해 씀',
     ),
     Rule(
         "STY106",
         "코어 `src`",
-        "`core`·`sdk`·`ext`·`bridge`·`devtools`의 공개 모듈(이름이 `_`로 시작하지 않고 "
+        "`kernel`·`ports`·`adapters`·`_internal`·`sdk`·`ext`·`bridge`·`devtools`의 모듈"
+        "(이름이 `_`로 시작하지 않고 "
         "`__init__.py`가 아님)에 모듈 수준 `__all__`이 없음",
     ),
     Rule(
@@ -434,19 +437,19 @@ RULES = (
     Rule(
         "STY108",
         "코어 `src`, 팩 소스",
-        "`RefusalReason`의 값과 같은 문자열을 그대로 씀(`core/mediation/reasons.py`만 예외). "
+        "`RefusalReason`의 값과 같은 문자열을 그대로 씀(`kernel/reasons.py`만 예외). "
         "`RefusalReason.<이름>`으로 씀",
     ),
     Rule(
         "STY109",
         "코어 `src`, 팩 소스",
-        "`uuid1`·`uuid4`·`uuid7`을 부름(`core/runs/ids.py`만 예외)",
+        "`uuid1`·`uuid4`·`uuid7`을 부름(`_internal/runtime/runs/ids.py`만 예외)",
     ),
     Rule(
         "STY110",
         "코어 `src`, 팩 소스",
         "현재 시각을 읽음: `date`/`datetime`의 `now`·`today`·`utcnow`, "
-        "`time.time`·`time_ns`. 읽을 수 있는 모듈은 `core/runs/clock.py` 하나이고 "
+        "`time.time`·`time_ns`. 읽을 수 있는 모듈은 `_internal/runtime/clock.py` 하나이고 "
         "`time.monotonic`은 허용",
     ),
     Rule(
@@ -462,7 +465,7 @@ RULES = (
     Rule(
         "STY113",
         "코어 `src`, 팩 소스",
-        "`json.loads`·`json.load`·`JSONDecoder`·`.json()`을 씀(`core/digest.py`만 예외)",
+        "`json.loads`·`json.load`·`JSONDecoder`·`.json()`을 씀(`kernel/digest.py`만 예외)",
     ),
     Rule(
         "STY114",

@@ -17,7 +17,7 @@ from motif.agent.blocks.repository.model import (
     read_within_attempts,
     unit_confidence,
 )
-from motif.agent.core.checks import is_count, require_nonempty_text
+from motif.agent.kernel.checks import is_count, require_nonempty_text
 from motif.agent.sdk import Context
 from motif.agent.sdk.profile import Setting
 

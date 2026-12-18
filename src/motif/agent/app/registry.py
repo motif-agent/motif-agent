@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 from typing import Any, cast, overload
 
 from motif.agent.app.checks import CheckFunction, adapt_check
-from motif.agent.core.effects.state import RecoveryMode
-from motif.agent.core.mediation.kernel import Route
+from motif.agent.kernel.effects.state import RecoveryMode
+from motif.agent.kernel.operation import Route
 from motif.agent.sdk.agents.agent_calls import AgentRef
 from motif.agent.sdk.agents.decorators import agent, block
 from motif.agent.sdk.agents.nodes import NodeKind, node_spec_of, route_text

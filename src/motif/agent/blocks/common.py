@@ -11,8 +11,8 @@ from decimal import (
 )
 from typing import Any
 
-from motif.agent.core.checks import is_nonempty_text
-from motif.agent.core.digest import canonical_json
+from motif.agent.kernel.checks import is_nonempty_text
+from motif.agent.kernel.digest import canonical_json
 from motif.agent.sdk import Diagnostic, SdkError, Verdict, VerificationResult
 
 MAX_TEXT_CHARS = 1_000_000

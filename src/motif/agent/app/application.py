@@ -7,6 +7,8 @@ from inspect import iscoroutinefunction
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
+from motif.agent._internal.runtime.policy.holder import PolicyHolder
+from motif.agent._internal.runtime.runs.ids import new_id
 from motif.agent.app.build import AppParts, build_runtime, check_settings
 from motif.agent.app.module import Module
 from motif.agent.app.posture import (
@@ -21,15 +23,13 @@ from motif.agent.app.posture import (
 )
 from motif.agent.app.registry import Registrar, ToolDeclaration
 from motif.agent.app.trace import development_trace, secure_trace
-from motif.agent.core.assurance.release import ReleaseResult
-from motif.agent.core.audit import AuditSink
-from motif.agent.core.checks import require_nonempty_text
-from motif.agent.core.effects.journal import EffectJournal
-from motif.agent.core.mediation.permission import PrincipalDirectory
-from motif.agent.core.mediation.principal import PrincipalContext
-from motif.agent.core.policy.holder import PolicyHolder
-from motif.agent.core.runs.ids import new_id
 from motif.agent.devtools.app import AgentApp
+from motif.agent.kernel.checks import require_nonempty_text
+from motif.agent.kernel.permission import PrincipalDirectory
+from motif.agent.kernel.principal import PrincipalContext
+from motif.agent.kernel.release import ReleaseResult
+from motif.agent.ports.audit import AuditSink
+from motif.agent.ports.journal import EffectJournal
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import RuntimeClosed, SdkError
 from motif.agent.sdk.execution.adapters import JsonFunction

@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from typing import Any
 
-from motif.agent.core.audit import AuditEvent, AuditEventType
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
 from motif.agent.sdk import Snapshot, Verdict, VerificationResult, node_spec_of, verifier
 
 

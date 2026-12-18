@@ -7,13 +7,13 @@ from typing import Any
 import pytest
 
 from forking_support import FORKING
-from motif.agent.core.effects.errors import IllegalTransition, JournalUnavailable
-from motif.agent.core.effects.ids import STABLE_RUN_MARK, EffectIds, call_run_key
-from motif.agent.core.effects.journal import EffectJournal, EffectMeta
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.effects.state import EffectState, RecoveryMode
-from motif.agent.core.mediation.kernel import OperationKind
+from motif.agent.adapters.journal.memory import InMemoryJournal
 from motif.agent.ext.storage.journal import FileEffectJournal
+from motif.agent.kernel.effects.errors import IllegalTransition, JournalUnavailable
+from motif.agent.kernel.effects.ids import STABLE_RUN_MARK, EffectIds, call_run_key
+from motif.agent.kernel.effects.state import EffectState, RecoveryMode
+from motif.agent.kernel.operation import OperationKind
+from motif.agent.ports.journal import EffectJournal, EffectMeta
 from motif.agent.sdk import (
     Context,
     EffectIdConflict,

@@ -4,7 +4,7 @@ import secrets
 from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, Any, Literal, cast, get_args
 
-from motif.agent.core.effects.ids import (
+from motif.agent.kernel.effects.ids import (
     GENERATION_SEPARATOR,
     GLOBAL_EFFECT_PREFIX,
     RESERVED_EFFECT_PREFIXES,

@@ -9,7 +9,7 @@ from motif.agent.blocks import output
 from motif.agent.blocks.output import SchemaVerifier, StructuredOutputInvalid
 from motif.agent.blocks.output.service import STRUCTURED_PROMPT
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.kernel.operation import MediationDenied
 from motif.agent.sdk import Verdict
 
 

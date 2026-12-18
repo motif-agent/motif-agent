@@ -2,22 +2,17 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from motif.agent.core.digest import snapshot_of
-from motif.agent.core.mediation.environment import (
+from motif.agent._internal.runtime.labels import DisclosureRule, LabelAuthority, LabelTracker
+from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from motif.agent.kernel.digest import snapshot_of
+from motif.agent.kernel.environment import (
     EnvironmentEvidence,
     EnvironmentVerifier,
     evidence_payload,
 )
-from motif.agent.core.mediation.kernel import Operation, OperationKind
-from motif.agent.core.mediation.labels import (
-    ClassificationLevel,
-    Destination,
-    DisclosureRule,
-    LabelAuthority,
-    LabelTracker,
-    SecurityLabel,
-)
-from motif.agent.core.mediation.principal import (
+from motif.agent.kernel.labels import ClassificationLevel, Destination, SecurityLabel
+from motif.agent.kernel.operation import Operation, OperationKind
+from motif.agent.kernel.principal import (
     AdmitRefusal,
     DelegationProofVerifier,
     PrincipalContext,
@@ -25,9 +20,8 @@ from motif.agent.core.mediation.principal import (
     SignedDelegation,
     delegation_payload,
 )
-from motif.agent.core.mediation.reasons import RefusalReason
-from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
-from motif.agent.core.signing import HmacVerifier, hmac_tag
+from motif.agent.kernel.reasons import RefusalReason
+from motif.agent.kernel.signing import HmacVerifier, hmac_tag
 
 KEY = b"k" * 32
 START = datetime(2026, 1, 1, tzinfo=UTC)

@@ -5,7 +5,7 @@ from motif.agent.blocks.classify import Classification
 from motif.agent.blocks.common import string_tuple
 from motif.agent.blocks.repository.model import ModelProvider, require_attempts
 from motif.agent.blocks.route.service import RouteRule, RoutingResult, chosen_route, route_by_model
-from motif.agent.core.checks import is_nonempty_text
+from motif.agent.kernel.checks import is_nonempty_text
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/route/block.py"

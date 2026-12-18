@@ -2,13 +2,13 @@
 
 <h2 id="points">확장 지점 고르기</h2>
 <table><thead><tr><th scope="col">하려는 일</th><th scope="col">구현할 것</th><th scope="col">정의된 곳</th><th scope="col">넘기는 곳</th></tr></thead><tbody>
-<tr><th scope="row">결과 검사</th><td><code>Verifier</code>, 또는 <code>@app.check</code>를 붙인 함수</td><td><code>core.assurance.receipt</code></td><td><code>OutputGate(verifiers=)</code>, <code>Runtime.*(verifiers=)</code></td></tr>
-<tr><th scope="row">자체 규칙으로 호출 거부</th><td><code>Rule</code></td><td><code>core.mediation.kernel</code></td><td><code>runtime_options={"rules": [...]}</code>, <code>Runtime.local(rules=)</code></td></tr>
-<tr><th scope="row">모델이나 서비스 연결</th><td><code>Adapter</code>, 또는 비동기 JSON 함수</td><td><code>core.mediation.kernel</code></td><td><code>app.model</code>, <code>Runtime.*(adapters=)</code></td></tr>
-<tr><th scope="row">감사 이벤트 저장</th><td><code>AuditSink</code> 또는 <code>AsyncAuditSink</code></td><td><code>core.audit</code></td><td><code>App.*(audit=)</code>, <code>Runtime.*(audit=)</code></td></tr>
-<tr><th scope="row">이벤트나 결과 관찰</th><td><code>EventObserver</code>, <code>ResultObserver</code></td><td><code>core.audit</code>, <code>sdk</code></td><td><code>observers=</code>, <code>result_observers=</code></td></tr>
-<tr><th scope="row">도구 효과를 자기 저장소에 기록</th><td><code>EffectJournal</code></td><td><code>core.effects.journal</code></td><td><code>App.*(journal=)</code>, <code>Runtime.local(journal=)</code></td></tr>
-<tr><th scope="row">권한 조회</th><td><code>PrincipalDirectory</code></td><td><code>core.mediation.permission</code></td><td><code>App.secure(principals=)</code></td></tr>
+<tr><th scope="row">결과 검사</th><td><code>Verifier</code>, 또는 <code>@app.check</code>를 붙인 함수</td><td><code>ports.verification</code></td><td><code>OutputGate(verifiers=)</code>, <code>Runtime.*(verifiers=)</code></td></tr>
+<tr><th scope="row">자체 규칙으로 호출 거부</th><td><code>Rule</code></td><td><code>kernel.operation</code></td><td><code>runtime_options={"rules": [...]}</code>, <code>Runtime.local(rules=)</code></td></tr>
+<tr><th scope="row">모델이나 서비스 연결</th><td><code>Adapter</code>, 또는 비동기 JSON 함수</td><td><code>kernel.operation</code></td><td><code>app.model</code>, <code>Runtime.*(adapters=)</code></td></tr>
+<tr><th scope="row">감사 이벤트 저장</th><td><code>AuditSink</code> 또는 <code>AsyncAuditSink</code></td><td><code>ports.audit</code></td><td><code>App.*(audit=)</code>, <code>Runtime.*(audit=)</code></td></tr>
+<tr><th scope="row">이벤트나 결과 관찰</th><td><code>EventObserver</code>, <code>ResultObserver</code></td><td><code>ports.audit</code>, <code>sdk</code></td><td><code>observers=</code>, <code>result_observers=</code></td></tr>
+<tr><th scope="row">도구 효과를 자기 저장소에 기록</th><td><code>EffectJournal</code></td><td><code>ports.journal</code></td><td><code>App.*(journal=)</code>, <code>Runtime.local(journal=)</code></td></tr>
+<tr><th scope="row">권한 조회</th><td><code>PrincipalDirectory</code></td><td><code>kernel.permission</code></td><td><code>App.secure(principals=)</code></td></tr>
 <tr><th scope="row">언어·지역·업무용 도구 배포</th><td><code>Pack</code></td><td><code>app.pack</code></td><td><code>app.include(pack)</code>와 <code>motif.packs</code> entry point</td></tr>
 </tbody></table>
 <p>모듈 경로는 <code>motif.agent</code> 아래입니다. 프로토콜은 정의한 모듈에서 import하세요. 이 모듈의 이름은 Extension 등급이라 <a href="#stability">API 안정성</a>에 적힌 대로 마이너 릴리스에서만 바뀝니다. 여기 나온 확장은 모두 애플리케이션 프로세스 안에서 그 권한으로 실행되며, Motif가 따로 격리하지 않습니다.</p>
@@ -94,7 +94,7 @@ confirmed, human_review, abandoned: final</code></pre>
 <tr><th scope="row"><code>owner_pid</code></th><td>확인하지 않음</td><td>파일을 잠근 프로세스가 있을 때. 포크한 프로세스의 실행을 거부합니다.</td></tr>
 <tr><th scope="row"><code>close()</code></th><td>닫지 않음</td><td>런타임이 닫힐 때 함께 닫아야 하는 자원이 있을 때.</td></tr>
 </tbody></table>
-<p>선택 속성은 <code>journal_traits(journal)</code> 한 곳에서 읽습니다. 선언했는데 형식이 틀리면(<code>blocking = "yes"</code>, <code>max_batch = 0</code>, <code>write_many</code>만 있고 <code>max_batch</code> 없음, 메서드가 아닌 <code>dispatch_settled</code>) 기본값으로 넘어가지 않고 런타임을 만들 때 <code>SecurityConfigurationError</code>로 거부합니다. 각 속성의 형식은 <code>motif.agent.core.effects.journal</code>의 Protocol(<code>BlockingJournal</code>, <code>BatchingJournal</code>, <code>SettlementTrackingJournal</code> 등)에 있습니다.</p>
+<p>선택 속성은 <code>journal_traits(journal)</code> 한 곳에서 읽습니다. 선언했는데 형식이 틀리면(<code>blocking = "yes"</code>, <code>max_batch = 0</code>, <code>write_many</code>만 있고 <code>max_batch</code> 없음, 메서드가 아닌 <code>dispatch_settled</code>) 기본값으로 넘어가지 않고 런타임을 만들 때 <code>SecurityConfigurationError</code>로 거부합니다. 각 속성의 형식은 <code>motif.agent.ports.journal</code>의 Protocol(<code>BlockingJournal</code>, <code>BatchingJournal</code>, <code>SettlementTrackingJournal</code> 등)에 있습니다.</p>
 <p>저장소의 <code>tests/journal_contract.py</code>는 함께 배포하는 모든 저널에 같은 모델 기반 테스트를 돌립니다. 복사해서 직접 만든 저널을 시험하세요.</p>
 
 <h2 id="directories">자기 인증 시스템에서 권한 조회하기</h2>

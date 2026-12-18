@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from motif.agent.core.checks import require_flag, require_text
+from motif.agent.kernel.checks import require_flag, require_text
 
 MODULE = "contracts/validation.py"
 

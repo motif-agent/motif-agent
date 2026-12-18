@@ -3,8 +3,8 @@ import inspect
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from motif.agent.core.assurance.receipt import Diagnostic, Verdict, VerificationResult
-from motif.agent.core.digest import Snapshot
+from motif.agent.kernel.digest import Snapshot
+from motif.agent.kernel.receipts import Diagnostic, Verdict, VerificationResult
 from motif.agent.sdk.errors import SdkError
 
 MODULE = "app/checks.py"

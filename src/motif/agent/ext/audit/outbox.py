@@ -5,9 +5,6 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
-from motif.agent.core.audit import AuditEvent, AuditUnavailable
-from motif.agent.core.checks import require_count
-from motif.agent.core.digest import strict_json
 from motif.agent.ext.fileio import (
     NotOwnFile,
     append_owned,
@@ -18,6 +15,9 @@ from motif.agent.ext.fileio import (
     read_owned,
     replace_file,
 )
+from motif.agent.kernel.audit import AuditEvent, AuditUnavailable
+from motif.agent.kernel.checks import require_count
+from motif.agent.kernel.digest import strict_json
 
 MODULE = "ext/audit/outbox.py"
 OFFSET_SUFFIX = ".shipped"

@@ -4,9 +4,9 @@ from typing import Any
 import pytest
 
 from motif.agent.app import Permission
-from motif.agent.core.mediation.kernel import OperationKind
-from motif.agent.core.policy.holder import BundlePhase
-from motif.agent.core.signing import HmacVerifier
+from motif.agent.kernel.operation import OperationKind
+from motif.agent.kernel.policy.view import BundlePhase
+from motif.agent.kernel.signing import HmacVerifier
 from motif.agent.sdk.security.assembly import ProtectionFacts
 from motif.agent.sdk.security.config import (
     Protection,

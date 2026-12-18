@@ -13,8 +13,8 @@ LIMITS = {
     "max_parallel_verifications": ("sdk/execution/limits.py", "DEFAULT_MAX_PARALLEL_VERIFICATIONS"),
     "max_verifications_in_flight": ("sdk/execution/limits.py", "DEFAULT_MAX_VERIFICATIONS_IN_FLIGHT"),
     "max_release_records": ("sdk/execution/scopes.py", "DEFAULT_MAX_RELEASE_RECORDS"),
-    "max_outstanding_permits": ("core/mediation/kernel.py", "DEFAULT_MAX_OUTSTANDING_PERMITS"),
-    "max_evidence_records": ("core/assurance/receipt.py", "DEFAULT_MAX_EVIDENCE_RECORDS"),
+    "max_outstanding_permits": ("_internal/runtime/mediation.py", "DEFAULT_MAX_OUTSTANDING_PERMITS"),
+    "max_evidence_records": ("_internal/runtime/receipts.py", "DEFAULT_MAX_EVIDENCE_RECORDS"),
 }
 
 
@@ -34,7 +34,7 @@ def check(agent):
     package = agent / "src/motif/agent"
     audit_events = {
         ast.literal_eval(value)
-        for value in assignments(package / "core/audit.py", "AuditEventType").values()
+        for value in assignments(package / "kernel/audit.py", "AuditEventType").values()
     }
     limits = {
         option: ast.literal_eval(assignments(package / path)[name])

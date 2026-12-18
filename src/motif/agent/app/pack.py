@@ -7,8 +7,8 @@ from typing import Any
 from motif.agent.app.module import Module
 from motif.agent.app.registry import ToolDeclaration
 from motif.agent.blocks.standard import standard_names
-from motif.agent.core.checks import require_nonempty_text
-from motif.agent.core.mediation.permission_value import Permission
+from motif.agent.kernel.checks import require_nonempty_text
+from motif.agent.kernel.permission_value import Permission
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.errors import SdkError
 from motif.agent.sdk.naming import require_part, require_verb, split_name

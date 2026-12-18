@@ -6,8 +6,8 @@ from typing import Any
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.agent.core.digest import canonical_json, strict_json
-from motif.agent.core.values import json_value
+from motif.agent.kernel.digest import canonical_json, strict_json
+from motif.agent.kernel.values import json_value
 
 REPRODUCIBLE = settings(derandomize=True, database=None, deadline=None)
 

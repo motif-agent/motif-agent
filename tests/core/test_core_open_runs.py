@@ -2,9 +2,9 @@ import inspect
 
 import pytest
 
-from motif.agent.core.assurance.receipt import ReceiptAuthority
-from motif.agent.core.mediation.kernel import Kernel
-from motif.agent.core.mediation.labels import LabelAuthority, LabelTracker
+from motif.agent._internal.runtime.labels import LabelAuthority, LabelTracker
+from motif.agent._internal.runtime.mediation import Kernel
+from motif.agent._internal.runtime.receipts import ReceiptAuthority
 
 
 @pytest.mark.parametrize("owner", [Kernel, LabelTracker, LabelAuthority, ReceiptAuthority])

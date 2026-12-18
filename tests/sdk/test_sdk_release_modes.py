@@ -9,17 +9,14 @@ import pytest
 
 from app_support import TEST_PRINCIPAL, secure_kwargs
 from motif.agent import App
-from motif.agent.core.assurance.receipt import (
-    Receipt,
-    ReceiptAuthority,
-    SealedReceiptSet,
-    signed_receipt_bytes,
-)
-from motif.agent.core.assurance.release import ReleaseGate, ReleasePolicy
-from motif.agent.core.digest import snapshot_of
-from motif.agent.core.runs.clock import wall_clock
-from motif.agent.core.runs.run_identity import OpenRuns
-from motif.agent.core.signing import HmacVerifier, hmac_tag
+from motif.agent._internal.runtime.clock import wall_clock
+from motif.agent._internal.runtime.receipts import ReceiptAuthority
+from motif.agent._internal.runtime.release import ReleaseGate
+from motif.agent._internal.runtime.runs.run_identity import OpenRuns
+from motif.agent.kernel.digest import snapshot_of
+from motif.agent.kernel.receipts import Receipt, SealedReceiptSet, signed_receipt_bytes
+from motif.agent.kernel.release import ReleasePolicy
+from motif.agent.kernel.signing import HmacVerifier, hmac_tag
 from motif.agent.sdk import (
     GateMode,
     OutputGate,

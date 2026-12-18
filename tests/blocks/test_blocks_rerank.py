@@ -13,7 +13,7 @@ from motif.agent.blocks.rerank import (
     RerankResponseInvalid,
     rerank,
 )
-from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.kernel.operation import MediationDenied
 
 DOCUMENTS = (
     Document("a", "apples", 0.1, {"src": "bm25"}),

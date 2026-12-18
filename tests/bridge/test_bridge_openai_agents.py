@@ -17,8 +17,8 @@ from block_fakes import EventLog, running
 from bridge_fakes import Upstream
 from motif.agent.bridge.openai_agents import agents_model, function_tools, run_config
 from motif.agent.bridge.transport import MediatedHttp
-from motif.agent.core.audit import AuditEventType
-from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.kernel.audit import AuditEventType
+from motif.agent.kernel.operation import MediationDenied
 from motif.agent.sdk import SdkError, register
 
 API = "https://api.openai.com"

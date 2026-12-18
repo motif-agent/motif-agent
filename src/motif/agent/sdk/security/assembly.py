@@ -2,25 +2,20 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import NoReturn
 
-from motif.agent.core.assurance.registry import AssuranceRegistry
-from motif.agent.core.effects.errors import JournalUnavailable
-from motif.agent.core.effects.journal import EffectJournal, journal_traits
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.mediation.authorization import ApprovalRule, approved
-from motif.agent.core.mediation.environment import EnvironmentRule
-from motif.agent.core.mediation.kernel import (
-    Adapter,
-    ExecutionGuard,
-    Kernel,
-    Operation,
-    Route,
-    Rule,
-)
-from motif.agent.core.mediation.permission import isolates_tenants
-from motif.agent.core.mediation.permission_value import Permission
-from motif.agent.core.policy.holder import BundlePhase, PolicyHolder
-from motif.agent.core.policy.layers import PolicyLayer
-from motif.agent.core.policy.rules import BundlePermissionRule, BundleRule
+from motif.agent._internal.runtime.authorization import ApprovalRule, approved
+from motif.agent._internal.runtime.mediation import Kernel
+from motif.agent._internal.runtime.policy.holder import PolicyHolder
+from motif.agent._internal.runtime.policy.rules import BundlePermissionRule, BundleRule
+from motif.agent.adapters.journal.memory import InMemoryJournal
+from motif.agent.kernel.dimensions import AssuranceRegistry
+from motif.agent.kernel.effects.errors import JournalUnavailable
+from motif.agent.kernel.environment import EnvironmentRule
+from motif.agent.kernel.operation import Adapter, ExecutionGuard, Operation, Route, Rule
+from motif.agent.kernel.permission import isolates_tenants
+from motif.agent.kernel.permission_value import Permission
+from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.kernel.policy.view import BundlePhase
+from motif.agent.ports.journal import EffectJournal, journal_traits
 from motif.agent.sdk.audit.emitter import AuditEmitter
 from motif.agent.sdk.security.config import (
     SecurityConfig,

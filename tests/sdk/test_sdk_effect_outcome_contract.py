@@ -10,16 +10,16 @@ import pytest
 
 from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwargs
 from motif.agent import App
-from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.core.digest import UnverifiableValue, exact_json, snapshot_of
-from motif.agent.core.effects.errors import EffectRecordExists, IllegalTransition
-from motif.agent.core.effects.journal import EffectMeta, journal_traits
-from motif.agent.core.effects.managed import ManagedEffect
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.effects.outcome import EffectOutcome
-from motif.agent.core.effects.state import EffectCertainty, RecoveryMode
-from motif.agent.core.mediation.kernel import Operation
-from motif.agent.core.mediation.permission_value import Permission
+from motif.agent._internal.runtime.effects.managed import ManagedEffect
+from motif.agent.adapters.journal.memory import InMemoryJournal
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
+from motif.agent.kernel.digest import UnverifiableValue, exact_json, snapshot_of
+from motif.agent.kernel.effects.errors import EffectRecordExists, IllegalTransition
+from motif.agent.kernel.effects.outcome import EffectOutcome
+from motif.agent.kernel.effects.state import EffectCertainty, RecoveryMode
+from motif.agent.kernel.operation import Operation
+from motif.agent.kernel.permission_value import Permission
+from motif.agent.ports.journal import EffectMeta, journal_traits
 from motif.agent.sdk import (
     MODEL_ACTION,
     AuditWriteFailed,
@@ -459,7 +459,7 @@ def test_exact_json_keeps_exact_numbers_and_refuses_lossy_ones() -> None:
         with pytest.raises(UnverifiableValue, match="cannot be held exactly") as caught:
             exact_json(lossy)
         assert "12345678901234567" not in str(caught.value)
-    with pytest.raises(UnverifiableValue, match=r"^core/digest.py: exact_json: not UTF-8 JSON"):
+    with pytest.raises(UnverifiableValue, match=r"^kernel/digest.py: exact_json: not UTF-8 JSON"):
         exact_json(b"{not json")
 
 

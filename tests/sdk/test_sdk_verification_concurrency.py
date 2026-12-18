@@ -10,27 +10,22 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.assurance.receipt import (
-    AUTHENTICATED_CACHE_SIZE,
+from motif.agent._internal.runtime.receipts import AUTHENTICATED_CACHE_SIZE, ReceiptAuthority
+from motif.agent._internal.runtime.release import ReleaseGate
+from motif.agent._internal.runtime.runs.run_identity import OpenRuns
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
+from motif.agent.kernel.digest import Snapshot, digest_of_bytes, snapshot_of
+from motif.agent.kernel.operation import Operation, OperationKind
+from motif.agent.kernel.policy.layers import PolicyLayer
+from motif.agent.kernel.receipts import (
     Receipt,
-    ReceiptAuthority,
     ReceiptState,
     Verdict,
     VerificationMethod,
     signed_receipt_bytes,
 )
-from motif.agent.core.assurance.release import (
-    ReleaseDecision,
-    ReleaseGate,
-    ReleasePolicy,
-    Requirement,
-)
-from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.core.digest import Snapshot, digest_of_bytes, snapshot_of
-from motif.agent.core.mediation.kernel import Operation, OperationKind
-from motif.agent.core.policy.layers import PolicyLayer
-from motif.agent.core.runs.run_identity import OpenRuns
-from motif.agent.core.signing import HmacVerifier
+from motif.agent.kernel.release import ReleaseDecision, ReleasePolicy, Requirement
+from motif.agent.kernel.signing import HmacVerifier
 from motif.agent.sdk import (
     MODEL_ACTION,
     Context,

@@ -1887,12 +1887,15 @@ withheld</code></pre>
 <h2 id="v-architecture-packages">패키지 층</h2>
 <p><code>motif.agent</code> 아래 코드는 층으로 나뉩니다. 각 층은 아래층에서만 import하고, 어기면 <code>scripts/check_boundary.py</code>가 CI를 실패시킵니다. 그래서 위층의 변경이 아래층의 동작을 바꾸지 못합니다.</p>
 <table><thead><tr><th scope="col">층</th><th scope="col">패키지</th><th scope="col">담는 것</th></tr></thead><tbody>
-<tr><th scope="row">0</th><td><code>core</code></td><td>중재 커널, 정책, 검증과 공개 게이트, 효과 저널과 상태 기계, 감사 이벤트, 서명. 표준 라이브러리만 쓰고 파일·네트워크 I/O가 없습니다.</td></tr>
-<tr><th scope="row">1</th><td><code>contracts</code>, <code>sdk</code></td><td>팩이 함께 쓰는 값 계약과 런타임: <code>Runtime</code>, <code>Context</code>, 데코레이터, <code>OutputGate</code>, 스트리밍, 백엔드.</td></tr>
-<tr><th scope="row">2</th><td><code>blocks</code>, <code>bridge</code>, <code>ext</code></td><td>표준 블록, SDK·HTTP 브리지, 저장소, 감사 싱크, 신뢰 도구, 프레임워크 연동.</td></tr>
-<tr><th scope="row">3</th><td><code>devtools</code>, <code>recipes</code></td><td>매니페스트와 개발 도구, 블록을 조합한 레시피.</td></tr>
-<tr><th scope="row">4</th><td><code>app</code></td><td>대부분의 애플리케이션이 쓰는 조립 API: <code>App</code>, <code>Module</code>, <code>Pack</code>.</td></tr>
-<tr><th scope="row">5</th><td><code>cli</code></td><td><code>motif-agent</code> 명령.</td></tr>
+<tr><th scope="row">0</th><td><code>kernel</code></td><td>시각, 파일·네트워크 I/O, 잠금, asyncio 없이 값과 판단만 담습니다: 연산과 경로, principal과 권한, 정책 묶음, 영수증과 공개 정책의 값, 효과 상태와 합법 전이, 감사 이벤트, 서명 바이트.</td></tr>
+<tr><th scope="row">1</th><td><code>ports</code></td><td>바깥 구현이 맞추는 Protocol: 효과 저널(기본 계약과 선택 능력), 감사 싱크, 검증기, 정책 버전 싱크, 상태 로그.</td></tr>
+<tr><th scope="row">2</th><td><code>adapters</code></td><td><code>ports</code>의 기본 구현. 지금은 메모리 저널 <code>InMemoryJournal</code>입니다.</td></tr>
+<tr><th scope="row">3</th><td><code>_internal</code></td><td>상태를 가진 실행 엔진: 중재 커널, 승인 원장, 영수증 권한과 공개 게이트, 정책 홀더, 실행 식별과 수명주기, 효과 디스패치. 어느 릴리스에서든 바뀔 수 있습니다.</td></tr>
+<tr><th scope="row">4</th><td><code>contracts</code>, <code>sdk</code></td><td>팩이 함께 쓰는 값 계약과 런타임: <code>Runtime</code>, <code>Context</code>, 데코레이터, <code>OutputGate</code>, 스트리밍, 백엔드.</td></tr>
+<tr><th scope="row">5</th><td><code>blocks</code>, <code>bridge</code>, <code>ext</code></td><td>표준 블록, SDK·HTTP 브리지, 저장소, 감사 싱크, 신뢰 도구, 프레임워크 연동.</td></tr>
+<tr><th scope="row">6</th><td><code>devtools</code>, <code>recipes</code></td><td>매니페스트와 개발 도구, 블록을 조합한 레시피.</td></tr>
+<tr><th scope="row">7</th><td><code>app</code></td><td>대부분의 애플리케이션이 쓰는 조립 API: <code>App</code>, <code>Module</code>, <code>Pack</code>.</td></tr>
+<tr><th scope="row">8</th><td><code>cli</code></td><td><code>motif-agent</code> 명령.</td></tr>
 </tbody></table>
 <p><code>motif.packs</code> 아래 팩은 이 모든 층 위에 있고, 코어를 <code>contracts</code>, <code>sdk</code>, <code>blocks</code>, <code>bridge</code>, <code>Pack</code>으로만 import합니다. 코어는 팩을 import하지 않습니다. 어떤 모듈이 지원되는 계약인지는 별개의 문제이며, <a href="#stability">API 안정성</a>의 등급이 정합니다.</p>
 
@@ -1946,12 +1949,15 @@ withheld</code></pre>
 <h2 id="v-architecture-packages">Package layers</h2>
 <p>The code under <code>motif.agent</code> is split into layers. A layer imports only from layers below it, and <code>scripts/check_boundary.py</code> fails CI otherwise, so a change in an upper layer cannot change the behavior of a lower one.</p>
 <table><thead><tr><th scope="col">Layer</th><th scope="col">Packages</th><th scope="col">What it holds</th></tr></thead><tbody>
-<tr><th scope="row">0</th><td><code>core</code></td><td>Mediation kernel, policy, assurance and release gate, effect journal and state machine, audit events, signing. Standard library only, with no file or network I/O.</td></tr>
-<tr><th scope="row">1</th><td><code>contracts</code>, <code>sdk</code></td><td>Value contracts shared by packs, and the runtime: <code>Runtime</code>, <code>Context</code>, decorators, <code>OutputGate</code>, streaming, backends.</td></tr>
-<tr><th scope="row">2</th><td><code>blocks</code>, <code>bridge</code>, <code>ext</code></td><td>Standard blocks, SDK and HTTP bridges, storage, audit sinks, trust tools and framework integrations.</td></tr>
-<tr><th scope="row">3</th><td><code>devtools</code>, <code>recipes</code></td><td>Manifests and development tooling; recipes that combine blocks.</td></tr>
-<tr><th scope="row">4</th><td><code>app</code></td><td><code>App</code>, <code>Module</code>, <code>Pack</code>: the composition API most applications use.</td></tr>
-<tr><th scope="row">5</th><td><code>cli</code></td><td>The <code>motif-agent</code> command.</td></tr>
+<tr><th scope="row">0</th><td><code>kernel</code></td><td>Values and decisions only, with no clock, file or network I/O, locks or asyncio: operations and routes, principals and grants, policy bundles, receipt and release-policy values, effect states and legal transitions, audit events, signed bytes.</td></tr>
+<tr><th scope="row">1</th><td><code>ports</code></td><td>The Protocols an outside implementation meets: effect journal (base contract and optional capabilities), audit sinks, verifiers, policy version sinks, state logs.</td></tr>
+<tr><th scope="row">2</th><td><code>adapters</code></td><td>Default implementations of <code>ports</code>; today the in-memory journal <code>InMemoryJournal</code>.</td></tr>
+<tr><th scope="row">3</th><td><code>_internal</code></td><td>The stateful run engine: mediation kernel, approval ledger, receipt authority and release gate, policy holder, run identity and lifecycle, effect dispatch. It may change in any release.</td></tr>
+<tr><th scope="row">4</th><td><code>contracts</code>, <code>sdk</code></td><td>Value contracts shared by packs, and the runtime: <code>Runtime</code>, <code>Context</code>, decorators, <code>OutputGate</code>, streaming, backends.</td></tr>
+<tr><th scope="row">5</th><td><code>blocks</code>, <code>bridge</code>, <code>ext</code></td><td>Standard blocks, SDK and HTTP bridges, storage, audit sinks, trust tools and framework integrations.</td></tr>
+<tr><th scope="row">6</th><td><code>devtools</code>, <code>recipes</code></td><td>Manifests and development tooling; recipes that combine blocks.</td></tr>
+<tr><th scope="row">7</th><td><code>app</code></td><td><code>App</code>, <code>Module</code>, <code>Pack</code>: the composition API most applications use.</td></tr>
+<tr><th scope="row">8</th><td><code>cli</code></td><td>The <code>motif-agent</code> command.</td></tr>
 </tbody></table>
 <p>Packs under <code>motif.packs</code> sit above all of these and import the core only through <code>contracts</code>, <code>sdk</code>, <code>blocks</code>, <code>bridge</code> and <code>Pack</code>. The core never imports a pack. Which modules are a supported contract is a separate question, answered by the stability tiers in <a href="#stability">API stability</a>.</p>
 
@@ -3444,7 +3450,7 @@ second call refused: effect already recorded</code></pre>
 <p>첫 배포에서는 정책용 Ed25519 서명기와 <code>version=1</code>을 <code>sign_policy</code>에 전달합니다. 반환된 번들과 신뢰할 공개 키를 배포 설정을 통해 전달하세요. 정책 개인 키는 발급 환경에서 관리합니다.</p><div class="snip"><div class="snip-head"><span>policy_bundle.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> datetime <span class="syntax-keyword">import</span> <span class="syntax-symbol">UTC</span>, datetime, timedelta</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">Ed25519Signer</span>, <span class="syntax-symbol">Permission</span>, <span class="syntax-symbol">PolicyBundle</span>, <span class="syntax-symbol">PolicyLayer</span>, seal</span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.core.policy.codec <span class="syntax-keyword">import</span> encode_bundle</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.kernel.policy.codec <span class="syntax-keyword">import</span> encode_bundle</span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">MODEL_ACTION</span></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
@@ -3535,7 +3541,7 @@ second call refused: effect already recorded</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">load_policy</span>(bundle_bytes: bytes, public_key_pem: bytes) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">PolicyHolder</span>:</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">from</span> motif.agent.core.policy.codec <span class="syntax-keyword">import</span> decode_bundle</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">from</span> motif.agent.kernel.policy.codec <span class="syntax-keyword">import</span> decode_bundle</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">from</span> motif.agent.ext.trust.asymmetric <span class="syntax-keyword">import</span> public_key_from_pem</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>trusted_key <span class="syntax-option">=</span> public_key_from_pem(public_key_pem)</span>
@@ -3582,7 +3588,7 @@ second call refused: effect already recorded</code></pre>
 <p>Call <code>sign_policy</code> with the policy Ed25519 signer and <code>version=1</code> for the first deployment. Transfer the returned bundle bytes and distribute the trusted public key through your deployment configuration. Keep the policy private key with the issuer.</p><div class="snip"><div class="snip-head"><span>policy_bundle.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> datetime <span class="syntax-keyword">import</span> <span class="syntax-symbol">UTC</span>, datetime, timedelta</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> <span class="syntax-symbol">Ed25519Signer</span>, <span class="syntax-symbol">Permission</span>, <span class="syntax-symbol">PolicyBundle</span>, <span class="syntax-symbol">PolicyLayer</span>, seal</span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.core.policy.codec <span class="syntax-keyword">import</span> encode_bundle</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.kernel.policy.codec <span class="syntax-keyword">import</span> encode_bundle</span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">MODEL_ACTION</span></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
@@ -3673,7 +3679,7 @@ second call refused: effect already recorded</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">load_policy</span>(bundle_bytes: bytes, public_key_pem: bytes) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">PolicyHolder</span>:</span>
-<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">from</span> motif.agent.core.policy.codec <span class="syntax-keyword">import</span> decode_bundle</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">from</span> motif.agent.kernel.policy.codec <span class="syntax-keyword">import</span> decode_bundle</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">from</span> motif.agent.ext.trust.asymmetric <span class="syntax-keyword">import</span> public_key_from_pem</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>trusted_key <span class="syntax-option">=</span> public_key_from_pem(public_key_pem)</span>
@@ -3832,13 +3838,13 @@ second call refused: effect already recorded</code></pre>
 
 <h2 id="v-extensions-points">확장 지점 고르기</h2>
 <table><thead><tr><th scope="col">하려는 일</th><th scope="col">구현할 것</th><th scope="col">정의된 곳</th><th scope="col">넘기는 곳</th></tr></thead><tbody>
-<tr><th scope="row">결과 검사</th><td><code>Verifier</code>, 또는 <code>@app.check</code>를 붙인 함수</td><td><code>core.assurance.receipt</code></td><td><code>OutputGate(verifiers=)</code>, <code>Runtime.*(verifiers=)</code></td></tr>
-<tr><th scope="row">자체 규칙으로 호출 거부</th><td><code>Rule</code></td><td><code>core.mediation.kernel</code></td><td><code>runtime_options={"rules": [...]}</code>, <code>Runtime.local(rules=)</code></td></tr>
-<tr><th scope="row">모델이나 서비스 연결</th><td><code>Adapter</code>, 또는 비동기 JSON 함수</td><td><code>core.mediation.kernel</code></td><td><code>app.model</code>, <code>Runtime.*(adapters=)</code></td></tr>
-<tr><th scope="row">감사 이벤트 저장</th><td><code>AuditSink</code> 또는 <code>AsyncAuditSink</code></td><td><code>core.audit</code></td><td><code>App.*(audit=)</code>, <code>Runtime.*(audit=)</code></td></tr>
-<tr><th scope="row">이벤트나 결과 관찰</th><td><code>EventObserver</code>, <code>ResultObserver</code></td><td><code>core.audit</code>, <code>sdk</code></td><td><code>observers=</code>, <code>result_observers=</code></td></tr>
-<tr><th scope="row">도구 효과를 자기 저장소에 기록</th><td><code>EffectJournal</code></td><td><code>core.effects.journal</code></td><td><code>App.*(journal=)</code>, <code>Runtime.local(journal=)</code></td></tr>
-<tr><th scope="row">권한 조회</th><td><code>PrincipalDirectory</code></td><td><code>core.mediation.permission</code></td><td><code>App.secure(principals=)</code></td></tr>
+<tr><th scope="row">결과 검사</th><td><code>Verifier</code>, 또는 <code>@app.check</code>를 붙인 함수</td><td><code>ports.verification</code></td><td><code>OutputGate(verifiers=)</code>, <code>Runtime.*(verifiers=)</code></td></tr>
+<tr><th scope="row">자체 규칙으로 호출 거부</th><td><code>Rule</code></td><td><code>kernel.operation</code></td><td><code>runtime_options={"rules": [...]}</code>, <code>Runtime.local(rules=)</code></td></tr>
+<tr><th scope="row">모델이나 서비스 연결</th><td><code>Adapter</code>, 또는 비동기 JSON 함수</td><td><code>kernel.operation</code></td><td><code>app.model</code>, <code>Runtime.*(adapters=)</code></td></tr>
+<tr><th scope="row">감사 이벤트 저장</th><td><code>AuditSink</code> 또는 <code>AsyncAuditSink</code></td><td><code>ports.audit</code></td><td><code>App.*(audit=)</code>, <code>Runtime.*(audit=)</code></td></tr>
+<tr><th scope="row">이벤트나 결과 관찰</th><td><code>EventObserver</code>, <code>ResultObserver</code></td><td><code>ports.audit</code>, <code>sdk</code></td><td><code>observers=</code>, <code>result_observers=</code></td></tr>
+<tr><th scope="row">도구 효과를 자기 저장소에 기록</th><td><code>EffectJournal</code></td><td><code>ports.journal</code></td><td><code>App.*(journal=)</code>, <code>Runtime.local(journal=)</code></td></tr>
+<tr><th scope="row">권한 조회</th><td><code>PrincipalDirectory</code></td><td><code>kernel.permission</code></td><td><code>App.secure(principals=)</code></td></tr>
 <tr><th scope="row">언어·지역·업무용 도구 배포</th><td><code>Pack</code></td><td><code>app.pack</code></td><td><code>app.include(pack)</code>와 <code>motif.packs</code> entry point</td></tr>
 </tbody></table>
 <p>모듈 경로는 <code>motif.agent</code> 아래입니다. 프로토콜은 정의한 모듈에서 import하세요. 이 모듈의 이름은 Extension 등급이라 <a href="#stability">API 안정성</a>에 적힌 대로 마이너 릴리스에서만 바뀝니다. 여기 나온 확장은 모두 애플리케이션 프로세스 안에서 그 권한으로 실행되며, Motif가 따로 격리하지 않습니다.</p>
@@ -3849,7 +3855,7 @@ second call refused: effect already recorded</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">import</span> json</span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> collections.abc <span class="syntax-keyword">import</span> <span class="syntax-symbol">Sequence</span></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.core.assurance.receipt <span class="syntax-keyword">import</span> <span class="syntax-symbol">VerificationMethod</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.kernel.receipts <span class="syntax-keyword">import</span> <span class="syntax-symbol">VerificationMethod</span></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> (</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">Diagnostic</span>,</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">OutputGate</span>,</span>
@@ -4056,7 +4062,7 @@ confirmed, human_review, abandoned: final</code></pre>
 <tr><th scope="row"><code>owner_pid</code></th><td>확인하지 않음</td><td>파일을 잠근 프로세스가 있을 때. 포크한 프로세스의 실행을 거부합니다.</td></tr>
 <tr><th scope="row"><code>close()</code></th><td>닫지 않음</td><td>런타임이 닫힐 때 함께 닫아야 하는 자원이 있을 때.</td></tr>
 </tbody></table>
-<p>선택 속성은 <code>journal_traits(journal)</code> 한 곳에서 읽습니다. 선언했는데 형식이 틀리면(<code>blocking = "yes"</code>, <code>max_batch = 0</code>, <code>write_many</code>만 있고 <code>max_batch</code> 없음, 메서드가 아닌 <code>dispatch_settled</code>) 기본값으로 넘어가지 않고 런타임을 만들 때 <code>SecurityConfigurationError</code>로 거부합니다. 각 속성의 형식은 <code>motif.agent.core.effects.journal</code>의 Protocol(<code>BlockingJournal</code>, <code>BatchingJournal</code>, <code>SettlementTrackingJournal</code> 등)에 있습니다.</p>
+<p>선택 속성은 <code>journal_traits(journal)</code> 한 곳에서 읽습니다. 선언했는데 형식이 틀리면(<code>blocking = "yes"</code>, <code>max_batch = 0</code>, <code>write_many</code>만 있고 <code>max_batch</code> 없음, 메서드가 아닌 <code>dispatch_settled</code>) 기본값으로 넘어가지 않고 런타임을 만들 때 <code>SecurityConfigurationError</code>로 거부합니다. 각 속성의 형식은 <code>motif.agent.ports.journal</code>의 Protocol(<code>BlockingJournal</code>, <code>BatchingJournal</code>, <code>SettlementTrackingJournal</code> 등)에 있습니다.</p>
 <p>저장소의 <code>tests/journal_contract.py</code>는 함께 배포하는 모든 저널에 같은 모델 기반 테스트를 돌립니다. 복사해서 직접 만든 저널을 시험하세요.</p>
 
 <h2 id="v-extensions-directories">자기 인증 시스템에서 권한 조회하기</h2>
@@ -4122,13 +4128,13 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 
 <h2 id="v-extensions-points">Choose an extension point</h2>
 <table><thead><tr><th scope="col">To</th><th scope="col">Implement</th><th scope="col">Defined in</th><th scope="col">Pass it as</th></tr></thead><tbody>
-<tr><th scope="row">Check a result</th><td><code>Verifier</code>, or a function with <code>@app.check</code></td><td><code>core.assurance.receipt</code></td><td><code>OutputGate(verifiers=)</code>, <code>Runtime.*(verifiers=)</code></td></tr>
-<tr><th scope="row">Refuse a call by your own rule</th><td><code>Rule</code></td><td><code>core.mediation.kernel</code></td><td><code>runtime_options={"rules": [...]}</code>, <code>Runtime.local(rules=)</code></td></tr>
-<tr><th scope="row">Reach a model or service</th><td><code>Adapter</code>, or an async JSON function</td><td><code>core.mediation.kernel</code></td><td><code>app.model</code>, <code>Runtime.*(adapters=)</code></td></tr>
-<tr><th scope="row">Store audit events</th><td><code>AuditSink</code> or <code>AsyncAuditSink</code></td><td><code>core.audit</code></td><td><code>App.*(audit=)</code>, <code>Runtime.*(audit=)</code></td></tr>
-<tr><th scope="row">Watch events or results</th><td><code>EventObserver</code>, <code>ResultObserver</code></td><td><code>core.audit</code>, <code>sdk</code></td><td><code>observers=</code>, <code>result_observers=</code></td></tr>
-<tr><th scope="row">Keep tool effects in your store</th><td><code>EffectJournal</code></td><td><code>core.effects.journal</code></td><td><code>App.*(journal=)</code>, <code>Runtime.local(journal=)</code></td></tr>
-<tr><th scope="row">Look up grants</th><td><code>PrincipalDirectory</code></td><td><code>core.mediation.permission</code></td><td><code>App.secure(principals=)</code></td></tr>
+<tr><th scope="row">Check a result</th><td><code>Verifier</code>, or a function with <code>@app.check</code></td><td><code>ports.verification</code></td><td><code>OutputGate(verifiers=)</code>, <code>Runtime.*(verifiers=)</code></td></tr>
+<tr><th scope="row">Refuse a call by your own rule</th><td><code>Rule</code></td><td><code>kernel.operation</code></td><td><code>runtime_options={"rules": [...]}</code>, <code>Runtime.local(rules=)</code></td></tr>
+<tr><th scope="row">Reach a model or service</th><td><code>Adapter</code>, or an async JSON function</td><td><code>kernel.operation</code></td><td><code>app.model</code>, <code>Runtime.*(adapters=)</code></td></tr>
+<tr><th scope="row">Store audit events</th><td><code>AuditSink</code> or <code>AsyncAuditSink</code></td><td><code>ports.audit</code></td><td><code>App.*(audit=)</code>, <code>Runtime.*(audit=)</code></td></tr>
+<tr><th scope="row">Watch events or results</th><td><code>EventObserver</code>, <code>ResultObserver</code></td><td><code>ports.audit</code>, <code>sdk</code></td><td><code>observers=</code>, <code>result_observers=</code></td></tr>
+<tr><th scope="row">Keep tool effects in your store</th><td><code>EffectJournal</code></td><td><code>ports.journal</code></td><td><code>App.*(journal=)</code>, <code>Runtime.local(journal=)</code></td></tr>
+<tr><th scope="row">Look up grants</th><td><code>PrincipalDirectory</code></td><td><code>kernel.permission</code></td><td><code>App.secure(principals=)</code></td></tr>
 <tr><th scope="row">Publish tools for a language, place or domain</th><td><code>Pack</code></td><td><code>app.pack</code></td><td><code>app.include(pack)</code> and a <code>motif.packs</code> entry point</td></tr>
 </tbody></table>
 <p>Module paths are under <code>motif.agent</code>. Import protocols from the module that defines them; names in those modules are in the Extension tier and change only in a minor release, as <a href="#stability">API stability</a> describes. Everything listed here runs inside your application's process with its privileges, so Motif does not sandbox it.</p>
@@ -4139,7 +4145,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">import</span> json</span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> collections.abc <span class="syntax-keyword">import</span> <span class="syntax-symbol">Sequence</span></span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
-<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.core.assurance.receipt <span class="syntax-keyword">import</span> <span class="syntax-symbol">VerificationMethod</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.kernel.receipts <span class="syntax-keyword">import</span> <span class="syntax-symbol">VerificationMethod</span></span>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> (</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">Diagnostic</span>,</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">OutputGate</span>,</span>
@@ -4346,7 +4352,7 @@ confirmed, human_review, abandoned: final</code></pre>
 <tr><th scope="row"><code>owner_pid</code></th><td>Not checked</td><td>One process locks the store; runs in a forked process are refused.</td></tr>
 <tr><th scope="row"><code>close()</code></th><td>Not closed</td><td>The journal holds a resource to close with the runtime.</td></tr>
 </tbody></table>
-<p>Optional members are read in one place, <code>journal_traits(journal)</code>. A member declared with the wrong type (<code>blocking = "yes"</code>, <code>max_batch = 0</code>, <code>write_many</code> without <code>max_batch</code>, a <code>dispatch_settled</code> that is not a method) does not fall back to the default: the runtime refuses it with <code>SecurityConfigurationError</code> when it is built. The Protocols in <code>motif.agent.core.effects.journal</code> (<code>BlockingJournal</code>, <code>BatchingJournal</code>, <code>SettlementTrackingJournal</code> and the rest) give each member's type.</p>
+<p>Optional members are read in one place, <code>journal_traits(journal)</code>. A member declared with the wrong type (<code>blocking = "yes"</code>, <code>max_batch = 0</code>, <code>write_many</code> without <code>max_batch</code>, a <code>dispatch_settled</code> that is not a method) does not fall back to the default: the runtime refuses it with <code>SecurityConfigurationError</code> when it is built. The Protocols in <code>motif.agent.ports.journal</code> (<code>BlockingJournal</code>, <code>BatchingJournal</code>, <code>SettlementTrackingJournal</code> and the rest) give each member's type.</p>
 <p>The repository's <code>tests/journal_contract.py</code> runs the same model-based tests against every journal it ships; copy it to test yours.</p>
 
 <h2 id="v-extensions-directories">Look up grants from your identity system</h2>
@@ -6162,10 +6168,20 @@ PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
 </tbody></table>
 
 <h2 id="v-migration-imports">옮긴 import 경로</h2>
-<p><code>motif.agent.app</code>, <code>motif.agent.sdk</code>, <code>motif.agent.core.effects</code>, <code>motif.agent.ext.integrations.otel</code>에서 가져오는 이름은 그대로입니다. 아래 모듈에서 가져오던 이름은 옮겼고, 옛 경로는 남기지 않았습니다.</p>
+<p><code>motif.agent.app</code>, <code>motif.agent.sdk</code>, <code>motif.agent.ext.integrations.otel</code>에서 가져오는 이름은 그대로입니다. 아래 모듈에서 가져오던 이름은 옮겼고, 옛 경로는 남기지 않았습니다.</p>
 <table><thead><tr><th scope="col"><code>motif.agent</code> 아래 옛 경로</th><th scope="col">새 경로</th></tr></thead><tbody>
-<tr><th scope="row"><code>core.policy.bundle</code>: <code>PolicyHolder</code>, <code>BundlePhase</code>, <code>BundleValidator</code>, <code>PolicyStateInvalid</code>, <code>RevocationNotDurable</code>, <code>PolicyVersionSink</code></th><td><code>core.policy.holder</code></td></tr>
-<tr><th scope="row"><code>core.policy.bundle</code>: <code>encode_bundle</code>, <code>decode_bundle</code>, <code>signed_bytes</code>, <code>layer_to_json</code>, <code>layer_from_json</code></th><td><code>core.policy.codec</code></td></tr>
+<tr><th scope="row"><code>core.effects</code>가 묶어 내보내던 이름</th><td>오류는 <code>kernel.effects.errors</code>, 상태는 <code>kernel.effects.state</code>, ID는 <code>kernel.effects.ids</code>, 결과는 <code>kernel.effects.outcome</code>, <code>EffectJournal</code>·<code>EffectMeta</code>·<code>JournalWrite</code>는 <code>ports.journal</code>, <code>InMemoryJournal</code>은 <code>adapters.journal.memory</code>. <code>ManagedEffect</code>와 <code>EffectSlot</code>은 Internal입니다.</td></tr>
+<tr><th scope="row"><code>core.effects.journal</code></th><td>Protocol과 <code>journal_traits</code>는 <code>ports.journal</code>, <code>require_legal_transition</code>은 <code>kernel.effects.transitions</code></td></tr>
+<tr><th scope="row"><code>core.mediation.kernel</code></th><td><code>Operation</code>, <code>Route</code>, <code>OperationKind</code>, <code>MediationDenied</code>, <code>Rule</code>, <code>Adapter</code>, 가드 형식은 <code>kernel.operation</code>. <code>Kernel</code>과 <code>Permit</code>은 Internal입니다.</td></tr>
+<tr><th scope="row"><code>core.mediation.labels</code></th><td>라벨 값과 서명 바이트는 <code>kernel.labels</code>. <code>LabelTracker</code>, <code>LabelAuthority</code>, <code>DisclosureRule</code>은 Internal입니다.</td></tr>
+<tr><th scope="row"><code>core.assurance.receipt</code></th><td>영수증 값과 서명 바이트는 <code>kernel.receipts</code>, <code>Verifier</code>·<code>VerificationCalls</code>·<code>RevocationView</code>·<code>DiagnosticRecords</code>·<code>IssuanceLedger</code>는 <code>ports.verification</code>. <code>ReceiptAuthority</code>는 Internal입니다.</td></tr>
+<tr><th scope="row"><code>core.assurance.release</code></th><td>공개 정책과 결과 값은 <code>kernel.release</code>. <code>ReleaseGate</code>는 Internal입니다.</td></tr>
+<tr><th scope="row"><code>core.audit</code></th><td>이벤트와 기록은 <code>kernel.audit</code>, <code>AuditSink</code>·<code>AsyncAuditSink</code>·<code>EventObserver</code>·<code>Trace*</code>는 <code>ports.audit</code></td></tr>
+<tr><th scope="row"><code>core.policy.bundle</code>나 <code>core.policy.holder</code>: <code>BundlePhase</code>, <code>BundleValidator</code>, <code>PolicyView</code>, <code>PolicyStateInvalid</code>, <code>RevocationNotDurable</code> / <code>PolicyVersionSink</code> / <code>PolicyHolder</code></th><td><code>kernel.policy.view</code> / <code>ports.policy</code> / <code>motif.agent.app</code></td></tr>
+<tr><th scope="row"><code>core.policy.bundle</code>: <code>encode_bundle</code>, <code>decode_bundle</code>, <code>signed_bytes</code>, <code>layer_to_json</code>, <code>layer_from_json</code></th><td><code>kernel.policy.codec</code></td></tr>
+<tr><th scope="row"><code>core.state_log</code>: <code>StateLog</code> / <code>StateMode</code></th><td><code>ports.state_log</code> / <code>motif.agent.app</code></td></tr>
+<tr><th scope="row"><code>core.runs.clock</code>: <code>Clock</code></th><td><code>kernel.clock</code></td></tr>
+<tr><th scope="row">그 밖의 <code>core</code> 모듈</th><td><code>core.checks</code>, <code>core.digest</code>, <code>core.values</code>, <code>core.text</code>, <code>core.signing</code>, <code>core.mediation.principal</code>, <code>core.mediation.permission</code>, <code>core.mediation.permission_value</code>, <code>core.mediation.reasons</code>, <code>core.mediation.environment</code>, <code>core.assurance.evidence</code>, <code>core.policy.layers</code>는 같은 이름으로 <code>kernel</code> 아래에 있습니다. <code>core.assurance.registry</code>는 <code>kernel.dimensions</code>입니다. <code>core.runs</code>, <code>core.effects.managed</code>, <code>core.mediation.authorization</code> 같은 실행 엔진은 Internal입니다.</td></tr>
 <tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileEffectJournal</code></th><td><code>ext.storage.journal</code></td></tr>
 <tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileHeadAnchor</code>, <code>MonotonicCounter</code>, <code>StoredAnchor</code></th><td><code>ext.storage.anchor</code></td></tr>
 <tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileRecordingLedger</code> / <code>JsonRecordStore</code></th><td><code>ext.storage.ledger</code> / <code>ext.storage.records</code></td></tr>
@@ -6196,9 +6212,8 @@ PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
 
 <h2 id="v-migration-extensions">확장을 만든 경우</h2>
 <ul>
-<li>저널은 이미 가진 ID로 <code>begin</code>이 불리면 <code>EffectAlreadyRecorded</code>(<code>motif.agent.core.effects</code>)를 내야 합니다. 등록된 도구는 이 예외와 <code>EffectRecordExists</code>만 <code>EffectIdConflict</code>로 바꿉니다.</li>
+<li>저널은 이미 가진 ID로 <code>begin</code>이 불리면 <code>EffectAlreadyRecorded</code>(<code>motif.agent.kernel.effects.errors</code>)를 내야 합니다. 등록된 도구는 이 예외와 <code>EffectRecordExists</code>만 <code>EffectIdConflict</code>로 바꿉니다.</li>
 <li>저널은 <code>durable</code>을 선언할 수 있으며, 선언하지 않으면 영속으로 봅니다. 여러 프로세스가 공유하는데 <code>dispatch_settled</code>가 없는 저널은 <code>JournalCapabilityWarning</code>을 냅니다.</li>
-<li><code>Kernel</code>, <code>LabelTracker</code>, <code>LabelAuthority</code>, <code>ReceiptAuthority</code>는 키워드 <code>open_runs=</code>가 필요합니다. <code>Kernel.start</code>는 없어졌으니 <code>execute</code>나 <code>start_awaiting_guards</code>를 쓰세요.</li>
 <li><code>permissions_for</code>가 있는 디렉터리는 <code>tenant_scoped = True</code>도 선언해야 테넌트를 격리한다고 봅니다.</li>
 <li><code>CredentialTransport</code>는 <code>upstream=</code>으로 받은 전송을 닫지 않습니다.</li>
 <li><code>VerificationResult</code>에 <code>revisable</code>이 생겼습니다. <code>revisable=False</code>인 FAIL은 수정 가능한 차원에서도 막습니다.</li>
@@ -6227,10 +6242,20 @@ PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
 </tbody></table>
 
 <h2 id="v-migration-imports">Moved import paths</h2>
-<p>Names imported from <code>motif.agent.app</code>, <code>motif.agent.sdk</code>, <code>motif.agent.core.effects</code> and <code>motif.agent.ext.integrations.otel</code> did not move. Names imported from the modules below did, and the old paths were not kept.</p>
+<p>Names imported from <code>motif.agent.app</code>, <code>motif.agent.sdk</code> and <code>motif.agent.ext.integrations.otel</code> did not move. Names imported from the modules below did, and the old paths were not kept.</p>
 <table><thead><tr><th scope="col">Old path under <code>motif.agent</code></th><th scope="col">New path</th></tr></thead><tbody>
-<tr><th scope="row"><code>core.policy.bundle</code>: <code>PolicyHolder</code>, <code>BundlePhase</code>, <code>BundleValidator</code>, <code>PolicyStateInvalid</code>, <code>RevocationNotDurable</code>, <code>PolicyVersionSink</code></th><td><code>core.policy.holder</code></td></tr>
-<tr><th scope="row"><code>core.policy.bundle</code>: <code>encode_bundle</code>, <code>decode_bundle</code>, <code>signed_bytes</code>, <code>layer_to_json</code>, <code>layer_from_json</code></th><td><code>core.policy.codec</code></td></tr>
+<tr><th scope="row">Names <code>core.effects</code> re-exported</th><td>Errors in <code>kernel.effects.errors</code>, states in <code>kernel.effects.state</code>, IDs in <code>kernel.effects.ids</code>, outcomes in <code>kernel.effects.outcome</code>, <code>EffectJournal</code>, <code>EffectMeta</code> and <code>JournalWrite</code> in <code>ports.journal</code>, <code>InMemoryJournal</code> in <code>adapters.journal.memory</code>. <code>ManagedEffect</code> and <code>EffectSlot</code> are Internal.</td></tr>
+<tr><th scope="row"><code>core.effects.journal</code></th><td>Protocols and <code>journal_traits</code> in <code>ports.journal</code>; <code>require_legal_transition</code> in <code>kernel.effects.transitions</code></td></tr>
+<tr><th scope="row"><code>core.mediation.kernel</code></th><td><code>Operation</code>, <code>Route</code>, <code>OperationKind</code>, <code>MediationDenied</code>, <code>Rule</code>, <code>Adapter</code> and the guard types in <code>kernel.operation</code>. <code>Kernel</code> and <code>Permit</code> are Internal.</td></tr>
+<tr><th scope="row"><code>core.mediation.labels</code></th><td>Label values and signed bytes in <code>kernel.labels</code>. <code>LabelTracker</code>, <code>LabelAuthority</code> and <code>DisclosureRule</code> are Internal.</td></tr>
+<tr><th scope="row"><code>core.assurance.receipt</code></th><td>Receipt values and signed bytes in <code>kernel.receipts</code>; <code>Verifier</code>, <code>VerificationCalls</code>, <code>RevocationView</code>, <code>DiagnosticRecords</code> and <code>IssuanceLedger</code> in <code>ports.verification</code>. <code>ReceiptAuthority</code> is Internal.</td></tr>
+<tr><th scope="row"><code>core.assurance.release</code></th><td>Release policy and result values in <code>kernel.release</code>. <code>ReleaseGate</code> is Internal.</td></tr>
+<tr><th scope="row"><code>core.audit</code></th><td>Events and records in <code>kernel.audit</code>; <code>AuditSink</code>, <code>AsyncAuditSink</code>, <code>EventObserver</code> and <code>Trace*</code> in <code>ports.audit</code></td></tr>
+<tr><th scope="row"><code>core.policy.bundle</code> or <code>core.policy.holder</code>: <code>BundlePhase</code>, <code>BundleValidator</code>, <code>PolicyView</code>, <code>PolicyStateInvalid</code>, <code>RevocationNotDurable</code> / <code>PolicyVersionSink</code> / <code>PolicyHolder</code></th><td><code>kernel.policy.view</code> / <code>ports.policy</code> / <code>motif.agent.app</code></td></tr>
+<tr><th scope="row"><code>core.policy.bundle</code>: <code>encode_bundle</code>, <code>decode_bundle</code>, <code>signed_bytes</code>, <code>layer_to_json</code>, <code>layer_from_json</code></th><td><code>kernel.policy.codec</code></td></tr>
+<tr><th scope="row"><code>core.state_log</code>: <code>StateLog</code> / <code>StateMode</code></th><td><code>ports.state_log</code> / <code>motif.agent.app</code></td></tr>
+<tr><th scope="row"><code>core.runs.clock</code>: <code>Clock</code></th><td><code>kernel.clock</code></td></tr>
+<tr><th scope="row">Other <code>core</code> modules</th><td><code>core.checks</code>, <code>core.digest</code>, <code>core.values</code>, <code>core.text</code>, <code>core.signing</code>, <code>core.mediation.principal</code>, <code>core.mediation.permission</code>, <code>core.mediation.permission_value</code>, <code>core.mediation.reasons</code>, <code>core.mediation.environment</code>, <code>core.assurance.evidence</code> and <code>core.policy.layers</code> keep their names under <code>kernel</code>. <code>core.assurance.registry</code> is <code>kernel.dimensions</code>. Run engine modules such as <code>core.runs</code>, <code>core.effects.managed</code> and <code>core.mediation.authorization</code> are Internal.</td></tr>
 <tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileEffectJournal</code></th><td><code>ext.storage.journal</code></td></tr>
 <tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileHeadAnchor</code>, <code>MonotonicCounter</code>, <code>StoredAnchor</code></th><td><code>ext.storage.anchor</code></td></tr>
 <tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileRecordingLedger</code> / <code>JsonRecordStore</code></th><td><code>ext.storage.ledger</code> / <code>ext.storage.records</code></td></tr>
@@ -6261,9 +6286,8 @@ PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
 
 <h2 id="v-migration-extensions">For extension authors</h2>
 <ul>
-<li>A journal must raise <code>EffectAlreadyRecorded</code> (from <code>motif.agent.core.effects</code>) when <code>begin</code> is called for an ID it already holds. Registered tools turn only this and <code>EffectRecordExists</code> into <code>EffectIdConflict</code>.</li>
+<li>A journal must raise <code>EffectAlreadyRecorded</code> (from <code>motif.agent.kernel.effects.errors</code>) when <code>begin</code> is called for an ID it already holds. Registered tools turn only this and <code>EffectRecordExists</code> into <code>EffectIdConflict</code>.</li>
 <li>A journal may declare <code>durable</code>; undeclared is treated as durable. A journal shared between processes without <code>dispatch_settled</code> emits <code>JournalCapabilityWarning</code>.</li>
-<li><code>Kernel</code>, <code>LabelTracker</code>, <code>LabelAuthority</code> and <code>ReceiptAuthority</code> need the keyword <code>open_runs=</code>. <code>Kernel.start</code> was removed; use <code>execute</code> or <code>start_awaiting_guards</code>.</li>
 <li>A directory with <code>permissions_for</code> must also declare <code>tenant_scoped = True</code> to count as isolating tenants.</li>
 <li><code>CredentialTransport</code> no longer closes a transport passed as <code>upstream=</code>.</li>
 <li><code>VerificationResult</code> has <code>revisable</code>; a FAIL with <code>revisable=False</code> blocks even on a revisable dimension.</li>

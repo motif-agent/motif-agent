@@ -3,7 +3,7 @@ from typing import Any
 
 from motif.agent.blocks.common import EVIDENCE_MISSING, part_of, string_tuple
 from motif.agent.blocks.reconcile.service import Number, keys_of, reconciled, tolerances_of
-from motif.agent.core.values import json_value
+from motif.agent.kernel.values import json_value
 from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationCalls, VerificationResult
 
 MODULE = "blocks/reconcile/verifiers.py"

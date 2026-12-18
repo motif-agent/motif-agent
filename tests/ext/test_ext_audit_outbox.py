@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable
 from motif.agent.ext import fileio
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.ext.audit.outbox import OutboxShipper, offset_path, quarantine_path
+from motif.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable
 
 
 def event(number: int) -> AuditEvent:

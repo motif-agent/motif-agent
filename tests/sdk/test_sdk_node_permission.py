@@ -19,8 +19,8 @@ from motif.agent.app import (
     generate_private_key,
     seal,
 )
-from motif.agent.core.mediation.kernel import MediationDenied
-from motif.agent.core.mediation.principal import PrincipalContext
+from motif.agent.kernel.operation import MediationDenied
+from motif.agent.kernel.principal import PrincipalContext
 from motif.agent.sdk import Context, Runtime, agent, block, register
 from motif.agent.sdk.execution.development import declared_registry
 from motif.agent.sdk.security.config import SecurityConfig

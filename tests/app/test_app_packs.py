@@ -9,8 +9,8 @@ from motif.agent import App, Module, Pack
 from motif.agent.app import Permission
 from motif.agent.app import pack as pack_module
 from motif.agent.app.pack import ENTRY_POINTS, FoundPack, find_packs, load_pack
-from motif.agent.core.mediation.permission import StaticDirectory
-from motif.agent.core.mediation.principal import PrincipalRef
+from motif.agent.kernel.permission import StaticDirectory
+from motif.agent.kernel.principal import PrincipalRef
 from motif.agent.sdk import Context, ReleaseResult, SdkError
 from motif.agent.sdk.agents.nodes import node_spec_of
 from motif.agent.sdk.security.config import Protection

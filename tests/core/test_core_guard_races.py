@@ -5,10 +5,11 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from motif.agent.core.digest import snapshot_of
-from motif.agent.core.mediation.kernel import Kernel, MediationDenied, Operation, OperationKind
-from motif.agent.core.mediation.reasons import RefusalReason
-from motif.agent.core.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from motif.agent._internal.runtime.mediation import Kernel
+from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from motif.agent.kernel.digest import snapshot_of
+from motif.agent.kernel.operation import MediationDenied, Operation, OperationKind
+from motif.agent.kernel.reasons import RefusalReason
 from motif.agent.sdk.execution.development import VirtualClock
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 

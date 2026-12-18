@@ -7,7 +7,7 @@ from types import MappingProxyType
 from typing import Any, Literal
 
 from motif.agent.bridge.contract import RequestRefused
-from motif.agent.core.checks import require_nonempty_text
+from motif.agent.kernel.checks import require_nonempty_text
 
 MODULE = "bridge/ruleset.py"
 DEFAULT_CLIENT_TYPES = frozenset({"function", "custom"})

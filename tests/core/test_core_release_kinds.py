@@ -3,26 +3,19 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from motif.agent.core.assurance.receipt import (
-    Receipt,
-    ReceiptAuthority,
-    Verdict,
-    VerificationMethod,
-    signed_receipt_bytes,
-)
-from motif.agent.core.assurance.release import (
+from motif.agent._internal.runtime.receipts import ReceiptAuthority
+from motif.agent._internal.runtime.release import ReleaseGate, _Evaluation, _strongest
+from motif.agent._internal.runtime.runs.run_identity import OpenRuns
+from motif.agent.kernel.digest import snapshot_of
+from motif.agent.kernel.receipts import Receipt, Verdict, VerificationMethod, signed_receipt_bytes
+from motif.agent.kernel.release import (
+    ReasonKind,
     ReleaseDecision,
-    ReleaseGate,
     ReleasePolicy,
     Requirement,
-    _Evaluation,
-    _ReasonKind,
-    _strongest,
     is_shortfall_reason,
 )
-from motif.agent.core.digest import snapshot_of
-from motif.agent.core.runs.run_identity import OpenRuns
-from motif.agent.core.signing import HmacVerifier, hmac_tag
+from motif.agent.kernel.signing import HmacVerifier, hmac_tag
 
 KEY = b"k" * 32
 START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -34,11 +27,11 @@ ONLY_A = ReleasePolicy(frozenset({"core.a"}))
 HUMAN_A = frozenset({Requirement("core.a", frozenset({VerificationMethod.HUMAN}))})
 SHORTFALLS = frozenset(
     {
-        _ReasonKind.FAILED,
-        _ReasonKind.UNKNOWN,
-        _ReasonKind.MISSING_RECEIPT,
-        _ReasonKind.INSUFFICIENT_ASSURANCE,
-        _ReasonKind.HUMAN_REVIEW,
+        ReasonKind.FAILED,
+        ReasonKind.UNKNOWN,
+        ReasonKind.MISSING_RECEIPT,
+        ReasonKind.INSUFFICIENT_ASSURANCE,
+        ReasonKind.HUMAN_REVIEW,
     }
 )
 
@@ -191,7 +184,7 @@ def evaluation_of(case: Case) -> _Evaluation:
     )
 
 
-def unmet_of(case: Case) -> list[tuple[_ReasonKind, str]]:
+def unmet_of(case: Case) -> list[tuple[ReasonKind, str]]:
     return [(unmet.kind, unmet.reason) for unmet in evaluation_of(case).unmet()]
 
 
@@ -222,7 +215,7 @@ def test_every_unmet_reason_starts_with_its_kind_and_agrees_on_shortfall(case: C
 
 def test_the_cases_cover_every_reason_kind() -> None:
     produced = {kind for case in CASES.values() for kind, _ in unmet_of(case)}
-    assert produced == set(_ReasonKind)
+    assert produced == set(ReasonKind)
 
 
 @pytest.mark.parametrize("case", OUTRANKING.values(), ids=OUTRANKING.keys())

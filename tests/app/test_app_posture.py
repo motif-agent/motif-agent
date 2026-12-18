@@ -6,10 +6,10 @@ import pytest
 
 from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwargs
 from motif.agent import App, Module, PostureRefused
+from motif.agent.adapters.journal.memory import InMemoryJournal
 from motif.agent.app import SigningKeys
-from motif.agent.core.effects.memory import InMemoryJournal
-from motif.agent.core.mediation.permission_value import Permission
 from motif.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
+from motif.agent.kernel.permission_value import Permission
 from motif.agent.sdk import (
     Context,
     ReleaseDecision,

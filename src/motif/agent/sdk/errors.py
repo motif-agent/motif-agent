@@ -1,6 +1,6 @@
-from motif.agent.core.effects import state as effect_states
-from motif.agent.core.effects.errors import IllegalTransition
-from motif.agent.core.effects.state import EffectCertainty, EffectState
+from motif.agent.kernel.effects import state as effect_states
+from motif.agent.kernel.effects.errors import IllegalTransition
+from motif.agent.kernel.effects.state import EffectCertainty, EffectState
 
 RETRY_SAFE_CERTAINTIES = frozenset({EffectCertainty.NOT_EXECUTED, EffectCertainty.FAILED})
 

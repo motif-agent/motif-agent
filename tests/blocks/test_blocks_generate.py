@@ -11,7 +11,7 @@ from motif.agent.blocks.generate import (
     generate,
 )
 from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.kernel.operation import MediationDenied
 from motif.agent.sdk import MODEL_ACTION, ReleaseDecision, Verdict, agent
 
 DOCUMENTS = {

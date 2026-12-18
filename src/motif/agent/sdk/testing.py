@@ -6,9 +6,10 @@ from contextlib import asynccontextmanager
 from functools import partial
 from typing import Any
 
-from motif.agent.core.assurance.receipt import VerificationCalls, VerificationResult, Verifier
-from motif.agent.core.audit import AuditEvent, AuditEventType
-from motif.agent.core.digest import snapshot_of
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
+from motif.agent.kernel.digest import snapshot_of
+from motif.agent.kernel.receipts import VerificationResult
+from motif.agent.ports.verification import VerificationCalls, Verifier
 from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from motif.agent.sdk.execution.runtime import Runtime

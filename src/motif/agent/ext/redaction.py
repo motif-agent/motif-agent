@@ -6,8 +6,8 @@ from collections.abc import Callable
 from typing import Any
 from urllib.parse import unquote_plus
 
-from motif.agent.core.digest import JsonRefused, strict_json
-from motif.agent.core.text import shortened
+from motif.agent.kernel.digest import JsonRefused, strict_json
+from motif.agent.kernel.text import shortened
 
 Redactor = Callable[[str], str]
 

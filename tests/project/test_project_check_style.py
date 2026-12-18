@@ -91,7 +91,7 @@ def test_packs_match_ascii_digits_not_every_script(rooted: Path) -> None:
 
 
 def test_json_is_read_only_through_the_digest_module(rooted: Path) -> None:
-    owner = write(rooted, "src/motif/agent/core/digest.py", "json.loads(x)\n")
+    owner = write(rooted, "src/motif/agent/kernel/digest.py", "json.loads(x)\n")
     loose = write(rooted, "src/motif/agent/ext/x.py", "json.loads(x)\n")
     reply = write(rooted, "packs/integration/demo/src/motif/packs/demo/h.py", "reply.json()\n")
     decoder = write(rooted, "src/motif/agent/blocks/y.py", "d = json.JSONDecoder()\n")
@@ -99,16 +99,16 @@ def test_json_is_read_only_through_the_digest_module(rooted: Path) -> None:
     assert list(checker.json_problems(owner)) == []
     assert list(checker.json_problems(writing)) == []
     for path in (loose, reply, decoder):
-        assert "motif.agent.core.digest" in next(iter(checker.json_problems(path)))
+        assert "motif.agent.kernel.digest" in next(iter(checker.json_problems(path)))
 
 
 def test_identifiers_are_made_only_where_they_are_owned(rooted: Path) -> None:
-    owner = write(rooted, "src/motif/agent/core/runs/ids.py", "uuid.uuid4().hex\n")
+    owner = write(rooted, "src/motif/agent/_internal/runtime/runs/ids.py", "uuid.uuid4().hex\n")
     loose = write(rooted, "src/motif/agent/ext/x.py", "token = uuid.uuid4().hex\n")
     bare = write(rooted, "packs/integration/demo/src/motif/packs/demo/h.py", "uuid4()\n")
     assert list(checker.id_problems(owner)) == []
     for path in (loose, bare):
-        assert "core.runs.ids.new_id" in next(iter(checker.id_problems(path)))
+        assert "_internal.runtime.runs.ids.new_id" in next(iter(checker.id_problems(path)))
 
 
 def test_a_module_writes_its_own_path_through_module(rooted: Path) -> None:
@@ -138,7 +138,7 @@ def test_a_noqa_in_the_core_or_a_pack_gives_its_reason(rooted: Path) -> None:
 
 
 def test_the_clock_is_read_only_where_it_is_owned(rooted: Path) -> None:
-    owned = write(rooted, "src/motif/agent/core/runs/clock.py", "datetime.now(UTC)\n")
+    owned = write(rooted, "src/motif/agent/_internal/runtime/clock.py", "datetime.now(UTC)\n")
     stray = write(rooted, "src/motif/agent/blocks/x.py", "today = date.today()\n")
     former = write(rooted, "src/motif/agent/sdk/execution/runtime.py", "datetime.now(UTC)\n")
     assert list(checker.clock_problems(owned)) == []
@@ -310,15 +310,15 @@ def test_secret_sizes_are_named_constants(rooted: Path) -> None:
 def test_built_in_refusal_reasons_are_named_through_the_enum(rooted: Path) -> None:
     write(
         rooted,
-        "src/motif/agent/core/mediation/reasons.py",
+        "src/motif/agent/kernel/reasons.py",
         'class RefusalReason(StrEnum):\n    POLICY_DENIED = "policy_denied"\n',
     )
     path = write(
         rooted,
-        "src/motif/agent/core/mediation/kernel.py",
+        "src/motif/agent/kernel/operation.py",
         'a = "policy_denied"\nb = RefusalReason.POLICY_DENIED\nc = "custom_reason"\n',
     )
     reasons = checker.refusal_reasons(rooted)
     assert reasons == frozenset({"policy_denied"})
     found = [problem.split(": ")[0] for problem in checker.reason_problems(path, reasons)]
-    assert found == ["src/motif/agent/core/mediation/kernel.py:1"]
+    assert found == ["src/motif/agent/kernel/operation.py:1"]

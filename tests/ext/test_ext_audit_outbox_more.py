@@ -11,7 +11,6 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.audit import AuditEvent, AuditEventType, AuditUnavailable
 from motif.agent.ext.audit.jsonl import JsonlAuditSink
 from motif.agent.ext.audit.outbox import (
     OutboxAuditSink,
@@ -20,6 +19,7 @@ from motif.agent.ext.audit.outbox import (
     quarantine_path,
     shipped_offset,
 )
+from motif.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable
 
 
 def event(number: int) -> AuditEvent:

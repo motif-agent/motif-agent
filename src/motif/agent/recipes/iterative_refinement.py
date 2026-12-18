@@ -2,7 +2,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from motif.agent.core.checks import require_count
+from motif.agent.kernel.checks import require_count
 from motif.agent.sdk import Context, Diagnostic, ReleaseDecision, ReleaseResult, block
 
 __all__ = ["Draft", "Refined", "revise_until_released"]

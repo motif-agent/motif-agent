@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, cast
 
 from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.core.digest import snapshot_of
+from motif.agent.kernel.digest import snapshot_of
 from motif.agent.sdk import AuditEvent, AuditEventType, Context, Runtime, VerificationResult
 
 

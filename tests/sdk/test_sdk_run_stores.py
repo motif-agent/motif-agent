@@ -8,10 +8,10 @@ from typing import Any
 
 import pytest
 
+from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, RunSequence
 from motif.agent.app import FileEffectJournal, FileRunStore
-from motif.agent.core.effects.state import EffectState
-from motif.agent.core.runs.run_identity import ExternalRunId, RunSequence
 from motif.agent.ext.storage.records import RecordCorrupt
+from motif.agent.kernel.effects.state import EffectState
 from motif.agent.sdk import (
     AgentRegistry,
     Context,
@@ -95,7 +95,7 @@ def test_the_file_store_keeps_records_across_instances(tmp_path: Path) -> None:
 
 
 def rewrite(path: Path, change: Callable[[dict[str, Any]], None]) -> None:
-    from motif.agent.core.digest import canonical_bytes, canonical_json, digest_of_bytes
+    from motif.agent.kernel.digest import canonical_bytes, canonical_json, digest_of_bytes
 
     document = json.loads(path.read_text("utf-8"))
     change(document["value"])

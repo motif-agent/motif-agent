@@ -13,7 +13,7 @@ from motif.agent.blocks.repository.model import (
     object_schema,
     require_attempts,
 )
-from motif.agent.core.checks import require_count
+from motif.agent.kernel.checks import require_count
 from motif.agent.sdk import Context, block
 
 MODULE = "blocks/generate/block.py"

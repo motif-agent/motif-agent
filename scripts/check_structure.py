@@ -26,13 +26,21 @@ FRIENDS: dict[str, dict[str, str]] = {
 }
 
 MODULE_STATE: dict[str, str] = {
-    "core/effects/registry.py:_IN_FLIGHT": (
+    "_internal/runtime/effects/registry.py:_IN_FLIGHT": (
         "every runtime that writes to one journal object shares its in-flight effect counts"
     ),
-    "core/runs/forking.py:_TRACKED": "fork hooks are process-wide; they find live objects here",
-    "core/runs/forking.py:_FORKING": "holds the objects quiesced between before- and after-fork",
-    "core/runs/offload.py:_THREADS": "one serial worker thread per owner object in the process",
-    "core/runs/run_identity.py:_SEQUENCES": "a forked child renews every live run sequence",
+    "_internal/runtime/runs/forking.py:_TRACKED": (
+        "fork hooks are process-wide; they find live objects here"
+    ),
+    "_internal/runtime/runs/forking.py:_FORKING": (
+        "holds the objects quiesced between before- and after-fork"
+    ),
+    "_internal/runtime/runs/offload.py:_THREADS": (
+        "one serial worker thread per owner object in the process"
+    ),
+    "_internal/runtime/runs/run_identity.py:_SEQUENCES": (
+        "a forked child renews every live run sequence"
+    ),
     "ext/forked_connections.py:_PARKED": "a forked child keeps inherited connections, unclosed",
     "ext/integrations/otel/_scope.py:_LIVE_POLICIES": (
         "the OpenTelemetry processor is process-wide; it reads the live body policies here"

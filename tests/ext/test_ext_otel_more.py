@@ -18,7 +18,6 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExportResult
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import NoOpTracerProvider, StatusCode
 
-from motif.agent.core.audit import AuditEvent, AuditEventType
 from motif.agent.ext.integrations.otel.bridge import OtelBridge
 from motif.agent.ext.integrations.otel.decorator import observe
 from motif.agent.ext.integrations.otel.export import (
@@ -36,6 +35,7 @@ from motif.agent.ext.integrations.otel.mapping import (
     span_attributes,
     span_name,
 )
+from motif.agent.kernel.audit import AuditEvent, AuditEventType
 
 T = AuditEventType
 

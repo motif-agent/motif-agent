@@ -3,7 +3,6 @@ from typing import Any
 
 import pytest
 
-from motif.agent.core.mediation.kernel import Route
 from motif.agent.devtools.slots import (
     SEMANTIC_EQUIVALENCE_NOTE,
     CandidateReport,
@@ -16,6 +15,7 @@ from motif.agent.devtools.slots import (
     verifier_slot,
     version_of,
 )
+from motif.agent.kernel.operation import Route
 from motif.agent.sdk import (
     MODEL_ACTION,
     Operation,

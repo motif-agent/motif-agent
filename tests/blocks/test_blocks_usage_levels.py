@@ -51,7 +51,7 @@ from motif.agent.blocks.retrieve import retrieve
 from motif.agent.blocks.route import route
 from motif.agent.blocks.sql import SqlPolicy
 from motif.agent.blocks.state import DialogueState
-from motif.agent.core.mediation.kernel import MediationDenied
+from motif.agent.kernel.operation import MediationDenied
 from motif.agent.sdk import Verdict, block
 from motif.agent.sdk.schema import schema_of
 

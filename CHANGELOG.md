@@ -313,6 +313,7 @@
 - `RecordVault`·`FileRecordVault.store`가 잠금 전에 실패해도 녹화 자리 예약을 돌려줍니다.
 - 파일 저널은 레코드를 인증하지 않는 앵커 뒤에서는 열 때 압축하지 않고, 첫 줄이 압축 snapshot인 파일을 그런 앵커 뒤에서 열지 않습니다. 전에는 위조한 snapshot 한 줄로 앵커 이전의 기록을 모두 지울 수 있었습니다.
 - 압축으로 파일을 바꾼 뒤 디렉터리 동기화나 앵커 쓰기가 실패하면 저널을 닫고 그 오류를 생성자에서 올립니다. 전에는 "파일을 그대로 뒀다"고 기록하고 닫힌 저널을 돌려줬습니다.
+- `Runtime.reconcile_effect(effect_id, lookup, *, operator)`가 생겼습니다. `recovery=RecoveryMode.STATUS_LOOKUP`인 `unknown` 효과를 제공자 조회 결과(`LookupResult`)로 확정합니다. `applied`는 `confirmed`, 호출 기한이 지난 `not_applied`는 `failed`, `uncertain`은 `human_review`이며, 조회가 실패하거나 다른 값을 돌려주면 `unknown`으로 둡니다. `resolve_effect`처럼 운영자 이름으로 감사 기록을 남깁니다. 전에는 `STATUS_LOOKUP`을 골라도 조정할 공개 경로가 없어 `NONE`과 같았습니다.
 
 ### 브리지와 CLI
 

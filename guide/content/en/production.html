@@ -72,6 +72,35 @@ scope True</code></pre>
 )</code></pre>
 <p><code>AllowedDelegations</code> and <code>DelegationProofVerifier</code> come from <code>motif.agent.kernel.principal</code>. The first names which agent may hand work to which, and which agents may start a chain. In SECURE posture <code>delegation_proofs</code> needs a durable replay guard such as <code>FileReplayGuard</code>, or <code>allow_volatile_replay_guard=True</code>. The refusal codes are listed under <a href="#troubleshooting/denials">Read a denial reason</a>.</p>
 
+<h2 id="approvals">Require a person's approval for a route</h2>
+<p>An approval ledger holds the routes that need a sign-off, who may give it and for how long. A call on such a route runs only with a signed approval for that exact route, payload, requester and tenant, and each approval is used once.</p>
+<div class="snip"><div class="snip-head"><span>approvals.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%APPROVALS_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python approvals.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>before denied: approval_missing
+after {&#x27;refunded&#x27;: 120}
+again denied: approval_consumed</code></pre>
+<table><thead><tr><th scope="col">Name</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr><th scope="row"><code>ApprovalRequirements({route: ApprovalRequirement(approvers, max_validity)})</code></th><td>Names, for each route, the principals who may approve and how long a request and its approval stay valid.</td></tr>
+<tr><th scope="row"><code>ApprovalLedger(*, verifier, clock, policy_version, requirements)</code></th><td>Records requests, decisions and approvals, and lets the runtime use an approval once. <code>ledger.request(requester, route, payload_digest, tenant_id=...)</code> opens a request; <code>snapshot_of(value).digest</code> is the digest of the payload the call will send. Give it <code>state_log=FileStateLog(...)</code> and a <code>state_mode</code> so approvals and their use survive a restart. It holds up to <code>max_live_requests</code> (10,000) open requests.</td></tr>
+<tr><th scope="row"><code>ApprovalIssuer(issuer_id, signer, ledger)</code></th><td>Where the approver decides. <code>decide(request, approver, Decision.APPROVED)</code> signs the approval and hands it to the ledger; <code>Decision.REJECTED</code> records a refusal. The ledger checks the signature with its <code>verifier</code>. Module <code>motif.agent.ext.trust.authoring</code>.</td></tr>
+</tbody></table>
+<p>The ledger types and <code>snapshot_of</code> come from <code>motif.agent.sdk</code>. Pass the ledger as <code>security_options={"approval_ledger": ledger}</code> to <code>App.secure</code>. With a <code>PolicyHolder</code>, the runtime sets the ledger's policy version to the active bundle, and an approval issued under another bundle is refused. Refusal codes start with <code>approval_</code> or <code>approver_</code> and are listed under <a href="#troubleshooting/denials">Read a denial reason</a>.</p>
+
+<h2 id="environment">Require a verified environment for a route</h2>
+<p>A route can require that the process runs in an environment your platform has vouched for. The platform signs an <code>EnvironmentEvidence</code> with <code>PlatformAttestor(issuer_id, signer, clock, ttl).attest(environment_id, capabilities)</code> from <code>motif.agent.ext.trust.authoring</code>. The runtime checks it with <code>EnvironmentVerifier({issuer_id: verifier}, clock)</code> before each call on the route.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import EnvironmentProfile, EnvironmentVerifier, wall_clock
+
+app = App.secure(
+    ...,
+    security_options={
+        &quot;environment_verifier&quot;: EnvironmentVerifier({&quot;platform&quot;: platform_verifier}, wall_clock),
+        &quot;environment_evidence&quot;: current_evidence,
+        &quot;environment_id&quot;: &quot;prod-1&quot;,
+        &quot;environment_requirements&quot;: {route: EnvironmentProfile.TIER2_ISOLATED},
+    },
+)</code></pre>
+<p><code>environment_evidence</code> is a function that returns the current evidence, so a renewed one is picked up without a restart. A requirement is a set of <code>Capability</code> values or an <code>EnvironmentProfile</code>: <code>TIER1_MANAGED</code> needs network mediation and credential isolation, and <code>TIER2_ISOLATED</code> needs every capability. A call is refused with <code>no_environment_evidence</code>, <code>untrusted_issuer</code>, <code>evidence_forged</code>, <code>evidence_expired</code>, <code>environment_mismatch</code> or <code>missing_capability:NAME</code>.</p>
+
 <h2 id="lifecycle">Check readiness and drain on shutdown</h2>
 <p>Read <code>app.runtime.security_report()</code> for configured protections and <code>(await app.runtime.health()).ready</code> for store readiness. <code>motif-agent check --app module:factory --posture secure --live</code> checks both for an <code>AgentApp</code> entry point. Exit code <code>5</code> indicates a failed live check.</p>
 <p><code>await app.aclose(drain_seconds=30)</code> refuses new runs, waits for in-flight runs up to the budget and closes resources. With the argument omitted it closes immediately. Close injected provider transports separately because they belong to their caller.</p>

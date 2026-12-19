@@ -70,6 +70,8 @@ def build(*, embed_code_styles=True):
         "TOOL_BRIDGE": HERE / "snippets/tool_bridge.py",
         "MODEL_PROXY": HERE / "snippets/model_proxy.py",
         "ASSURANCE_CHECKS": HERE / "snippets/assurance_checks.py",
+        "APPROVALS": HERE / "snippets/approvals.py",
+        "HUMAN_REVIEW": HERE / "snippets/human_review.py",
         "CUSTOM_PACK": HERE / "snippets/custom_pack.py",
         "ANTHROPIC_AGENT": HERE / "models/anthropic_agent.py",
         "OPENAI_AGENT": HERE / "models/openai_agent.py",

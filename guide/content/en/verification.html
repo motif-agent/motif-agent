@@ -56,3 +56,13 @@ block [&#x27;injection_suspected&#x27;]</code></pre>
 <tr><th scope="row"><code>ComplianceVerifier(dimension_id, *, forbidden=(), required=(), fields=None)</code></th><td>Fails with <code>forbidden_term</code> when a regular expression in <code>forbidden</code> matches the candidate, and with <code>required_notice_missing</code> when one in <code>required</code> matches none of its text. It needs at least one rule. <code>fields</code> limits the check to those fields, and a candidate without one fails with <code>field_missing</code>.</td></tr>
 <tr><th scope="row"><code>InjectionVerifier(dimension_id, *, patterns=(), judge=None, prompt=None, fields=None)</code></th><td>Fails with <code>injection_suspected</code> when a pattern matches the candidate or its evidence. With <code>judge</code>, a <code>ModelProvider</code>, it also asks a model with <code>INJECTION_PROMPT</code> or your <code>prompt</code>; an answer it cannot read leaves the verdict <code>unknown</code>. It needs patterns or a judge.</td></tr>
 </tbody></table>
+
+<h2 id="human-review">Ask a person to review a result</h2>
+<p><code>HumanReviewVerifier(ledger, dimension_id, claim)</code> in <code>motif.agent.ext.trust.human_review</code> passes a dimension only when a person allowed by the ledger approved this exact value. The ledger needs a requirement for <code>review_route(dimension_id)</code>.</p>
+<div class="snip"><div class="snip-head"><span>human_review.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%HUMAN_REVIEW_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python human_review.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>no-review abstain [&#x27;human_review_missing&#x27;]
+pending abstain [&#x27;human_review_pending&#x27;]
+approved release []
+reused abstain [&#x27;approval_consumed&#x27;]</code></pre>
+<p><code>review.request_review(principal, value)</code> opens a request for the value, and the reviewer decides it with <code>ApprovalIssuer.decide</code> as in <a href="#production/approvals">Require a person's approval for a route</a>. Release the value with <code>review_evidence(request.request_id, principal)</code> as evidence. Until a decision exists the verdict is <code>unknown</code> with <code>human_review_pending</code>, a rejection fails with <code>human_review_rejected</code>, and an approval is used up by the release that passes.</p>

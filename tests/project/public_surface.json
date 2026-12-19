@@ -3157,6 +3157,44 @@
   "AnyOf": [
    "items:positional_or_keyword"
   ],
+  "ApprovalError": [
+   "reason:positional_or_keyword"
+  ],
+  "ApprovalLedger": [
+   "verifier:keyword_only",
+   "clock:keyword_only",
+   "policy_version:keyword_only",
+   "requirements:keyword_only",
+   "state_log:keyword_only=",
+   "state_mode:keyword_only=",
+   "expected_log_id:keyword_only=",
+   "max_live_requests:keyword_only=",
+   ".accept_grant:method(self:positional_or_keyword,grant:positional_or_keyword)",
+   ".consume:method(self:positional_or_keyword,grant:positional_or_keyword,operation:positional_or_keyword)",
+   ".consume_for_execution:method(self:positional_or_keyword,operation:positional_or_keyword)",
+   ".decide:method(self:positional_or_keyword,request:positional_or_keyword,approver:positional_or_keyword,decision:positional_or_keyword)",
+   ".decision_of:method(self:positional_or_keyword,request_id:positional_or_keyword)",
+   ".durable_state:property",
+   ".request:method(self:positional_or_keyword,requester:positional_or_keyword,route:positional_or_keyword,payload_digest:positional_or_keyword,tenant_id:keyword_only)",
+   ".requirements:property",
+   ".set_policy_version:method(self:positional_or_keyword,policy_version:positional_or_keyword)",
+   ".state_anchored:property",
+   ".state_log_id:property",
+   ".state_mode:property",
+   ".usable_grant_reason:method(self:positional_or_keyword,operation:positional_or_keyword)"
+  ],
+  "ApprovalRequirement": [
+   "allowed_approvers:positional_or_keyword",
+   "max_validity:positional_or_keyword"
+  ],
+  "ApprovalRequirements": [
+   "requirements:positional_or_keyword",
+   ".requirement_for:method(self:positional_or_keyword,route:positional_or_keyword)",
+   ".requires:method(self:positional_or_keyword,route:positional_or_keyword)"
+  ],
+  "ApprovalStateInvalid": [
+   "reason:positional_or_keyword"
+  ],
   "AssuranceRegistry": [
    ".allows_not_applicable:method(self:positional_or_keyword,dimension_id:positional_or_keyword)",
    ".known_dimensions:method(self:positional_or_keyword)",
@@ -3231,6 +3269,15 @@
    ".RESUMABLE:member"
   ],
   "BackendError": "callable",
+  "Capability": [
+   "values:var_positional",
+   ".CONTROLLED_RELEASE:member",
+   ".CREDENTIAL_ISOLATION:member",
+   ".FILESYSTEM_RESTRICTION:member",
+   ".NETWORK_MEDIATION:member",
+   ".PROCESS_ISOLATION:member",
+   ".TRUSTED_RECEIPT_ISSUER:member"
+  ],
   "ClassificationLevel": [
    "values:var_positional",
    ".CONFIDENTIAL:member",
@@ -3266,6 +3313,11 @@
    ".scoped:method(self:positional_or_keyword,operation_id:positional_or_keyword,node_id:keyword_only=)",
    ".tool:method(self:positional_or_keyword,registered:positional_or_keyword,args:var_positional,effect_id:keyword_only=,kwargs:var_keyword)",
    ".verify:method(self:positional_or_keyword,dimension_id:positional_or_keyword,value:positional_or_keyword,evidence:positional_or_keyword=,verifier_id:keyword_only=)"
+  ],
+  "Decision": [
+   "values:var_positional",
+   ".APPROVED:member",
+   ".REJECTED:member"
   ],
   "Declassifier": [
    "declassifier_id:positional_or_keyword",
@@ -3329,6 +3381,17 @@
    ".HUMAN_REVIEW:member",
    ".INTENT_RECORDED:member",
    ".UNKNOWN:member"
+  ],
+  "EnvironmentProfile": [
+   "values:var_positional",
+   ".TIER0_DEVELOPMENT:member",
+   ".TIER1_MANAGED:member",
+   ".TIER2_ISOLATED:member"
+  ],
+  "EnvironmentVerifier": [
+   "trusted_issuers:positional_or_keyword",
+   "clock:positional_or_keyword",
+   ".check:method(self:positional_or_keyword,evidence:positional_or_keyword,environment_id:positional_or_keyword,required:positional_or_keyword)"
   ],
   "EventObserver": [
    "args:var_positional",
@@ -3963,6 +4026,9 @@
    "decode:keyword_only=",
    "recovery:keyword_only=",
    "description:keyword_only="
+  ],
+  "snapshot_of": [
+   "value:positional_or_keyword"
   ],
   "strict_json": [
    "content:positional_or_keyword",

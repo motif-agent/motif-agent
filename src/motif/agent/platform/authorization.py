@@ -8,7 +8,7 @@ from enum import StrEnum
 from functools import partial
 from typing import Any, assert_never
 
-from motif.agent.kernel.checks import require_count, require_text
+from motif.agent.kernel.checks import require_count, require_nonempty_text, require_text
 from motif.agent.kernel.clock import Clock
 from motif.agent.kernel.digest import canonical_bytes, digest_of_bytes
 from motif.agent.kernel.operation import (
@@ -230,6 +230,7 @@ class ApprovalLedger(DurableStateHolder):
         expected_log_id: str | None = None,
         max_live_requests: int = DEFAULT_MAX_LIVE_REQUESTS,
     ) -> None:
+        require_nonempty_text(MODULE, "policy_version", policy_version)
         require_count(MODULE, "max_live_requests", max_live_requests, at_least=1)
         check_state_arguments(MODULE, state_log, state_mode, expected_log_id)
         self._verifier = verifier

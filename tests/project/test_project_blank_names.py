@@ -81,6 +81,8 @@ class Unsampled(LookupError): ...
 def sample_of(hint: Any, depth: int = 0) -> Any:
     if isinstance(hint, typing.TypeAliasType):
         return sample_of(hint.__value__, depth)
+    if isinstance(hint, typing.NewType):
+        return sample_of(hint.__supertype__, depth)
     origin = typing.get_origin(hint)
     arguments = typing.get_args(hint)
     if hint is str or hint is Any:

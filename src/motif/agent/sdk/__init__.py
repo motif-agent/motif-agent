@@ -1,5 +1,5 @@
 from motif.agent.kernel.audit import AuditEvent, AuditEventType
-from motif.agent.kernel.digest import Snapshot, strict_json
+from motif.agent.kernel.digest import Snapshot, snapshot_of, strict_json
 from motif.agent.kernel.dimensions import AssuranceRegistry
 from motif.agent.kernel.effects.errors import (
     DefinitelyNotExecuted,
@@ -8,6 +8,11 @@ from motif.agent.kernel.effects.errors import (
 )
 from motif.agent.kernel.effects.outcome import EffectOutcome
 from motif.agent.kernel.effects.state import EffectCertainty, EffectState
+from motif.agent.kernel.environment import (
+    Capability,
+    EnvironmentProfile,
+    EnvironmentVerifier,
+)
 from motif.agent.kernel.labels import ClassificationLevel, Declassifier, Destination, SecurityLabel
 from motif.agent.kernel.operation import Adapter, MediationDenied, Operation, OperationKind
 from motif.agent.kernel.policy.layers import PolicyLayer
@@ -20,6 +25,14 @@ from motif.agent.kernel.receipts import (
 )
 from motif.agent.kernel.release import AllOf, AnyOf, ReleaseDecision, ReleaseResult, Requirement
 from motif.agent.kernel.values import json_object, json_value
+from motif.agent.platform.authorization import (
+    ApprovalError,
+    ApprovalLedger,
+    ApprovalRequirement,
+    ApprovalRequirements,
+    ApprovalStateInvalid,
+    Decision,
+)
 from motif.agent.platform.clock import wall_clock
 from motif.agent.ports.audit import AsyncAuditSink, AuditSink, EventObserver, TraceLink
 from motif.agent.ports.verification import VerificationCalls, Verifier
@@ -95,6 +108,15 @@ __all__ = [
     "Adapter",
     "AllOf",
     "AnyOf",
+    "ApprovalError",
+    "ApprovalLedger",
+    "ApprovalRequirement",
+    "ApprovalRequirements",
+    "ApprovalStateInvalid",
+    "Capability",
+    "Decision",
+    "EnvironmentProfile",
+    "EnvironmentVerifier",
     "ClassificationLevel",
     "Declassifier",
     "Destination",
@@ -119,6 +141,7 @@ __all__ = [
     "ReleaseResult",
     "Setting",
     "Snapshot",
+    "snapshot_of",
     "Verdict",
     "VerificationCalls",
     "VerificationResult",

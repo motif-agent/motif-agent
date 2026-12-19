@@ -43,3 +43,16 @@ withheld</code></pre>
 <tr><th scope="row"><code>buffer_limit_exceeded</code></th><td>누적 입력이 바이트 한도를 초과합니다.</td><td>응답 크기를 줄이거나 워크로드에 맞는 한도를 설정합니다.</td></tr>
 <tr><th scope="row"><code>StreamAborted</code></th><td>버퍼 또는 UTF-8 오류로 스트림이 중단됩니다.</td><td>사유를 확인하고 해당 스트림에 입력을 중단합니다.</td></tr>
 </tbody></table>
+
+<h2 id="ready-made">준비된 송출 검사 쓰기</h2>
+<p><code>motif.agent.blocks.assurance</code>에는 직접 작성하지 않고 설정만 하는 검증기 두 개가 있습니다. <code>OutputGate(verifiers=...)</code>나 <code>Runtime.development(verifiers=...)</code>에 넘기고, 다른 차원처럼 그 차원을 요구하세요.</p>
+<div class="snip"><div class="snip-head"><span>assurance_checks.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%ASSURANCE_CHECKS_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python assurance_checks.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>release []
+block [&#x27;forbidden_term&#x27;]
+block [&#x27;required_notice_missing&#x27;]
+block [&#x27;injection_suspected&#x27;]</code></pre>
+<table><thead><tr><th scope="col">검증기</th><th scope="col">검사하는 것</th></tr></thead><tbody>
+<tr><th scope="row"><code>ComplianceVerifier(dimension_id, *, forbidden=(), required=(), fields=None)</code></th><td><code>forbidden</code>의 정규식이 후보에 맞으면 <code>forbidden_term</code>으로, <code>required</code>의 정규식이 후보의 어느 텍스트에도 맞지 않으면 <code>required_notice_missing</code>으로 실패합니다. 규칙이 하나 이상 있어야 합니다. <code>fields</code>를 주면 그 필드만 검사하고, 그 필드가 없는 후보는 <code>field_missing</code>으로 실패합니다.</td></tr>
+<tr><th scope="row"><code>InjectionVerifier(dimension_id, *, patterns=(), judge=None, prompt=None, fields=None)</code></th><td>패턴이 후보나 증거에 맞으면 <code>injection_suspected</code>로 실패합니다. <code>judge</code>에 <code>ModelProvider</code>를 주면 <code>INJECTION_PROMPT</code>나 직접 준 <code>prompt</code>로 모델에게도 묻습니다. 읽을 수 없는 답이 오면 판정은 <code>unknown</code>으로 남습니다. 패턴이나 judge 가운데 하나는 있어야 합니다.</td></tr>
+</tbody></table>

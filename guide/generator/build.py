@@ -69,6 +69,7 @@ def build(*, embed_code_styles=True):
         "MCP_TOOLS": HERE / "snippets/mcp_tools.py",
         "TOOL_BRIDGE": HERE / "snippets/tool_bridge.py",
         "MODEL_PROXY": HERE / "snippets/model_proxy.py",
+        "ASSURANCE_CHECKS": HERE / "snippets/assurance_checks.py",
         "CUSTOM_PACK": HERE / "snippets/custom_pack.py",
         "ANTHROPIC_AGENT": HERE / "models/anthropic_agent.py",
         "OPENAI_AGENT": HERE / "models/openai_agent.py",

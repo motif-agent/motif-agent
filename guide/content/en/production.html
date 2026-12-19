@@ -35,7 +35,71 @@ result = await app.arun(&quot;answer&quot;, principal=principal, topic=&quot;ref
 
 <h2 id="storage">Choose storage for your workers</h2>
 <p>Use a file journal in a single process or a <code>PostgresEffectJournal</code> across workers or replicas. Install the <code>postgres</code> extra and call <code>motif.agent.ext.storage.postgres.create_schema(dsn)</code> before starting workers, including when upgrading an earlier schema. Its leases fence competing recovery attempts. <code>max_dispatch_seconds</code> defaults to <code>lease_seconds</code>, which defaults to 30 seconds. An attempt that exceeds the dispatch deadline has an uncertain outcome.</p>
-<p>Coordinate audit and policy state storage separately from the journal. Configure file paths and any rollback floor appropriate to your deployment. A file journal opened by a parent process must not be reused in a forked worker.</p>
+<p>Coordinate audit and policy state storage separately from the journal. Configure file paths and any rollback floor appropriate to your deployment, as in <a href="#production/policy-state">Keep policy state and rotate keys</a>. Choose an audit store in <a href="#audit/storage">Choose where audit events are stored</a>. A file journal opened by a parent process must not be reused in a forked worker.</p>
+
+<h2 id="policy-state">Keep policy state and rotate keys</h2>
+<p>A <code>PolicyHolder</code> with a state log remembers which bundle it accepted, so a restart cannot fall back to an older version. A <code>KeyRing</code> lets several policy keys be valid while you rotate them.</p>
+<div class="snip"><div class="snip-head"><span>policy_state.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%POLICY_STATE_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python policy_state.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>restored version 2
+older bundle: rollback
+wider bundle: relaxation_not_approved
+active version 3
+revoked key: forged</code></pre>
+<table><thead><tr><th scope="col">Name</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr><th scope="row"><code>FileStateLog(path, *, anchor=None)</code></th><td>A hash-chained log that one process holds open at a time; a second open raises <code>StateLogLocked</code>. Open it with <code>StateMode.BOOTSTRAP</code> on the first start and <code>StateMode.RESTORE</code> after that, so an empty or missing log is never taken for a first start. SECURE posture refuses durable state opened without a mode.</td></tr>
+<tr><th scope="row"><code>minimum_version</code> or <code>anchor=FileHeadAnchor(path, key)</code></th><td>The rollback floor SECURE posture asks for. A copy of an older log could otherwise replace the current one. <code>minimum_version</code> covers the policy log; other state logs need a <code>FileHeadAnchor</code> from <code>motif.agent.ext.storage.anchor</code> with a key of at least 32 bytes, or <code>security_options={"allow_unanchored_state": True}</code>.</td></tr>
+<tr><th scope="row"><code>KeyRing</code>, <code>KeyRingVerifier(ring, clock)</code></th><td>Accept signatures from every key in the ring inside its <code>not_before</code> to <code>not_after</code> window. <code>retire(key_id, not_after)</code> ends a key at a time you choose, and <code>revoke(key_id)</code> ends it now. A signature from a key that is not accepted is reported as <code>forged</code>. Module <code>motif.agent.ext.trust.asymmetric</code>.</td></tr>
+<tr><th scope="row"><code>approve_relaxation(signer, previous, bundle)</code></th><td>Signs the approval that a bundle granting more than the active one needs, such as a new permission or a removed requirement. Give the holder the matching key as <code>relaxation_verifier</code>, and keep it separate from the policy key. Module <code>motif.agent.ext.trust.authoring</code>.</td></tr>
+</tbody></table>
+<p><code>holder.offer</code> raises <code>BundleRejected</code> from <code>motif.agent.kernel.policy.bundle</code>, and its <code>reason</code> names the rule: <code>rollback</code>, <code>forged</code>, <code>expired</code>, <code>revoked</code>, <code>relaxation_not_approved</code> and so on. <code>holder.revoke(bundle_id, version)</code> withdraws a bundle that was already accepted.</p>
+
+<h2 id="delegation">Accept work delegated by another agent</h2>
+<p>When one agent hands a request to another, the <code>PrincipalContext</code> carries the chain of agents and one signed proof per hop. The issuer that signs them, such as your gateway, uses <code>DelegationIssuer</code>; the runtime checks them with <code>DelegationProofVerifier</code>.</p>
+<div class="snip"><div class="snip-head"><span>delegation.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%DELEGATION_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python delegation.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>first run None
+same run None
+another run delegation_replayed
+scope True</code></pre>
+<p><code>violation(principal, run_id)</code> returns <code>None</code> or a reason code. Each proof is bound to the requester, the two agents and the tenant, holds for <code>ttl</code> from issue, and carries a random nonce. A proof's <code>scope</code> limits the permissions below it, and a later hop that asks for more is refused with <code>delegation_scope_escalation</code>. <code>FileReplayGuard</code> from <code>motif.agent.ext.replay.guard</code> lets a proof serve one run only and keeps that across restarts in a <code>FileStateLog</code>. It remembers a proof until five minutes after it expires. Once 65,536 unexpired proofs are held, new ones are refused with <code>delegation_replay_capacity_exceeded</code>, and a clock that moves back more than five minutes gives <code>delegation_replay_clock_regressed</code>.</p>
+<pre class="code" data-language="python" tabindex="0"><code>app = App.secure(
+    ...,
+    security_options={
+        &quot;allowed_delegations&quot;: AllowedDelegations({planner: [writer]}, roots=[planner]),
+        &quot;delegation_proofs&quot;: proofs,
+    },
+)</code></pre>
+<p><code>AllowedDelegations</code> and <code>DelegationProofVerifier</code> come from <code>motif.agent.kernel.principal</code>. The first names which agent may hand work to which, and which agents may start a chain. In SECURE posture <code>delegation_proofs</code> needs a durable replay guard such as <code>FileReplayGuard</code>, or <code>allow_volatile_replay_guard=True</code>. The refusal codes are listed under <a href="#troubleshooting/denials">Read a denial reason</a>.</p>
+
+<h2 id="approvals">Require a person's approval for a route</h2>
+<p>An approval ledger holds the routes that need a sign-off, who may give it and for how long. A call on such a route runs only with a signed approval for that exact route, payload, requester and tenant, and each approval is used once.</p>
+<div class="snip"><div class="snip-head"><span>approvals.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%APPROVALS_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python approvals.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>before denied: approval_missing
+after {&#x27;refunded&#x27;: 120}
+again denied: approval_consumed</code></pre>
+<table><thead><tr><th scope="col">Name</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr><th scope="row"><code>ApprovalRequirements({route: ApprovalRequirement(approvers, max_validity)})</code></th><td>Names, for each route, the principals who may approve and how long a request and its approval stay valid.</td></tr>
+<tr><th scope="row"><code>ApprovalLedger(*, verifier, clock, policy_version, requirements)</code></th><td>Records requests, decisions and approvals, and lets the runtime use an approval once. <code>ledger.request(requester, route, payload_digest, tenant_id=...)</code> opens a request; <code>snapshot_of(value).digest</code> is the digest of the payload the call will send. Give it <code>state_log=FileStateLog(...)</code> and a <code>state_mode</code> so approvals and their use survive a restart. It holds up to <code>max_live_requests</code> (10,000) open requests.</td></tr>
+<tr><th scope="row"><code>ApprovalIssuer(issuer_id, signer, ledger)</code></th><td>Where the approver decides. <code>decide(request, approver, Decision.APPROVED)</code> signs the approval and hands it to the ledger; <code>Decision.REJECTED</code> records a refusal. The ledger checks the signature with its <code>verifier</code>. Module <code>motif.agent.ext.trust.authoring</code>.</td></tr>
+</tbody></table>
+<p>The ledger types and <code>snapshot_of</code> come from <code>motif.agent.sdk</code>. Pass the ledger as <code>security_options={"approval_ledger": ledger}</code> to <code>App.secure</code>. With a <code>PolicyHolder</code>, the runtime sets the ledger's policy version to the active bundle, and an approval issued under another bundle is refused. Refusal codes start with <code>approval_</code> or <code>approver_</code> and are listed under <a href="#troubleshooting/denials">Read a denial reason</a>.</p>
+
+<h2 id="environment">Require a verified environment for a route</h2>
+<p>A route can require that the process runs in an environment your platform has vouched for. The platform signs an <code>EnvironmentEvidence</code> with <code>PlatformAttestor(issuer_id, signer, clock, ttl).attest(environment_id, capabilities)</code> from <code>motif.agent.ext.trust.authoring</code>. The runtime checks it with <code>EnvironmentVerifier({issuer_id: verifier}, clock)</code> before each call on the route.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import EnvironmentProfile, EnvironmentVerifier, wall_clock
+
+app = App.secure(
+    ...,
+    security_options={
+        &quot;environment_verifier&quot;: EnvironmentVerifier({&quot;platform&quot;: platform_verifier}, wall_clock),
+        &quot;environment_evidence&quot;: current_evidence,
+        &quot;environment_id&quot;: &quot;prod-1&quot;,
+        &quot;environment_requirements&quot;: {route: EnvironmentProfile.TIER2_ISOLATED},
+    },
+)</code></pre>
+<p><code>environment_evidence</code> is a function that returns the current evidence, so a renewed one is picked up without a restart. A requirement is a set of <code>Capability</code> values or an <code>EnvironmentProfile</code>: <code>TIER1_MANAGED</code> needs network mediation and credential isolation, and <code>TIER2_ISOLATED</code> needs every capability. A call is refused with <code>no_environment_evidence</code>, <code>untrusted_issuer</code>, <code>evidence_forged</code>, <code>evidence_expired</code>, <code>environment_mismatch</code> or <code>missing_capability:NAME</code>.</p>
 
 <h2 id="lifecycle">Check readiness and drain on shutdown</h2>
 <p>Read <code>app.runtime.security_report()</code> for configured protections and <code>(await app.runtime.health()).ready</code> for store readiness. <code>motif-agent check --app module:factory --posture secure --live</code> checks both for an <code>AgentApp</code> entry point. Exit code <code>5</code> indicates a failed live check.</p>

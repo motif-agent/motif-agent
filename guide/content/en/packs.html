@@ -59,4 +59,10 @@ phone.normalize(&quot;+82 10 1234 5678&quot;)  # &quot;010-1234-5678&quot;</code
 <pre class="code" data-language="bash" tabindex="0"><code>motif-agent pack list
 motif-agent pack list --load</code></pre>
 <p><code>pack list</code> reads the <code>motif.packs</code> entry points without importing anything. <code>--load</code> imports each pack and names the extra a pack still needs.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app.pack import find_packs, load_pack
+
+found = {pack.name: pack for pack in find_packs()}
+ko = load_pack(found[&quot;ko&quot;])
+app.include(ko)</code></pre>
+<p>In code, <code>find_packs()</code> returns a <code>FoundPack</code> with <code>name</code>, <code>target</code> and <code>distribution</code> for each entry point, also without importing. <code>load_pack(found)</code> imports one and raises <code>SdkError</code> when the target is not a <code>Pack</code> or is a pack with another name.</p>
 <p>Every function, profile and verifier is described with examples in the <a href="#pack-reference">pack reference</a>.</p>

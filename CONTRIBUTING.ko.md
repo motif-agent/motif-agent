@@ -601,8 +601,8 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `make setup` | `uv sync --frozen`(잠금 파일 그대로 개발 환경 설치) |
 | `make lint` | `ruff check`, `ruff format --check`(있는 것만: src, tests, scripts, packs) → `check_naming` → `check_boundary` → `check_shared` → `check_style` → `check_rules` → `check_shape` → `check_structure` → `check_wording` → `check_dead_code`(vulture로 죽은 코드) |
 | `make typecheck` | `mypy`(strict) |
-| `make test` | `pytest --cov --cov-report=term --durations=10`(tests와 packs 전체, 커버리지 85%, 가장 느린 테스트 10개 표시) |
-| `make test-fast` | `pytest -q -n auto -p no:randomly`(`pytest-xdist`로 CPU 수만큼 프로세스를 나눠 실행, 커버리지 없음). 개발 중 빠른 확인용이고, `make quality`와 CI는 `make test`를 씁니다 |
+| `make test` | `pytest -n auto --cov --cov-report=term --durations=10`(tests와 packs 전체를 `pytest-xdist`로 CPU 수만큼 나눠 실행, 커버리지 85%, 가장 느린 테스트 10개 표시) |
+| `make test-fast` | `pytest -q -n auto -p no:randomly`(`pytest-xdist`로 CPU 수만큼 프로세스를 나눠 실행, 커버리지 없음). 커버리지를 재지 않는 빠른 확인용이고, `make quality`와 CI는 `make test`를 씁니다 |
 | `make test-core` | `pytest -q -n auto -p no:randomly tests`(코어 테스트만, 팩 제외, 커버리지 없음) |
 | `make test-sdk` | `tests/sdk`만 같은 방식으로 |
 | `make test-core-alone` | `uv sync --frozen --no-install-package motif-packs` → `pytest -q -n auto -p no:randomly tests --ignore=tests/project` → `uv sync --frozen`(팩 없이 코어 테스트) |

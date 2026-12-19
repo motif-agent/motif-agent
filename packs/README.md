@@ -20,4 +20,4 @@ Every pack registers itself under the `motif.packs` entry point group, so `motif
 | integration | `business`, `dart`, `ecos`, `kosis` |
 | protocol | `iso20022` |
 
-The guide's [pack reference](https://motif-agent.github.io/motif-doc/#pack-reference) describes each pack. `motif-packs` and `motif-agent` are released together with the same version.
+The guide's [pack reference](https://motif-agent.github.io/motif-agent/#pack-reference) describes each pack. `motif-packs` and `motif-agent` are released together with the same version.

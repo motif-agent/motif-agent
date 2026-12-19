@@ -7,7 +7,7 @@ Motif mediates model and tool calls, verifies results before release and keeps a
 | Version | Security fixes |
 |---|---|
 | 0.4.x | Yes |
-| 0.3.x and earlier | No. Upgrade to 0.4 with the [migration notes](CHANGELOG.md) |
+| 0.2.x and earlier | No. Upgrade to 0.4 with the [upgrade guide](https://motif-agent.github.io/motif-agent/#migration). 0.3 was never released |
 
 Motif is pre-1.0. A fix lands in the latest minor release only.
 

@@ -1,9 +1,9 @@
-<p class="lead">0.4.0 changes how Motif is installed, moves names out of large modules, and tightens several checks. This page lists what to change, grouped by what your code does. The <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">change log</a> lists every change, in Korean.</p>
+<p class="lead">0.4.0 changes how Motif is installed, moves names out of large modules, and tightens several checks. The previous release on PyPI is 0.2.0; 0.3.0 was not released, so if you install from PyPI, also follow <a href="#migration/older">From 0.2</a>. This page lists what to change, grouped by what your code does. The <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">change log</a> lists every change, in Korean.</p>
 
 <h2 id="steps">Upgrade step by step</h2>
 <ol>
 <li>Pin the new version: <code>motif-agent==0.4.0</code>, plus the extras you use, such as <code>motif-agent[ko,pdf,viewer]==0.4.0</code>.</li>
-<li>Replace any <code>motif-pack-*</code> requirement with the core extra of the same name, such as <code>motif-agent[ko]</code>. Every pack is in the <code>motif-packs</code> distribution now.</li>
+<li>If you installed <code>motif-pack-*</code> distributions from a 0.3 source checkout, replace each with the core extra of the same name, such as <code>motif-agent[ko]</code>. Every pack is in the <code>motif-packs</code> distribution now.</li>
 <li>Run your import check, type checker or tests. Each <code>ImportError</code> is a moved name; <a href="#migration/imports">Moved import paths</a> gives the new module.</li>
 <li>Search your code for the calls in <a href="#migration/behavior">Changed behavior</a> and adjust them.</li>
 <li>If you wrote a journal, audit sink, directory or transport, read <a href="#migration/extensions">For extension authors</a>.</li>
@@ -13,7 +13,7 @@
 
 <h2 id="install">Installation</h2>
 <table><thead><tr><th scope="col">Before</th><th scope="col">In 0.4.0</th></tr></thead><tbody>
-<tr><th scope="row"><code>motif-pack-ko</code> and other pack distributions</th><td>Removed. All packs ship in one distribution, <code>motif-packs</code>, released with the core under the same version. Install <code>motif-agent[ko]</code>; the extra installs <code>motif-packs</code> and the pack's third-party dependencies. Once <code>motif-packs</code> is installed, all packs appear in <code>motif-agent pack list</code>; the core alone has none.</td></tr>
+<tr><th scope="row"><code>motif-pack-ko</code> and other pack distributions of 0.3, never published to PyPI</th><td>Removed. All packs ship in one distribution, <code>motif-packs</code>, released with the core under the same version. Install <code>motif-agent[ko]</code>; the extra installs <code>motif-packs</code> and the pack's third-party dependencies. Once <code>motif-packs</code> is installed, all packs appear in <code>motif-agent pack list</code>; the core alone has none.</td></tr>
 <tr><th scope="row"><code>motif-viewer</code> installed with <code>motif-agent</code></th><td><code>motif-agent</code> has no required dependency. Install the <code>viewer</code> extra for <code>run</code>, <code>check</code>, <code>manifest</code>, <code>dev</code> and static analysis. <code>all</code> does not include it.</td></tr>
 <tr><th scope="row">Importing a pack whose library is missing failed with a plain <code>ModuleNotFoundError</code></th><td>The error names the extra to install, such as <code>pip install 'motif-agent[pdf]'</code>.</td></tr>
 </tbody></table>
@@ -71,5 +71,13 @@
 <li><code>VerificationResult</code> has <code>revisable</code>; a FAIL with <code>revisable=False</code> blocks even on a revisable dimension.</li>
 </ul>
 
-<h2 id="older">From 0.1 or 0.2</h2>
-<p>Upgrade to 0.3 behavior first: pass an explicit principal to SECURE runs, and handle <code>502 effect_unaudited</code> instead of retrying an HTTP 503 after an audit failure. Then follow the steps above.</p>
+<h2 id="older">From 0.2</h2>
+<p>0.2.0 is the previous release on PyPI. 0.3.0 was not released, and its changes ship in 0.4.0. Apply them first, then follow the steps above. The <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">change log</a> lists every 0.3.0 change under its own heading.</p>
+<ul>
+<li>Pass an explicit principal to SECURE runs, and handle <code>502 effect_unaudited</code> instead of retrying an HTTP 503 after an audit failure.</li>
+<li><code>app.provider(name, origins=[...])</code> and <code>MediatedHttp</code> need <code>kind="model"</code> or <code>kind="service"</code>. Calls to an outside service are audited as <code>service_call:&lt;provider&gt;.http</code>.</li>
+<li><code>ctx.http(provider)</code> is <code>http.client(ctx, provider)</code> from <code>motif.agent.bridge</code>, and <code>ctx.anthropic(...)</code> is <code>anthropic_client(ctx, ...)</code> from <code>motif.agent.bridge.anthropic</code>.</li>
+<li>Korean dates, text normalization and personal data patterns moved out of the standard blocks into the <code>ko</code> and <code>kr</code> packs. Without <code>patterns=kr.patterns.PATTERNS</code>, <code>pii.mask</code> no longer masks Korean resident registration or phone numbers.</li>
+<li>A verifier that takes three arguments must be registered with <code>mediated=True</code>.</li>
+<li>Recordings in format 1, which have no route, are refused; record them again.</li>
+</ul>

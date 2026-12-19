@@ -1,4 +1,4 @@
-from motif.packs._shared import digits
+from tystio.packs._shared import digits
 
 
 def test_full_width_digits_fold_to_ascii_and_others_stay() -> None:

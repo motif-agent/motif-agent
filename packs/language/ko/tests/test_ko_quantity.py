@@ -1,6 +1,6 @@
 import pytest
 
-from motif.packs.ko import quantity
+from tystio.packs.ko import quantity
 
 
 @pytest.mark.parametrize(

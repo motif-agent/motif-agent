@@ -2,11 +2,11 @@ from typing import Any
 
 import pytest
 
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.kernel.digest import UnverifiableValue
-from motif.agent.sdk import Runtime, Snapshot, Verdict, VerificationCalls, VerificationResult
-from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
-from motif.agent.sdk.testing import (
+from tystio.agent.blocks.repository.model import ModelProvider, ModelRequest
+from tystio.agent.kernel.digest import UnverifiableValue
+from tystio.agent.sdk import Runtime, Snapshot, Verdict, VerificationCalls, VerificationResult
+from tystio.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from tystio.agent.sdk.testing import (
     GROWTH,
     LINEAR_LIMIT,
     RecordedEvents,

@@ -2,8 +2,8 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent import App
-from motif.agent.sdk import (
+from tystio.agent import App
+from tystio.agent.sdk import (
     Context,
     Diagnostic,
     ReleaseDecision,
@@ -106,7 +106,7 @@ async def test_an_unsupported_return_type_never_releases() -> None:
 
 
 def test_the_outcome_conversion_names_the_check() -> None:
-    from motif.agent.app.checks import outcome_of
+    from tystio.agent.app.checks import outcome_of
 
     with pytest.raises(SdkError, match="'oops' returned NoneType"):
         outcome_of(None, "answer.cited", "oops")

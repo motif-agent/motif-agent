@@ -1,10 +1,10 @@
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks import extract, guardrail
-from motif.agent.blocks.extract import EntityType
-from motif.agent.blocks.guardrail import GuardrailDecision, LengthCheck, PatternCheck
-from motif.agent.sdk import Profile, SdkError
+from tystio.agent.blocks import extract, guardrail
+from tystio.agent.blocks.extract import EntityType
+from tystio.agent.blocks.guardrail import GuardrailDecision, LengthCheck, PatternCheck
+from tystio.agent.sdk import Profile, SdkError
 
 LIBRARY = {"order": (r"ORD-\d+",), "invoice": (r"INV-\d+",), "unused": (r"X-\d+",)}
 

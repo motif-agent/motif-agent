@@ -1,8 +1,8 @@
 import pytest
 
-from motif.agent.kernel.digest import snapshot_of
-from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
-from motif.agent.sdk.release.streaming import ListSink, VerifiedStream
+from tystio.agent.kernel.digest import snapshot_of
+from tystio.agent.kernel.release import ReleaseDecision, ReleaseResult
+from tystio.agent.sdk.release.streaming import ListSink, VerifiedStream
 
 
 async def _released(text: str) -> ReleaseResult:

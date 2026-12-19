@@ -1,13 +1,13 @@
-# motif.packs.ecos
+# tystio.packs.ecos
 
-ECOS integration pack for [motif-agent](https://github.com/motif-agent/motif-agent): statistics of the Bank of Korea from the ECOS Open API.
+ECOS integration pack for [tystio-agent](https://github.com/motif-agent/motif-agent): statistics of the Bank of Korea from the ECOS Open API.
 
 ```bash
-pip install "motif-agent[ecos]"
+pip install "tystio-agent[ecos]"
 ```
 
 ```python
-from motif.packs import ecos
+from tystio.packs import ecos
 ```
 
-The pack ships in `motif-packs`; the `ecos` extra installs it and its third-party packages.
+The pack ships in `tystio-packs`; the `ecos` extra installs it and its third-party packages.

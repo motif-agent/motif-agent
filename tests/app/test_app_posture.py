@@ -5,12 +5,12 @@ from typing import Any
 import pytest
 
 from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwargs
-from motif.agent import App, Module, PostureRefused
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.app import SigningKeys
-from motif.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
-from motif.agent.kernel.permission_value import Permission
-from motif.agent.sdk import (
+from tystio.agent import App, Module, PostureRefused
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.app import SigningKeys
+from tystio.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
+from tystio.agent.kernel.permission_value import Permission
+from tystio.agent.sdk import (
     Context,
     ReleaseDecision,
     ReleaseResult,
@@ -18,9 +18,9 @@ from motif.agent.sdk import (
     SecurityConfigurationError,
     SecurityPosture,
 )
-from motif.agent.sdk.audit.emitter import principal_fingerprint
-from motif.agent.sdk.execution.runtime import services_of
-from motif.agent.sdk.security.config import Protection
+from tystio.agent.sdk.audit.emitter import principal_fingerprint
+from tystio.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.security.config import Protection
 
 TOOL_PERMISSION = Permission("documents", "search")
 PERMISSIONS = (MODEL_PERMISSION, TOOL_PERMISSION)
@@ -208,7 +208,7 @@ def test_a_secure_app_runs_with_signed_policy_and_a_durable_journal(
     assert Protection.DURABLE_EFFECT_JOURNAL in report.active
     assert Protection.RECEIPT_ASYMMETRIC in report.active
     printed = capsys.readouterr()
-    assert "[motif] development" not in printed.err
+    assert "[tystio] development" not in printed.err
     assert "value: withheld in the secure posture (dict)" in printed.out
     assert "hello" not in printed.out
     assert sink.events
@@ -296,7 +296,7 @@ def test_secure_agent_requirements_must_be_in_the_bundle(tmp_path: Path) -> None
 def test_the_production_environment_leaves_secure_untouched(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("MOTIF_ENV", "production")
+    monkeypatch.setenv("TYSTIO_ENV", "production")
     app = secure(tmp_path)
 
     @app.agent
@@ -304,5 +304,5 @@ def test_the_production_environment_leaves_secure_untouched(
         return None
 
     assert app.posture is SecurityPosture.SECURE
-    with pytest.raises(SecurityConfigurationError, match="MOTIF_ENV=production"):
+    with pytest.raises(SecurityConfigurationError, match="TYSTIO_ENV=production"):
         App.development(audit=None)

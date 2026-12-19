@@ -1,7 +1,7 @@
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs.jp import identifier, phone, postal
+from tystio.packs.jp import identifier, phone, postal
 
 FUZZ = settings(max_examples=200, derandomize=True, database=None, deadline=None)
 PIECES = st.sampled_from(

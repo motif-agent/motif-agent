@@ -3,13 +3,13 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.contracts import Money
-from motif.agent.sdk import Diagnostic, Verdict, VerificationResult
-from motif.agent.sdk.testing import verified
-from motif.packs.iso20022 import TotalsVerifier, totals
-from motif.packs.iso20022.message import initiation
-from motif.packs.iso20022.message.party import Account, Agent, Party
-from motif.packs.iso20022.totals import Discrepancy
+from tystio.agent.contracts import Money
+from tystio.agent.sdk import Diagnostic, Verdict, VerificationResult
+from tystio.agent.sdk.testing import verified
+from tystio.packs.iso20022 import TotalsVerifier, totals
+from tystio.packs.iso20022.message import initiation
+from tystio.packs.iso20022.message.party import Account, Agent, Party
+from tystio.packs.iso20022.totals import Discrepancy
 
 
 def batch(

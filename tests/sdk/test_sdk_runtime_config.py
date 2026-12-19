@@ -2,14 +2,14 @@ import dataclasses
 
 import pytest
 
-from motif.agent.kernel.dimensions import AssuranceRegistry
-from motif.agent.kernel.operation import OperationKind, Rule
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.execution.assembly import assemble_runtime
-from motif.agent.sdk.execution.config import RuntimeConfig
-from motif.agent.sdk.execution.runtime import Runtime
-from motif.agent.sdk.security.config import SecurityConfig
+from tystio.agent.kernel.dimensions import AssuranceRegistry
+from tystio.agent.kernel.operation import OperationKind, Rule
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.sdk.errors import SdkError
+from tystio.agent.sdk.execution.assembly import assemble_runtime
+from tystio.agent.sdk.execution.config import RuntimeConfig
+from tystio.agent.sdk.execution.runtime import Runtime
+from tystio.agent.sdk.security.config import SecurityConfig
 
 
 async def echo(content: bytes, operation: object) -> bytes:

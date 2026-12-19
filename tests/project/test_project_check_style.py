@@ -30,7 +30,7 @@ def write(tmp_path: Path, name: str, text: str) -> Path:
 @pytest.fixture
 def rooted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(checker, "ROOT", tmp_path)
-    monkeypatch.setattr(checker, "SOURCE", tmp_path / "src" / "motif")
+    monkeypatch.setattr(checker, "SOURCE", tmp_path / "src" / "tystio")
     return tmp_path
 
 
@@ -48,7 +48,7 @@ def test_docstrings_are_one_line_except_tool_descriptions(rooted: Path) -> None:
 def test_error_messages_start_with_a_module_path(rooted: Path) -> None:
     path = write(
         rooted,
-        "packs/domain/demo/src/motif/packs/demo/rate.py",
+        "packs/domain/demo/src/tystio/packs/demo/rate.py",
         'MODULE = "packs/demo/rate.py"\n'
         "def a(x):\n"
         '    raise ValueError(f"{MODULE}: x: bad")\n'
@@ -66,8 +66,8 @@ def test_error_messages_start_with_a_module_path(rooted: Path) -> None:
     known = frozenset({"packs/demo/rate.py", "blocks/other.py"})
     found = list(checker.message_problems(path, known))
     assert [problem.split(": ")[0] for problem in found] == [
-        "packs/domain/demo/src/motif/packs/demo/rate.py:9",
-        "packs/domain/demo/src/motif/packs/demo/rate.py:11",
+        "packs/domain/demo/src/tystio/packs/demo/rate.py:9",
+        "packs/domain/demo/src/tystio/packs/demo/rate.py:11",
     ]
     assert "packs/demo/rate.py" not in checker.module_paths()
     write(rooted, "packs/domain/demo/pyproject.toml", "")
@@ -76,36 +76,38 @@ def test_error_messages_start_with_a_module_path(rooted: Path) -> None:
 
 def test_packs_take_no_float(rooted: Path) -> None:
     path = write(
-        rooted, "packs/domain/demo/src/motif/packs/demo/rate.py", "def d(x):\n    return float(x)\n"
+        rooted,
+        "packs/domain/demo/src/tystio/packs/demo/rate.py",
+        "def d(x):\n    return float(x)\n",
     )
     assert "float() in a pack" in next(iter(checker.pack_problems(path)))
 
 
 def test_packs_match_ascii_digits_not_every_script(rooted: Path) -> None:
-    loose = write(rooted, "packs/language/demo/src/motif/packs/demo/a.py", 'X = r"\\d+"\n')
-    inner = write(rooted, "packs/language/demo/src/motif/packs/demo/b.py", 'X = rf"[{1}\\d]"\n')
-    ascii_only = write(rooted, "packs/language/demo/src/motif/packs/demo/c.py", 'X = r"[0-9]+"\n')
+    loose = write(rooted, "packs/language/demo/src/tystio/packs/demo/a.py", 'X = r"\\d+"\n')
+    inner = write(rooted, "packs/language/demo/src/tystio/packs/demo/b.py", 'X = rf"[{1}\\d]"\n')
+    ascii_only = write(rooted, "packs/language/demo/src/tystio/packs/demo/c.py", 'X = r"[0-9]+"\n')
     assert "\\d in a pack" in next(iter(checker.pack_problems(loose)))
     assert "\\d in a pack" in next(iter(checker.pack_problems(inner)))
     assert list(checker.pack_problems(ascii_only)) == []
 
 
 def test_json_is_read_only_through_the_digest_module(rooted: Path) -> None:
-    owner = write(rooted, "src/motif/agent/kernel/digest.py", "json.loads(x)\n")
-    loose = write(rooted, "src/motif/agent/ext/x.py", "json.loads(x)\n")
-    reply = write(rooted, "packs/integration/demo/src/motif/packs/demo/h.py", "reply.json()\n")
-    decoder = write(rooted, "src/motif/agent/blocks/y.py", "d = json.JSONDecoder()\n")
-    writing = write(rooted, "src/motif/agent/blocks/z.py", "json.dumps(x)\n")
+    owner = write(rooted, "src/tystio/agent/kernel/digest.py", "json.loads(x)\n")
+    loose = write(rooted, "src/tystio/agent/ext/x.py", "json.loads(x)\n")
+    reply = write(rooted, "packs/integration/demo/src/tystio/packs/demo/h.py", "reply.json()\n")
+    decoder = write(rooted, "src/tystio/agent/blocks/y.py", "d = json.JSONDecoder()\n")
+    writing = write(rooted, "src/tystio/agent/blocks/z.py", "json.dumps(x)\n")
     assert list(checker.json_problems(owner)) == []
     assert list(checker.json_problems(writing)) == []
     for path in (loose, reply, decoder):
-        assert "motif.agent.kernel.digest" in next(iter(checker.json_problems(path)))
+        assert "tystio.agent.kernel.digest" in next(iter(checker.json_problems(path)))
 
 
 def test_identifiers_are_made_only_where_they_are_owned(rooted: Path) -> None:
-    owner = write(rooted, "src/motif/agent/platform/ids.py", "uuid.uuid4().hex\n")
-    loose = write(rooted, "src/motif/agent/ext/x.py", "token = uuid.uuid4().hex\n")
-    bare = write(rooted, "packs/integration/demo/src/motif/packs/demo/h.py", "uuid4()\n")
+    owner = write(rooted, "src/tystio/agent/platform/ids.py", "uuid.uuid4().hex\n")
+    loose = write(rooted, "src/tystio/agent/ext/x.py", "token = uuid.uuid4().hex\n")
+    bare = write(rooted, "packs/integration/demo/src/tystio/packs/demo/h.py", "uuid4()\n")
     assert list(checker.id_problems(owner)) == []
     for path in (loose, bare):
         assert "platform.ids.new_id" in next(iter(checker.id_problems(path)))
@@ -113,11 +115,11 @@ def test_identifiers_are_made_only_where_they_are_owned(rooted: Path) -> None:
 
 def test_a_module_writes_its_own_path_through_module(rooted: Path) -> None:
     typed = write(
-        rooted, "src/motif/agent/ext/x.py", 'raise ValueError(f"ext/x.py: value: {v} is wrong")\n'
+        rooted, "src/tystio/agent/ext/x.py", 'raise ValueError(f"ext/x.py: value: {v} is wrong")\n'
     )
     named = write(
         rooted,
-        "src/motif/agent/ext/y.py",
+        "src/tystio/agent/ext/y.py",
         'MODULE = "ext/y.py"\nraise ValueError(f"{MODULE}: value: wrong")\n',
     )
     assert "as {MODULE}" in next(iter(checker.own_path_problems(typed)))
@@ -125,22 +127,22 @@ def test_a_module_writes_its_own_path_through_module(rooted: Path) -> None:
 
 
 def test_module_names_the_file_it_is_in(rooted: Path) -> None:
-    moved = write(rooted, "src/motif/agent/ext/z.py", 'MODULE = "ext/y.py"\n')
+    moved = write(rooted, "src/tystio/agent/ext/z.py", 'MODULE = "ext/y.py"\n')
     (problem,) = checker.own_path_problems(moved)
     assert "MODULE is 'ext/y.py', not 'ext/z.py'" in problem
 
 
 def test_a_noqa_in_the_core_or_a_pack_gives_its_reason(rooted: Path) -> None:
-    bare = write(rooted, "src/motif/agent/ext/x.py", "except Exception:  # noqa: BLE001\n")
-    told = write(rooted, "src/motif/agent/ext/y.py", "except Exception:  # noqa: BLE001 -- why\n")
+    bare = write(rooted, "src/tystio/agent/ext/x.py", "except Exception:  # noqa: BLE001\n")
+    told = write(rooted, "src/tystio/agent/ext/y.py", "except Exception:  # noqa: BLE001 -- why\n")
     assert "needs a reason" in next(iter(checker.noqa_problems(bare)))
     assert list(checker.noqa_problems(told)) == []
 
 
 def test_the_clock_is_read_only_where_it_is_owned(rooted: Path) -> None:
-    owned = write(rooted, "src/motif/agent/platform/clock.py", "datetime.now(UTC)\n")
-    stray = write(rooted, "src/motif/agent/blocks/x.py", "today = date.today()\n")
-    former = write(rooted, "src/motif/agent/sdk/execution/runtime.py", "datetime.now(UTC)\n")
+    owned = write(rooted, "src/tystio/agent/platform/clock.py", "datetime.now(UTC)\n")
+    stray = write(rooted, "src/tystio/agent/blocks/x.py", "today = date.today()\n")
+    former = write(rooted, "src/tystio/agent/sdk/execution/runtime.py", "datetime.now(UTC)\n")
     assert list(checker.clock_problems(owned)) == []
     assert "injected clock" in next(iter(checker.clock_problems(stray)))
     assert "injected clock" in next(iter(checker.clock_problems(former)))
@@ -189,12 +191,12 @@ def test_failures_are_reported(
     ],
 )
 def test_clock_reads_are_found_through_aliases(rooted: Path, source: str) -> None:
-    path = write(rooted, "src/motif/agent/blocks/x.py", source)
+    path = write(rooted, "src/tystio/agent/blocks/x.py", source)
     [reported] = checker.clock_problems(path)
     assert reported == (
-        "src/motif/agent/blocks/x.py:2: read the time from an injected clock or argument"
+        "src/tystio/agent/blocks/x.py:2: read the time from an injected clock or argument"
         if "\n" in source.rstrip()
-        else "src/motif/agent/blocks/x.py:1: read the time from an injected clock or argument"
+        else "src/tystio/agent/blocks/x.py:1: read the time from an injected clock or argument"
     )
 
 
@@ -209,14 +211,14 @@ def test_clock_reads_are_found_through_aliases(rooted: Path, source: str) -> Non
     ],
 )
 def test_monotonic_timers_strings_and_injected_clocks_pass(rooted: Path, source: str) -> None:
-    path = write(rooted, "src/motif/agent/blocks/x.py", source)
+    path = write(rooted, "src/tystio/agent/blocks/x.py", source)
     assert list(checker.clock_problems(path)) == []
 
 
 def test_computed_prefixes_are_known_module_names(rooted: Path) -> None:
     path = write(
         rooted,
-        "packs/domain/demo/src/motif/packs/demo/rate.py",
+        "packs/domain/demo/src/tystio/packs/demo/rate.py",
         'SOURCE = "packs/demo/rate.py"\n'
         'LABEL = "rate"\n'
         "def a(x):\n"
@@ -233,15 +235,15 @@ def test_computed_prefixes_are_known_module_names(rooted: Path) -> None:
     known = frozenset({"packs/demo/rate.py"})
     found = list(checker.message_problems(path, known))
     assert [problem.split(": ")[0] for problem in found] == [
-        "packs/domain/demo/src/motif/packs/demo/rate.py:8",
-        "packs/domain/demo/src/motif/packs/demo/rate.py:10",
+        "packs/domain/demo/src/tystio/packs/demo/rate.py:8",
+        "packs/domain/demo/src/tystio/packs/demo/rate.py:10",
     ]
 
 
 def test_pack_constants_are_read_only(rooted: Path) -> None:
     path = write(
         rooted,
-        "packs/domain/demo/src/motif/packs/demo/words.py",
+        "packs/domain/demo/src/tystio/packs/demo/words.py",
         'NAMES = {"a": 1}\n'
         "ITEMS = [1]\n"
         "SEEN = {1}\n"
@@ -259,7 +261,7 @@ def test_pack_constants_are_read_only(rooted: Path) -> None:
     )
     found = list(checker.mutable_problems(path))
     assert [problem.split(": ")[0] for problem in found] == [
-        f"packs/domain/demo/src/motif/packs/demo/words.py:{line}" for line in range(1, 8)
+        f"packs/domain/demo/src/tystio/packs/demo/words.py:{line}" for line in range(1, 8)
     ]
     assert "NAMES is a mutable constant; use MappingProxyType, tuple or frozenset" in found[0]
 
@@ -267,7 +269,7 @@ def test_pack_constants_are_read_only(rooted: Path) -> None:
 def test_a_module_path_is_written_only_as_a_constant(rooted: Path) -> None:
     path = write(
         rooted,
-        "src/motif/agent/ext/x.py",
+        "src/tystio/agent/ext/x.py",
         'MODULE = "ext/x.py"\n'
         'require_text("ext/x.py", "name", name)\n'
         'raise ValueError("core/y.py: value: wrong")\n'
@@ -275,14 +277,14 @@ def test_a_module_path_is_written_only_as_a_constant(rooted: Path) -> None:
     )
     known = frozenset({"ext/x.py", "core/y.py"})
     found = [problem.split(": ")[0] for problem in checker.path_literal_problems(path, known)]
-    assert found == ["src/motif/agent/ext/x.py:2", "src/motif/agent/ext/x.py:3"]
+    assert found == ["src/tystio/agent/ext/x.py:2", "src/tystio/agent/ext/x.py:3"]
 
 
 def test_public_core_modules_list_their_exports(rooted: Path) -> None:
-    listed = write(rooted, "src/motif/agent/ext/a.py", 'def f():\n    pass\n__all__ = ["f"]\n')
-    unlisted = write(rooted, "src/motif/agent/sdk/b.py", "def f():\n    pass\n")
-    private = write(rooted, "src/motif/agent/sdk/_c.py", "def f():\n    pass\n")
-    block = write(rooted, "src/motif/agent/blocks/d/service.py", "def f():\n    pass\n")
+    listed = write(rooted, "src/tystio/agent/ext/a.py", 'def f():\n    pass\n__all__ = ["f"]\n')
+    unlisted = write(rooted, "src/tystio/agent/sdk/b.py", "def f():\n    pass\n")
+    private = write(rooted, "src/tystio/agent/sdk/_c.py", "def f():\n    pass\n")
+    block = write(rooted, "src/tystio/agent/blocks/d/service.py", "def f():\n    pass\n")
     assert list(checker.exports_problems(listed)) == []
     assert "__all__" in next(iter(checker.exports_problems(unlisted)))
     assert list(checker.exports_problems(private)) == []
@@ -292,7 +294,7 @@ def test_public_core_modules_list_their_exports(rooted: Path) -> None:
 def test_secret_sizes_are_named_constants(rooted: Path) -> None:
     path = write(
         rooted,
-        "src/motif/agent/ext/x.py",
+        "src/tystio/agent/ext/x.py",
         "TOKEN_BYTES = 16\n"
         "a = secrets.token_hex(TOKEN_BYTES)\n"
         "b = secrets.token_hex(16)\n"
@@ -301,24 +303,24 @@ def test_secret_sizes_are_named_constants(rooted: Path) -> None:
     )
     found = [problem.split(": ")[0] for problem in checker.token_problems(path)]
     assert found == [
-        "src/motif/agent/ext/x.py:3",
-        "src/motif/agent/ext/x.py:4",
-        "src/motif/agent/ext/x.py:5",
+        "src/tystio/agent/ext/x.py:3",
+        "src/tystio/agent/ext/x.py:4",
+        "src/tystio/agent/ext/x.py:5",
     ]
 
 
 def test_built_in_refusal_reasons_are_named_through_the_enum(rooted: Path) -> None:
     write(
         rooted,
-        "src/motif/agent/kernel/reasons.py",
+        "src/tystio/agent/kernel/reasons.py",
         'class RefusalReason(StrEnum):\n    POLICY_DENIED = "policy_denied"\n',
     )
     path = write(
         rooted,
-        "src/motif/agent/kernel/operation.py",
+        "src/tystio/agent/kernel/operation.py",
         'a = "policy_denied"\nb = RefusalReason.POLICY_DENIED\nc = "custom_reason"\n',
     )
     reasons = checker.refusal_reasons(rooted)
     assert reasons == frozenset({"policy_denied"})
     found = [problem.split(": ")[0] for problem in checker.reason_problems(path, reasons)]
-    assert found == ["src/motif/agent/kernel/operation.py:1"]
+    assert found == ["src/tystio/agent/kernel/operation.py:1"]

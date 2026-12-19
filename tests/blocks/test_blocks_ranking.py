@@ -3,9 +3,9 @@ from fractions import Fraction
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks import ranking
-from motif.agent.blocks.ranking.service import fuse_by_reciprocal_rank
-from motif.agent.blocks.repository.search import Document
+from tystio.agent.blocks import ranking
+from tystio.agent.blocks.ranking.service import fuse_by_reciprocal_rank
+from tystio.agent.blocks.repository.search import Document
 
 
 def doc(identifier: str, score: float | None = None) -> Document:

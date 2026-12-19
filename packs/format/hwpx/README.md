@@ -1,13 +1,13 @@
-# motif.packs.hwpx
+# tystio.packs.hwpx
 
-HWPX format pack for [motif-agent](https://github.com/motif-agent/motif-agent): text and tables from Hancom Office HWPX documents.
+HWPX format pack for [tystio-agent](https://github.com/motif-agent/motif-agent): text and tables from Hancom Office HWPX documents.
 
 ```bash
-pip install "motif-agent[hwpx]"
+pip install "tystio-agent[hwpx]"
 ```
 
 ```python
-from motif.packs import hwpx
+from tystio.packs import hwpx
 ```
 
-The pack ships in `motif-packs`; the `hwpx` extra installs it and its third-party packages.
+The pack ships in `tystio-packs`; the `hwpx` extra installs it and its third-party packages.

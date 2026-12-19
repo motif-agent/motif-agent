@@ -1,8 +1,8 @@
 import asyncio
 
-from motif.agent.app import App
-from motif.agent.bridge.anthropic import anthropic_client
-from motif.agent.sdk import Context, ReleaseResult
+from tystio.agent.app import App
+from tystio.agent.bridge.anthropic import anthropic_client
+from tystio.agent.sdk import Context, ReleaseResult
 
 app = App.development(trace=False)
 app.provider("anthropic", origins=["https://api.anthropic.com"], kind="model")

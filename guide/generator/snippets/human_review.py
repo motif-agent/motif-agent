@@ -1,10 +1,10 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 
-from motif.agent.app import Ed25519Signer, Ed25519Verifier, generate_private_key
-from motif.agent.ext.trust.authoring import ApprovalIssuer
-from motif.agent.ext.trust.human_review import HumanReviewVerifier, review_evidence, review_route
-from motif.agent.sdk import (
+from tystio.agent.app import Ed25519Signer, Ed25519Verifier, generate_private_key
+from tystio.agent.ext.trust.authoring import ApprovalIssuer
+from tystio.agent.ext.trust.human_review import HumanReviewVerifier, review_evidence, review_route
+from tystio.agent.sdk import (
     ApprovalLedger,
     ApprovalRequirement,
     ApprovalRequirements,

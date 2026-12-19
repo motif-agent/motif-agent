@@ -13,8 +13,8 @@ from typing import Any
 from workspace import ROOT, PackProject, pack_extras, pack_projects, pyproject, requirement_name
 
 TEST_TOOLS = re.compile(r"^(?:pytest(?:-asyncio|-cov)?|hypothesis)(?![A-Za-z0-9_-])")
-ALLOWED = "MOTIF_PACKS_ALLOWED"
-GUARD = "motif_pack_guard"
+ALLOWED = "TYSTIO_PACKS_ALLOWED"
+GUARD = "tystio_pack_guard"
 PACKS_FOLDER = "packs"
 
 GUARD_PLUGIN = '''"""scripts/test_pack.py: refuse the packs the tested pack does not list."""
@@ -23,16 +23,16 @@ import os
 import sys
 from importlib.abc import MetaPathFinder
 
-ALLOWED = frozenset(os.environ["MOTIF_PACKS_ALLOWED"].split(","))
+ALLOWED = frozenset(os.environ["TYSTIO_PACKS_ALLOWED"].split(","))
 
 
 class RefuseOtherPacks(MetaPathFinder):
     def find_spec(self, name, path=None, target=None):
         parts = name.split(".")
-        if parts[:2] == ["motif", "packs"] and len(parts) > 2 and parts[2] not in ALLOWED:
+        if parts[:2] == ["tystio", "packs"] and len(parts) > 2 and parts[2] not in ALLOWED:
             raise ImportError(
                 f"scripts/test_pack.py: {name}: the pack under test does not list "
-                f"{parts[2]} in [tool.motif] packs",
+                f"{parts[2]} in [tool.tystio] packs",
                 name=name,
             )
         return None
@@ -43,14 +43,14 @@ sys.meta_path.insert(0, RefuseOtherPacks())
 
 ISOLATION = """
 import importlib, importlib.metadata, importlib.util, json, sys
-import motif_pack_guard
-from motif.agent.app.pack import find_packs
+import tystio_pack_guard
+from tystio.agent.app.pack import find_packs
 name, others, foreign = sys.argv[1], sys.argv[2].split(","), sys.argv[3].split(",")
-origin = importlib.util.find_spec(f"motif.packs.{name}").origin
+origin = importlib.util.find_spec(f"tystio.packs.{name}").origin
 refused = []
 for other in filter(None, others):
     try:
-        importlib.import_module(f"motif.packs.{other}")
+        importlib.import_module(f"tystio.packs.{other}")
     except ImportError:
         refused.append(other)
 installed = []
@@ -73,7 +73,7 @@ import json, sys
 from importlib.metadata import PackageNotFoundError, distribution
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
-found, seen, todo = {}, set(), [("motif-packs", (sys.argv[1],))]
+found, seen, todo = {}, set(), [("tystio-packs", (sys.argv[1],))]
 while todo:
     name, wanted = todo.pop()
     key = canonicalize_name(name)
@@ -163,7 +163,7 @@ def plan(project: PackProject, root: Path = ROOT) -> dict[str, Any]:
 
 
 def shared_code(project: PackProject) -> list[str]:
-    """motif.packs._shared if the pack uses it; its tests run with the pack's and must cover it."""
+    """tystio.packs._shared if the pack uses it; its tests run with the pack's and must cover it."""
     return ["_shared"] if project.shared else []
 
 
@@ -181,14 +181,14 @@ def isolated(interpreter: Path, name: str, chosen: dict[str, Any], env: dict[str
     )
     expected = {
         "installed": True,
-        "distributions": ["motif-packs"],
+        "distributions": ["tystio-packs"],
         "refused": chosen["others"],
         "foreign": [],
     }
     if found != expected:
         raise SystemExit(f"scripts/test_pack.py: {name}: the venv is not isolated: {found}")
     print(
-        f"ok  {name} comes from the motif-packs wheel; the other packs are refused and "
+        f"ok  {name} comes from the tystio-packs wheel; the other packs are refused and "
         f"none of {chosen['foreign'] or 'their requirements'} is installed"
     )
 
@@ -284,8 +284,8 @@ def test(name: str, python: str, root: Path = ROOT) -> None:
         dist = work / "dist"
         for built in (root, root / PACKS_FOLDER):
             run(["uv", "build", "--wheel", "--quiet", "--out-dir", str(dist), str(built)])
-        [core] = dist.glob("motif_agent-*.whl")
-        [packs] = dist.glob("motif_packs-*.whl")
+        [core] = dist.glob("tystio_agent-*.whl")
+        [packs] = dist.glob("tystio_packs-*.whl")
         environment = work / "venv"
         run(["uv", "venv", "--quiet", "--python", python, str(environment)])
         interpreter = environment / "bin" / "python"
@@ -301,7 +301,7 @@ def test(name: str, python: str, root: Path = ROOT) -> None:
         }
         isolated(interpreter, name, chosen, env)
         licensed(interpreter, name, env)
-        coverage = [f"--cov=motif.packs.{package}" for package in [name, *shared_code(project)]]
+        coverage = [f"--cov=tystio.packs.{package}" for package in [name, *shared_code(project)]]
         coverage += ["--cov-branch", "--cov-fail-under=100"]
         options = ["-q", "-p", "no:cacheprovider", "-p", GUARD]
         options += ["--cov-report=term-missing:skip-covered"]

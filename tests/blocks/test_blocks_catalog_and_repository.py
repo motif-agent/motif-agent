@@ -5,8 +5,8 @@ from typing import Any, ClassVar
 import pytest
 
 from block_fakes import running, scripted
-from motif.agent.blocks import catalog
-from motif.agent.blocks.repository.model import (
+from tystio.agent.blocks import catalog
+from tystio.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
     ModelResponseInvalid,
@@ -16,8 +16,8 @@ from motif.agent.blocks.repository.model import (
     require_attempts,
     unit_confidence,
 )
-from motif.agent.blocks.repository.provider import JsonProvider
-from motif.agent.sdk import MODEL_ACTION, NodeKind, OperationKind, node_spec_of
+from tystio.agent.blocks.repository.provider import JsonProvider
+from tystio.agent.sdk import MODEL_ACTION, NodeKind, OperationKind, node_spec_of
 
 ROLES = {
     "answer",

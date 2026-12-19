@@ -5,9 +5,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent.sdk import Diagnostic, Verdict, VerificationResult, json_object, json_value
-from motif.agent.sdk.testing import verified
-from motif.packs.finance.loan import InterestVerifier, RepaymentVerifier, interest, schedule
+from tystio.agent.sdk import Diagnostic, Verdict, VerificationResult, json_object, json_value
+from tystio.agent.sdk.testing import verified
+from tystio.packs.finance.loan import InterestVerifier, RepaymentVerifier, interest, schedule
 
 
 def released(method: schedule.Method = "annuity", **options: Any) -> dict[str, Any]:

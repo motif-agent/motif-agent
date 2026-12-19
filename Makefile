@@ -35,7 +35,7 @@ test-core:
 	uv run pytest -q -n auto -p no:randomly tests
 
 test-core-alone:
-	uv sync --frozen --no-install-package motif-packs
+	uv sync --frozen --no-install-package tystio-packs
 	uv run --no-sync pytest -q -n auto -p no:randomly tests --ignore=tests/project
 	uv sync --frozen
 

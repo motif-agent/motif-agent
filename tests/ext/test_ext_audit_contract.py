@@ -4,11 +4,11 @@ from pathlib import Path
 import pytest
 
 from audit_contract import AuditHarness, AuditSinkContract
-from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink, AsyncSqliteAuditSink
-from motif.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
-from motif.agent.ext.audit.outbox import OutboxAuditSink
-from motif.agent.ext.audit.sqlite import SqliteAuditSink
-from motif.agent.kernel.audit import AuditEvent
+from tystio.agent.ext.audit.asynchronous import AsyncJsonlAuditSink, AsyncSqliteAuditSink
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
+from tystio.agent.ext.audit.outbox import OutboxAuditSink
+from tystio.agent.ext.audit.sqlite import SqliteAuditSink
+from tystio.agent.kernel.audit import AuditEvent
 
 RUNS = ("run-1", "run-2")
 PENDING_BYTES = 1 << 20

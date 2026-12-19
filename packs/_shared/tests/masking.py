@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from motif.agent.blocks.pii import PiiFinding
+from tystio.agent.blocks.pii import PiiFinding
 
 
 def masked_text(text: str, findings: Sequence[PiiFinding], mask: str) -> str:

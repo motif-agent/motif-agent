@@ -7,11 +7,12 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.kernel.audit import AuditEventType
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.kernel.receipts import Receipt
-from motif.agent.platform.clock import wall_clock
-from motif.agent.sdk import (
+from multi_agent_support import Recorded, counting
+from tystio.agent.kernel.audit import AuditEventType
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.kernel.receipts import Receipt
+from tystio.agent.platform.clock import wall_clock
+from tystio.agent.sdk import (
     Context,
     ReleaseDecision,
     ReleaseResult,
@@ -25,11 +26,10 @@ from motif.agent.sdk import (
     agent,
     verifier,
 )
-from motif.agent.sdk.agents.agent_calls import MAX_RESULT_DEPTH, adopt_receipts
-from motif.agent.sdk.execution.development import declared_registry
-from motif.agent.sdk.execution.frame import frame_of
-from motif.agent.sdk.execution.scopes import ReceiptShelf
-from multi_agent_support import Recorded, counting
+from tystio.agent.sdk.agents.agent_calls import MAX_RESULT_DEPTH, adopt_receipts
+from tystio.agent.sdk.execution.development import declared_registry
+from tystio.agent.sdk.execution.frame import frame_of
+from tystio.agent.sdk.execution.scopes import ReceiptShelf
 
 Pair = namedtuple("Pair", ["first", "second"])
 

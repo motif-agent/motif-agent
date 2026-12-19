@@ -6,19 +6,19 @@ from typing import Any
 
 import pytest
 
-from motif.agent.cli.commands import main
-from motif.agent.devtools.audit_spans import audit_span_trace, trace_audit_as_spans
-from motif.agent.devtools.span_trace import (
+from otel_support import crashing, file_runtime, record_both
+from tystio.agent.cli.commands import main
+from tystio.agent.devtools.audit_spans import audit_span_trace, trace_audit_as_spans
+from tystio.agent.devtools.span_trace import (
     SpanNode,
     span_trace_mermaid,
     span_trace_record,
     span_trace_tree,
     trace_spans,
 )
-from motif.agent.ext.audit.jsonl import JsonlAuditSink
-from motif.agent.kernel.audit import AuditEvent
-from motif.agent.sdk.errors import ToolOutcomeUnconfirmed
-from otel_support import crashing, file_runtime, record_both
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink
+from tystio.agent.kernel.audit import AuditEvent
+from tystio.agent.sdk.errors import ToolOutcomeUnconfirmed
 
 
 def record_crash(spans: Path, audit: Path, run_id: str) -> None:
@@ -163,14 +163,14 @@ def test_without_arguments_the_current_directory_is_searched(
     assert json.loads(captured.out)["spans"][0]["name"] == "agent.run"
 
 
-def test_without_arguments_the_motif_directory_is_searched(
+def test_without_arguments_the_tystio_directory_is_searched(
     both: tuple[Path, Path],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     spans, audit = both
-    hidden = tmp_path / ".motif"
+    hidden = tmp_path / ".tystio"
     hidden.mkdir()
     spans.rename(hidden / "spans.jsonl")
     audit.rename(hidden / "audit.jsonl")
@@ -204,7 +204,7 @@ def test_without_arguments_and_without_files_the_searched_paths_are_listed(
     assert main(["trace", "--run", "demo"]) == 1
     assert capsys.readouterr().err == (
         "cli/trace.py: trace: no span file or audit log found; looked for spans.jsonl, "
-        ".motif/spans.jsonl, audit.jsonl, .motif/audit.jsonl; give --spans or --audit\n"
+        ".tystio/spans.jsonl, audit.jsonl, .tystio/audit.jsonl; give --spans or --audit\n"
     )
 
 
@@ -270,8 +270,8 @@ def test_delegation_and_nesting_are_rebuilt_from_the_audit_log(both: tuple[Path,
     assert "agent.delegate otel_support.leaf" in names
     delegate = next(n for n in walk(run) if n["unit"] == "delegate")
     [child_run] = delegate["children"]
-    assert child_run["attributes"]["motif.run_id"] == "demo~leaf.1"
-    assert child_run["attributes"]["motif.parent_run"] == "demo"
+    assert child_run["attributes"]["tystio.run_id"] == "demo~leaf.1"
+    assert child_run["attributes"]["tystio.parent_run"] == "demo"
     assert child_run["links"] == [
         {"trace_id": delegate["trace_id"], "span_id": delegate["span_id"]}
     ]
@@ -320,7 +320,7 @@ def test_unreadable_span_lines_are_reported_before_a_fallback(
 
 
 def test_events_of_a_run_without_a_start_still_form_a_tree(both: tuple[Path, Path]) -> None:
-    from motif.agent.ext.audit.jsonl import read_audit_log
+    from tystio.agent.ext.audit.jsonl import read_audit_log
 
     _, audit = both
     events = [e for e in read_audit_log(audit).events if e.event_type != "run.started"]
@@ -333,7 +333,7 @@ def test_events_of_a_run_without_a_start_still_form_a_tree(both: tuple[Path, Pat
 def test_operations_with_unknown_parents_become_orphans(both: tuple[Path, Path]) -> None:
     from dataclasses import replace
 
-    from motif.agent.ext.audit.jsonl import read_audit_log
+    from tystio.agent.ext.audit.jsonl import read_audit_log
 
     _, audit = both
     events = [
@@ -347,7 +347,7 @@ def test_operations_with_unknown_parents_become_orphans(both: tuple[Path, Path])
 
 
 def test_an_unfinished_operation_is_an_error_once_the_run_ended(both: tuple[Path, Path]) -> None:
-    from motif.agent.ext.audit.jsonl import read_audit_log
+    from tystio.agent.ext.audit.jsonl import read_audit_log
 
     _, audit = both
     events = [

@@ -5,12 +5,12 @@ from typing import Any
 import pytest
 
 from block_fakes import codes, running, scripted, verified
-from motif.agent.blocks import output
-from motif.agent.blocks.output import SchemaVerifier, StructuredOutputInvalid
-from motif.agent.blocks.output.service import STRUCTURED_PROMPT
-from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import Verdict
+from tystio.agent.blocks import output
+from tystio.agent.blocks.output import SchemaVerifier, StructuredOutputInvalid
+from tystio.agent.blocks.output.service import STRUCTURED_PROMPT
+from tystio.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import Verdict
 
 
 @dataclass(frozen=True)

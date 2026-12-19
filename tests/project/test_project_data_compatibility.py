@@ -1,11 +1,11 @@
 import shutil
 from pathlib import Path
 
-from motif.agent._internal.runtime.effects.managed import ManagedEffect
-from motif.agent._internal.runtime.mediation import Kernel
-from motif.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
-from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.kernel.effects.state import EffectState
+from tystio.agent._internal.runtime.effects.managed import ManagedEffect
+from tystio.agent._internal.runtime.mediation import Kernel
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
+from tystio.agent.ext.storage.journal import FileEffectJournal
+from tystio.agent.kernel.effects.state import EffectState
 
 FIXTURES = Path(__file__).with_name("fixtures") / "v0_1_1"
 NO_KERNEL: Kernel = None  # type: ignore[assignment]

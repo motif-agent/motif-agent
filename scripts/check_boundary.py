@@ -23,22 +23,22 @@ from workspace import (
     rule_table,
 )
 
-SOURCE = ROOT / "src" / "motif"
+SOURCE = ROOT / "src" / "tystio"
 CORE = SOURCE / "agent"
 CORE_TESTS = ROOT / "tests"
-CORE_PACKAGE = "motif.agent"
-PACKS_PACKAGE = "motif.packs"
+CORE_PACKAGE = "tystio.agent"
+PACKS_PACKAGE = "tystio.packs"
 SHARED_PACK = frozenset({"_shared"})
 PACK_PARTS = frozenset({"contracts", "sdk", "blocks", "bridge"})
-PACK_NAMES = frozenset({("motif.agent.app.pack", "Pack")})
-PACK_TEST_MODULES = frozenset({"motif.agent", "motif.agent.app.pack"})
+PACK_NAMES = frozenset({("tystio.agent.app.pack", "Pack")})
+PACK_TEST_MODULES = frozenset({"tystio.agent", "tystio.agent.app.pack"})
 PACK_PART_RULE = (
     "a pack imports the core from the Public and Extension modules of contracts, sdk, "
-    "blocks and bridge (motif/agent/_surface.py), and Pack from app.pack"
+    "blocks and bridge (tystio/agent/_surface.py), and Pack from app.pack"
 )
 PACK_TEST_RULE = (
     "pack tests import the core from contracts, sdk, blocks and bridge, "
-    "or the app API in motif.agent and motif.agent.app.pack"
+    "or the app API in tystio.agent and tystio.agent.app.pack"
 )
 DYNAMIC_IMPORTS = frozenset({"__import__", "import_module", "resolve_name"})
 SPEC_FINDERS = frozenset({"find_spec"})
@@ -86,7 +86,7 @@ PURE_STDLIB = frozenset(
 IO_BUILTINS = frozenset({"open"})
 PURE_TOOL_RULE = (
     "a pack outside the integration group computes from its arguments only: its tools "
-    "declare key_scope='call', and besides motif it imports only PURE_STDLIB and its own extra"
+    "declare key_scope='call', and besides tystio it imports only PURE_STDLIB and its own extra"
 )
 LAYERS = {
     "language": 1,
@@ -97,8 +97,8 @@ LAYERS = {
     "domain": 5,
     "governance": 6,
 }
-MONEY = frozenset({"motif.agent.contracts.Money", "motif.agent.contracts.money.Money"})
-LAYER_RULE = "a pack imports only lower-layer packs that its pyproject lists in [tool.motif] packs"
+MONEY = frozenset({"tystio.agent.contracts.Money", "tystio.agent.contracts.money.Money"})
+LAYER_RULE = "a pack imports only lower-layer packs that its pyproject lists in [tool.tystio] packs"
 CORE_LAYERS = {
     "kernel": 0,
     "ports": 1,
@@ -115,11 +115,11 @@ CORE_LAYERS = {
     "app": 8,
     "cli": 9,
 }
-# Why: motif.agent lends the names of motif.agent.app (App, Pack, ...) lazily, so importing a
+# Why: tystio.agent lends the names of tystio.agent.app (App, Pack, ...) lazily, so importing a
 # name from the package itself reaches the app part.
 PACKAGE_NAMES_PART = "app"
 CORE_LAYER_RULE = (
-    "a part of motif.agent imports only lower parts: "
+    "a part of tystio.agent imports only lower parts: "
     "kernel < ports < platform < adapters < _internal < contracts, sdk < blocks, bridge, ext "
     "< devtools, recipes < app < cli"
 )
@@ -151,7 +151,7 @@ ALLOWED_UPWARD: dict[tuple[str, str], Allowed] = {}
 ALLOWED_TESTS: dict[str, Allowed] = {}
 ALLOWED_RUN_TIME: dict[str, Allowed] = {
     "agent/app/__init__.py": Allowed(
-        "loads each production name from its motif.agent module in PRODUCTION_NAMES"
+        "loads each production name from its tystio.agent module in PRODUCTION_NAMES"
     ),
     "agent/blocks/catalog.py": Allowed(
         "loads each standard block from the module that blocks/standard.py names for it"
@@ -327,8 +327,8 @@ def run_time_problems(path: Path, module: ast.Module) -> Iterator[str]:
 
 
 def supported_module(module: str) -> bool:
-    """Public or Extension per motif.agent._surface; without the core, any module passes."""
-    surface = loaded("motif.agent._surface")
+    """Public or Extension per tystio.agent._surface; without the core, any module passes."""
+    surface = loaded("tystio.agent._surface")
     return surface is None or bool(surface.supported(module))
 
 
@@ -365,7 +365,7 @@ def pack_part_problems(path: Path, module: ast.Module, pack: str, *, tests: bool
 
 
 def dependencies(project: PackProject) -> frozenset[str]:
-    """The import names of the requirements in the pack's extra of motif-packs."""
+    """The import names of the requirements in the pack's extra of tystio-packs."""
     listed = pack_extras(ROOT).get(project.name, [])
     return frozenset(
         name.replace("-", "_") for item in listed if (name := requirement_name(item)) is not None
@@ -379,7 +379,7 @@ def io_problems(
     for line, name, how in imported(module):
         parts = name.split(".")
         dotted = {".".join(parts[: end + 1]) for end in range(len(parts))}
-        if parts[0] != "motif" and not dotted & (PURE_STDLIB | allowed):
+        if parts[0] != "tystio" and not dotted & (PURE_STDLIB | allowed):
             yield f"{where}:{line}: pack {pack} imports {name}{how}; {PURE_TOOL_RULE}"
     for node in ast.walk(module):
         if isinstance(node, ast.Name) and node.id in IO_BUILTINS:
@@ -421,13 +421,13 @@ def import_problems(
     where = relative(path)
     for line, name, how in imported(module):
         parts = name.split(".")
-        if pack is None and parts[:2] == ["motif", "packs"]:
+        if pack is None and parts[:2] == ["tystio", "packs"]:
             yield f"{where}:{line}: the standard blocks import the pack module {name}{how}"
         if pack is None:
             continue
-        if parts[:2] == ["motif", "agent"] and any(part.startswith("_") for part in parts):
+        if parts[:2] == ["tystio", "agent"] and any(part.startswith("_") for part in parts):
             yield f"{where}:{line}: pack {pack} imports the internal path {name}{how}"
-        if parts[:2] == ["motif", "packs"] and len(parts) > 2 and parts[2] != pack:
+        if parts[:2] == ["tystio", "packs"] and len(parts) > 2 and parts[2] != pack:
             if parts[2] not in allowed:
                 yield f"{where}:{line}: pack {pack} imports {name}{how}; {LAYER_RULE}"
 
@@ -438,7 +438,7 @@ def part_of(path: Path) -> str | None:
 
 
 def imported_part(name: str) -> str | None:
-    """The part an import of ``motif.agent.<name>`` reaches; None for a top-level module."""
+    """The part an import of ``tystio.agent.<name>`` reaches; None for a top-level module."""
     if name in CORE_LAYERS:
         return name
     if (CORE / f"{name}.py").is_file() or (CORE / name).is_dir():
@@ -475,11 +475,11 @@ IMPURE_STDLIB = frozenset(
     }
 )
 PURE_RULE = "kernel and ports hold values and decisions: no clock, I/O, locks, threads or asyncio"
-RUNTIME_PACKAGE = "motif.agent._internal.runtime"
-ADAPTERS_PACKAGE = "motif.agent.adapters"
+RUNTIME_PACKAGE = "tystio.agent._internal.runtime"
+ADAPTERS_PACKAGE = "tystio.agent.adapters"
 RUNTIME_RULE = "the runtime reaches adapters only through ports; assembly wires the concrete ones"
 ADAPTER_PARTS = frozenset({"adapters", "bridge", "ext"})
-INTERNAL_PACKAGE = "motif.agent._internal"
+INTERNAL_PACKAGE = "tystio.agent._internal"
 ADAPTER_RULE = "an adapter implements ports; it uses kernel, ports and platform, not the run engine"
 
 
@@ -493,7 +493,7 @@ def purity_problems(path: Path, module: ast.Module) -> Iterator[str]:
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 if node.func.id == "open":
                     yield f"{relative(path)}:{node.lineno}: {part} calls open; {PURE_RULE}"
-    dotted = ".".join(("motif", *path.relative_to(SOURCE).with_suffix("").parts))
+    dotted = ".".join(("tystio", *path.relative_to(SOURCE).with_suffix("").parts))
     if dotted.startswith(RUNTIME_PACKAGE + ".") or dotted == RUNTIME_PACKAGE:
         for line, name, how in imported(module):
             if name == ADAPTERS_PACKAGE or name.startswith(ADAPTERS_PACKAGE + "."):
@@ -513,7 +513,7 @@ def layer_problems(path: Path, module: ast.Module, used: set[tuple[str, str]]) -
         return
     for line, name, how in imported(module):
         parts = name.split(".")
-        if parts[:2] != ["motif", "agent"] or len(parts) < 3:
+        if parts[:2] != ["tystio", "agent"] or len(parts) < 3:
             continue
         target = imported_part(parts[2])
         if target is None or target == part or CORE_LAYERS[target] < CORE_LAYERS[part]:
@@ -528,7 +528,7 @@ def layer_problems(path: Path, module: ast.Module, used: set[tuple[str, str]]) -
 def test_problems(path: Path, module: ast.Module) -> Iterator[str]:
     where = relative(path)
     for line, name, how in imported(module):
-        if name.split(".")[:2] == ["motif", "packs"]:
+        if name.split(".")[:2] == ["tystio", "packs"]:
             yield (
                 f"{where}:{line}: a core test imports the pack module {name}{how}; "
                 "test packs in their own tests"
@@ -542,7 +542,7 @@ def pack_test_problems(
     where = relative(path)
     for line, name, how in imported(module):
         parts = name.split(".")
-        if parts[:2] == ["motif", "packs"] and len(parts) > 2 and parts[2] not in {pack, *allowed}:
+        if parts[:2] == ["tystio", "packs"] and len(parts) > 2 and parts[2] not in {pack, *allowed}:
             yield (
                 f"{where}:{line}: the tests of pack {pack} import another pack, {name}{how}; "
                 "each pack is tested with only the core installed"
@@ -564,7 +564,7 @@ def declared_problems(project: PackProject, projects: Sequence[PackProject]) -> 
     for name in project.packs:
         if name not in allowed:
             yield (
-                f"packs/{project.group}/{project.name}/pyproject.toml: [tool.motif] packs lists "
+                f"packs/{project.group}/{project.name}/pyproject.toml: [tool.tystio] packs lists "
                 f"{name!r}, which is not a lower-layer pack"
             )
 
@@ -759,17 +759,17 @@ def shared_problems(shared: Path) -> list[str]:
 RULES = (
     Rule(
         "BND101",
-        "`src/motif/agent`",
-        "`motif.packs`를 import함",
+        "`src/tystio/agent`",
+        "`tystio.packs`를 import함",
     ),
     Rule(
         "BND102",
-        "`src/motif/packs`",
+        "`src/tystio/packs`",
         "`.py` 파일이 있음",
     ),
     Rule(
         "BND103",
-        "`motif.agent` 안의 층(1.1절, `motif.agent` 바로 아래 파일 제외)",
+        "`tystio.agent` 안의 층(1.1절, `tystio.agent` 바로 아래 파일 제외)",
         "같은 층이나 위층을 import하거나, 층이 없는 폴더가 있음(`ALLOWED_UPWARD` 제외, 지금 "
         "비어 있음)",
     ),
@@ -782,30 +782,30 @@ RULES = (
     Rule(
         "BND105",
         "코어 테스트",
-        "`motif.packs`를 import함",
+        "`tystio.packs`를 import함",
     ),
     Rule(
         "BND106",
         "팩, 팩 테스트",
-        "층이 낮지 않거나 자기 `[tool.motif] packs`에 적지 않은 팩을 import함",
+        "층이 낮지 않거나 자기 `[tool.tystio] packs`에 적지 않은 팩을 import함",
     ),
     Rule(
         "BND107",
-        "팩 `pyproject.toml`의 `[tool.motif] packs`",
+        "팩 `pyproject.toml`의 `[tool.tystio] packs`",
         "낮은 층이 아닌 팩이나 없는 팩을 적음",
     ),
     Rule(
         "BND108",
         "팩, 팩 테스트, 공용 코드",
-        "`motif.agent`의 `_`로 시작하는 경로를 import하거나, `from motif.agent.X import N`의 "
-        "`N`이 `X.__all__`에 없거나, `import motif.agent.X`의 `X`에 `__all__`이 없음",
+        "`tystio.agent`의 `_`로 시작하는 경로를 import하거나, `from tystio.agent.X import N`의 "
+        "`N`이 `X.__all__`에 없거나, `import tystio.agent.X`의 `X`에 `__all__`이 없음",
     ),
     Rule(
         "BND109",
         "팩",
         "코어를 `contracts`·`sdk`·`blocks`·`bridge`의 Public·Extension "
-        "모듈(`motif/agent/_surface.py`)과 `app.pack`의 `Pack` 밖에서 import함. 팩 테스트는 "
-        "`motif.agent`와 `motif.agent.app.pack`도 쓸 수 있음",
+        "모듈(`tystio/agent/_surface.py`)과 `app.pack`의 `Pack` 밖에서 import함. 팩 테스트는 "
+        "`tystio.agent`와 `tystio.agent.app.pack`도 쓸 수 있음",
     ),
     Rule(
         "BND110",
@@ -815,7 +815,7 @@ RULES = (
     Rule(
         "BND111",
         "`integration` 밖의 팩, 공용 코드",
-        "`PURE_STDLIB` 밖의 표준 라이브러리나, `motif`와 자기 extra의 의존성 밖의 모듈을 "
+        "`PURE_STDLIB` 밖의 표준 라이브러리나, `tystio`와 자기 extra의 의존성 밖의 모듈을 "
         "import하거나, 내장 `open`을 씀",
     ),
     Rule(
@@ -859,12 +859,12 @@ RULES = (
     Rule(
         "BND119",
         "`_internal/runtime`",
-        "`motif.agent.adapters`를 import함. 구체 구현은 조립 지점이 `ports`로 넘김",
+        "`tystio.agent.adapters`를 import함. 구체 구현은 조립 지점이 `ports`로 넘김",
     ),
     Rule(
         "BND120",
         "`adapters`, `bridge`, `ext`",
-        "`motif.agent._internal`(실행 엔진)을 import함. 포트 구현은 `kernel`, `ports`, "
+        "`tystio.agent._internal`(실행 엔진)을 import함. 포트 구현은 `kernel`, `ports`, "
         "`platform`, `sdk`의 공개 계약만 씀",
     ),
 )
@@ -889,7 +889,7 @@ def main(argv: list[str] | None = None) -> int:
         print("ok  the standard blocks import no pack and hold no language or country data")
         print("ok  core tests import no pack; packs import only lower layers they depend on")
         print("ok  packs import the core only from its Public and Extension modules and app.pack")
-        print("ok  each part of motif.agent imports only lower parts")
+        print("ok  each part of tystio.agent imports only lower parts")
         print("ok  kernel and ports stay pure; the runtime imports no adapter, nor adapters it")
         print("ok  packs outside the integration group declare key_scope='call', import no I/O")
         print("ok  imports are absolute, and each run-time import names its module")

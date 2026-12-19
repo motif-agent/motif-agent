@@ -12,15 +12,15 @@
 <p><code>run_id</code>, <code>operation_id</code>, <code>parent_operation_id</code>로 이벤트를 연결합니다. 결정 이벤트에는 <code>policy_version</code>, <code>decision</code>, <code>reason_code</code>가 포함될 수 있습니다. 요청 본문과 검증기 진단은 민감한 데이터로 다루세요.</p>
 
 <h2 id="storage">감사 이벤트 저장소 고르기</h2>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App, JsonlAuditSink
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.app import App, JsonlAuditSink
 
 app = App.development(audit=JsonlAuditSink(&quot;audit.jsonl&quot;))</code></pre>
 <p>아래 저장소는 모두 같은 <code>AuditEvent</code>를 받으며, 싱크를 받는 <code>audit=</code> 자리에 넣습니다. 어느 것이든 호출한 사용자가 소유한 일반 파일에만 씁니다.</p>
 <table><thead><tr><th scope="col">저장소</th><th scope="col">이럴 때 씁니다</th></tr></thead><tbody>
-<tr><th scope="row"><code>JsonlAuditSink(path, *, durable=True)</code></th><td>JSON Lines 파일에 이어 씁니다. 쓰기마다 파일 잠금을 잡으므로 한 호스트의 여러 프로세스가 같은 파일을 쓸 수 있습니다. <code>durable=False</code>이면 기록마다 하는 fsync를 건너뜁니다. 파일은 <code>motif.agent.ext.audit.jsonl</code>의 <code>read_audit_log(path)</code>나 <code>events_for_run(path, run_id)</code>로 다시 읽습니다.</td></tr>
-<tr><th scope="row"><code>SqliteAuditSink(path)</code></th><td>파일 전체를 읽지 않고 인덱스로 실행 하나를 <code>events_for_run(run_id)</code>로 찾아봅니다. 데이터베이스는 WAL 모드와 <code>synchronous=FULL</code>로 동작하고, 같은 <code>event_id</code>가 다시 오면 <code>AuditUnavailable</code>을 일으킵니다. 그룹이나 다른 사용자가 접근할 수 있는 데이터베이스와 부속 파일은 거부합니다. 모듈은 <code>motif.agent.ext.audit.sqlite</code>입니다.</td></tr>
-<tr><th scope="row"><code>OutboxAuditSink(log, *, max_pending_bytes)</code></th><td>이벤트를 중앙 저장소로 보내야 하지만 호출이 네트워크를 기다리면 안 될 때 씁니다. <code>JsonlAuditSink</code> 같은 로컬 로그에 이어 쓰고, 아직 보내지 않은 바이트가 <code>max_pending_bytes</code>에 이르면 <code>AuditUnavailable</code>로 거부합니다. 모듈은 <code>motif.agent.ext.audit.outbox</code>입니다.</td></tr>
-<tr><th scope="row"><code>AsyncJsonlAuditSink</code>, <code>AsyncSqliteAuditSink</code>, <code>AsyncOutboxAuditSink</code></th><td>파일 쓰기가 이벤트 루프를 막으면 안 될 때 씁니다. 위 저장소와 같은 인자에 <code>max_pending</code>(쓰기 1,024건), <code>write_timeout</code>(30초), <code>max_batch</code>(한 번에 이벤트 256건)를 더 받습니다. <code>append</code>는 여전히 이벤트가 저장된 뒤에야 돌아옵니다. 제한 시간을 넘긴 쓰기는 <code>AuditUnavailable</code>을 일으키고, 쓰기 스레드가 실패하면 이후 쓰기를 모두 거부합니다. 다른 싱크는 <code>ThreadedAuditSink(inner)</code>로 같은 방식으로 감쌉니다. 모듈은 <code>motif.agent.ext.audit.asynchronous</code>입니다.</td></tr>
+<tr><th scope="row"><code>JsonlAuditSink(path, *, durable=True)</code></th><td>JSON Lines 파일에 이어 씁니다. 쓰기마다 파일 잠금을 잡으므로 한 호스트의 여러 프로세스가 같은 파일을 쓸 수 있습니다. <code>durable=False</code>이면 기록마다 하는 fsync를 건너뜁니다. 파일은 <code>tystio.agent.ext.audit.jsonl</code>의 <code>read_audit_log(path)</code>나 <code>events_for_run(path, run_id)</code>로 다시 읽습니다.</td></tr>
+<tr><th scope="row"><code>SqliteAuditSink(path)</code></th><td>파일 전체를 읽지 않고 인덱스로 실행 하나를 <code>events_for_run(run_id)</code>로 찾아봅니다. 데이터베이스는 WAL 모드와 <code>synchronous=FULL</code>로 동작하고, 같은 <code>event_id</code>가 다시 오면 <code>AuditUnavailable</code>을 일으킵니다. 그룹이나 다른 사용자가 접근할 수 있는 데이터베이스와 부속 파일은 거부합니다. 모듈은 <code>tystio.agent.ext.audit.sqlite</code>입니다.</td></tr>
+<tr><th scope="row"><code>OutboxAuditSink(log, *, max_pending_bytes)</code></th><td>이벤트를 중앙 저장소로 보내야 하지만 호출이 네트워크를 기다리면 안 될 때 씁니다. <code>JsonlAuditSink</code> 같은 로컬 로그에 이어 쓰고, 아직 보내지 않은 바이트가 <code>max_pending_bytes</code>에 이르면 <code>AuditUnavailable</code>로 거부합니다. 모듈은 <code>tystio.agent.ext.audit.outbox</code>입니다.</td></tr>
+<tr><th scope="row"><code>AsyncJsonlAuditSink</code>, <code>AsyncSqliteAuditSink</code>, <code>AsyncOutboxAuditSink</code></th><td>파일 쓰기가 이벤트 루프를 막으면 안 될 때 씁니다. 위 저장소와 같은 인자에 <code>max_pending</code>(쓰기 1,024건), <code>write_timeout</code>(30초), <code>max_batch</code>(한 번에 이벤트 256건)를 더 받습니다. <code>append</code>는 여전히 이벤트가 저장된 뒤에야 돌아옵니다. 제한 시간을 넘긴 쓰기는 <code>AuditUnavailable</code>을 일으키고, 쓰기 스레드가 실패하면 이후 쓰기를 모두 거부합니다. 다른 싱크는 <code>ThreadedAuditSink(inner)</code>로 같은 방식으로 감쌉니다. 모듈은 <code>tystio.agent.ext.audit.asynchronous</code>입니다.</td></tr>
 </tbody></table>
 <div class="snip"><div class="snip-head"><span>audit_storage.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%AUDIT_STORAGE_CODE%%</code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code>python audit_storage.py</code></pre>
@@ -32,13 +32,13 @@ central [&#x27;request-2&#x27;]</code></pre>
 <p>옵저버에 이벤트가 전달되는 것과 영속 저장은 별개입니다. 예를 들어 기록하지 못한 실행 종료 이벤트는 <code>audit.unrecorded=true</code>가 붙어 옵저버에 전달될 수 있습니다. 기록 실패 시 작업을 차단하도록 설정했다면 관리 대상 호출이 중단되거나 <code>audit_unavailable</code> 사유로 송출이 보류될 수 있습니다. 도구 디스패치 이후의 실패는 효과 상태를 함께 확인해야 합니다. 감사 로그에 대한 위변조 방지는 배포한 저장소와 접근 제어에 달려 있습니다.</p>
 
 <h2 id="tracing">민감한 입력을 제외하고 트레이스 내보내기</h2>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.ext.integrations.otel import span_file_provider
-from motif.agent.app import App
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.ext.integrations.otel import span_file_provider
+from tystio.agent.app import App
 
 app = App.development(trace=span_file_provider(&quot;spans.jsonl&quot;))</code></pre>
-<p><code>motif.agent.ext.integrations.otel</code>의 <code>OtelBridge</code>를 OpenTelemetry 트레이서 공급자와 함께 사용합니다. <code>span_file_provider(path)</code>는 JSON Lines로 기록하며 <code>otel-file</code> 추가 의존성이 필요합니다. <code>OtelBridge</code>와 <code>@observe</code>는 기본적으로 인자, 반환값, 호출 본문을 생략합니다. <code>capture_bodies=True</code>로 값 수집을 켜도 <code>api_key</code>, <code>token</code>, <code>password</code>, <code>authorization</code>, <code>cookie</code>, <code>session</code>처럼 자격 증명으로 보이는 이름의 값은 가립니다. 그 밖의 민감한 정보는 내보내기 전에 <code>redact=</code>로 가리도록 설정하세요. <code>redact</code>는 값의 텍스트를 받아 가린 텍스트를 돌려주는 함수입니다(<code>motif.agent.ext.redaction</code>의 <code>Redactor</code> 타입). 이 함수가 예외를 던지면 값은 <code>[withheld: redaction failed]</code>로 내보내지고, UTF-8이 아닌 텍스트나 읽는 방법이 둘 이상인 JSON도 가려집니다.</p>
+<p><code>tystio.agent.ext.integrations.otel</code>의 <code>OtelBridge</code>를 OpenTelemetry 트레이서 공급자와 함께 사용합니다. <code>span_file_provider(path)</code>는 JSON Lines로 기록하며 <code>otel-file</code> 추가 의존성이 필요합니다. <code>OtelBridge</code>와 <code>@observe</code>는 기본적으로 인자, 반환값, 호출 본문을 생략합니다. <code>capture_bodies=True</code>로 값 수집을 켜도 <code>api_key</code>, <code>token</code>, <code>password</code>, <code>authorization</code>, <code>cookie</code>, <code>session</code>처럼 자격 증명으로 보이는 이름의 값은 가립니다. 그 밖의 민감한 정보는 내보내기 전에 <code>redact=</code>로 가리도록 설정하세요. <code>redact</code>는 값의 텍스트를 받아 가린 텍스트를 돌려주는 함수입니다(<code>tystio.agent.ext.redaction</code>의 <code>Redactor</code> 타입). 이 함수가 예외를 던지면 값은 <code>[withheld: redaction failed]</code>로 내보내지고, UTF-8이 아닌 텍스트나 읽는 방법이 둘 이상인 JSON도 가려집니다.</p>
 
 <h2 id="cli">로컬에서 실행 살펴보기</h2>
-<p><code>motif-agent manifest --app module:factory</code>로 매니페스트를 생성하거나 <code>motif-agent dev --app module:factory</code>로 개발 뷰어를 엽니다. 팩터리는 <code>AgentApp</code>을 반환하며 <code>App.agent_app()</code>으로 만들 수 있습니다. 뷰어의 실행 패널은 로컬 개발용입니다.</p>
-<pre class="code" data-language="bash" tabindex="0"><code>motif-agent trace --audit audit.jsonl --run first-run --format tree</code></pre>
+<p><code>tystio-agent manifest --app module:factory</code>로 매니페스트를 생성하거나 <code>tystio-agent dev --app module:factory</code>로 개발 뷰어를 엽니다. 팩터리는 <code>AgentApp</code>을 반환하며 <code>App.agent_app()</code>으로 만들 수 있습니다. 뷰어의 실행 패널은 로컬 개발용입니다.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>tystio-agent trace --audit audit.jsonl --run first-run --format tree</code></pre>
 <p>수집한 스팬을 읽으려면 <code>--spans</code>, 같은 실행 ID의 여러 기록 중 하나를 고르려면 <code>--execution</code>을 사용합니다. 트레이스 복원은 저장된 기록을 읽는 작업입니다. 호출 재생은 별도의 레코더와 리플레이어가 맡습니다. <a href="#testing/replay">모델 호출을 녹화하고 재생하기</a>를 보세요.</p>

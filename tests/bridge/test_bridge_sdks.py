@@ -8,14 +8,14 @@ import httpx2
 import pytest
 
 from app_support import Recorded
-from motif.agent import App
-from motif.agent.bridge.cohere import cohere_client
-from motif.agent.bridge.contract import RequestRefused
-from motif.agent.bridge.gemini import gemini_client
-from motif.agent.bridge.mistral import mistral_client
-from motif.agent.bridge.ollama import ollama_client
-from motif.agent.bridge.transport_httpx import httpx_transport
-from motif.agent.sdk import Context, SdkError
+from tystio.agent import App
+from tystio.agent.bridge.cohere import cohere_client
+from tystio.agent.bridge.contract import RequestRefused
+from tystio.agent.bridge.gemini import gemini_client
+from tystio.agent.bridge.mistral import mistral_client
+from tystio.agent.bridge.ollama import ollama_client
+from tystio.agent.bridge.transport_httpx import httpx_transport
+from tystio.agent.sdk import Context, SdkError
 
 # Why: cohere's own response parser reads a pydantic field that pydantic deprecates; the
 # warning comes from the installed SDK on every chat reply, not from the bridge.
@@ -232,7 +232,7 @@ async def test_a_missing_sdk_gives_the_install_hint(
         return await sdk.ask(ctx, sdk.provider)
 
     monkeypatch.setattr(builtins, "__import__", refuse)
-    hint = rf"^bridge/{sdk.provider}.py: .*motif-agent\[{sdk.provider}\]"
+    hint = rf"^bridge/{sdk.provider}.py: .*tystio-agent\[{sdk.provider}\]"
     with pytest.raises(SdkError, match=hint):
         await app.arun(ask)
 
@@ -375,7 +375,7 @@ async def test_cohere_ignores_the_environment_proxy(monkeypatch: pytest.MonkeyPa
 async def test_closing_an_httpx_transport_leaves_the_run_s_client_open() -> None:
     sdk = SDKS[3]
     app, _ = app_for(sdk, Fake(sdk.reply))
-    from motif.agent.bridge import http
+    from tystio.agent.bridge import http
 
     async with app.runtime.run("closing") as ctx:
         mediated = http.client(ctx, sdk.provider)

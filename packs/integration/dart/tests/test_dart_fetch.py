@@ -8,10 +8,10 @@ from urllib.parse import parse_qs
 import httpx2
 import pytest
 
-from motif.agent import App
-from motif.agent.sdk import AuditEvent, Context, SdkError, node_spec_of
-from motif.packs import dart
-from motif.packs.dart import filing, response, statement, transport
+from tystio.agent import App
+from tystio.agent.sdk import AuditEvent, Context, SdkError, node_spec_of
+from tystio.packs import dart
+from tystio.packs.dart import filing, response, statement, transport
 
 KEY = "test-opendart-key-0123456789"
 SAMSUNG = "00126380"
@@ -294,7 +294,7 @@ class Upstream:
 async def test_the_default_upstream_is_owned_and_closed_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import motif.agent.bridge.transport as bridge
+    import tystio.agent.bridge.transport as bridge
 
     made: list[Upstream] = []
 

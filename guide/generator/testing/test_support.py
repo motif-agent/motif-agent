@@ -1,7 +1,7 @@
 import pytest
 
-from motif.agent.sdk import MediationDenied
-from motif.agent.sdk.testing import Scripted
+from tystio.agent.sdk import MediationDenied
+from tystio.agent.sdk.testing import Scripted
 from support import build_app
 
 

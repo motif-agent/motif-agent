@@ -7,30 +7,30 @@ import pytest
 
 from block_fakes import EventLog, running, scripted
 from domain_blocks import keyword_search
-from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
-from motif.agent.blocks.rerank import RerankProvider, RerankRequest
-from motif.agent.kernel.audit import AuditUnavailable
-from motif.agent.kernel.digest import UnverifiableValue
-from motif.agent.kernel.effects.errors import JournalUnavailable
-from motif.agent.kernel.effects.state import EffectState
-from motif.agent.kernel.labels import LabelError
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.kernel.policy.bundle import BundleRejected, BundleRejection
-from motif.agent.platform.offload import WorkAbandoned
-from motif.agent.platform.state_log import StateAppendFailed
-from motif.agent.recipes.hybrid_search import (
+from recipe_fakes import FAQ, failing_source, fixed_source, slow_source
+from tystio.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
+from tystio.agent.blocks.rerank import RerankProvider, RerankRequest
+from tystio.agent.kernel.audit import AuditUnavailable
+from tystio.agent.kernel.digest import UnverifiableValue
+from tystio.agent.kernel.effects.errors import JournalUnavailable
+from tystio.agent.kernel.effects.state import EffectState
+from tystio.agent.kernel.labels import LabelError
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.kernel.policy.bundle import BundleRejected, BundleRejection
+from tystio.agent.platform.offload import WorkAbandoned
+from tystio.agent.platform.state_log import StateAppendFailed
+from tystio.agent.recipes.hybrid_search import (
     SearchFailed,
     SearchResults,
     SourceFailure,
     hybrid_search,
 )
-from motif.agent.sdk import (
+from tystio.agent.sdk import (
     RunNotActive,
     SdkError,
     SecurityConfigurationError,
     ToolOutcomeUnconfirmed,
 )
-from recipe_fakes import FAQ, failing_source, fixed_source, slow_source
 from waiting import park, run_ready_tasks
 
 REFUND, SHIPPING, EXCHANGE = FAQ

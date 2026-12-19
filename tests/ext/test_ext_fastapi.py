@@ -13,13 +13,13 @@ import httpx
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from motif.agent.ext.integrations.fastapi import (
+from tystio.agent.ext.integrations.fastapi import (
     install,
-    motif_context,
     release_response,
+    tystio_context,
 )
-from motif.agent.kernel.release import DEFAULT_STATUS_MAP
-from motif.agent.sdk import (
+from tystio.agent.kernel.release import DEFAULT_STATUS_MAP
+from tystio.agent.sdk import (
     Diagnostic,
     PolicyLayer,
     ReleaseDecision,
@@ -32,15 +32,15 @@ from motif.agent.sdk import (
     register,
     verifier,
 )
-from motif.agent.sdk.errors import (
+from tystio.agent.sdk.errors import (
     EffectIdConflict,
     RunCapacityExceeded,
     RunIdActive,
     SdkError,
 )
-from motif.agent.sdk.execution.context import Context
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.execution.limits import RuntimeLimits
+from tystio.agent.sdk.execution.context import Context
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution.limits import RuntimeLimits
 
 SECRET = "TOP-SECRET-VALUE"
 
@@ -72,16 +72,16 @@ def make_app(runtime: Runtime, **kwargs: Any) -> FastAPI:
 
     @api.post("/answer")
     async def answer(
-        payload: dict[str, Any], ctx: Annotated[Context, Depends(motif_context)]
+        payload: dict[str, Any], ctx: Annotated[Context, Depends(tystio_context)]
     ) -> Any:
         return release_response(await ctx.release(payload))
 
     @api.get("/run-id")
-    async def run_id(ctx: Annotated[Context, Depends(motif_context)]) -> dict[str, str]:
+    async def run_id(ctx: Annotated[Context, Depends(tystio_context)]) -> dict[str, str]:
         return {"run_id": ctx.run_id}
 
     @api.get("/stream")
-    async def stream(ctx: Annotated[Context, Depends(motif_context)]) -> StreamingResponse:
+    async def stream(ctx: Annotated[Context, Depends(tystio_context)]) -> StreamingResponse:
         async def body() -> AsyncIterator[bytes]:
             for index in range(5):
                 await asyncio.sleep(0)
@@ -133,7 +133,7 @@ async def test_an_unregistered_call_returns_403_with_the_reason_only() -> None:
     install(api, runtime)
 
     @api.get("/call")
-    async def call(ctx: Annotated[Context, Depends(motif_context)]) -> Any:
+    async def call(ctx: Annotated[Context, Depends(tystio_context)]) -> Any:
         return await ctx.tool(weather, SECRET)
 
     async with client(api) as http:
@@ -183,7 +183,7 @@ async def test_exhausting_the_run_capacity_returns_503_with_retry_after() -> Non
     entered = asyncio.Event()
 
     @api.get("/hold")
-    async def hold(ctx: Annotated[Context, Depends(motif_context)]) -> dict[str, bool]:
+    async def hold(ctx: Annotated[Context, Depends(tystio_context)]) -> dict[str, bool]:
         entered.set()
         await gate.wait()
         return {"ok": True}
@@ -212,7 +212,7 @@ async def test_the_users_lifespan_is_composed_and_the_runtime_is_on_the_state() 
     api = FastAPI(lifespan=user_lifespan)
     install(api, runtime)
     async with api.router.lifespan_context(api):
-        assert api.state.motif_runtime is runtime
+        assert api.state.tystio_runtime is runtime
         events.append("serving")
     assert events == ["start", "serving", "stop"]
 
@@ -284,7 +284,7 @@ def test_a_target_without_a_runtime_is_refused() -> None:
 
 async def test_the_principal_factory_runs_per_request() -> None:
     seen: list[str] = []
-    from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+    from tystio.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 
     def factory(request: Request) -> Any:
         seen.append(request.headers["x-user"])
@@ -332,10 +332,10 @@ def raiser_of(error: Exception) -> Callable[[], Any]:
 
 
 async def test_audit_failure_run_not_active_and_unconfirmed_outcomes() -> None:
-    from motif.agent.kernel.effects.state import EffectState
-    from motif.agent.sdk.audit.emitter import AuditWriteFailed
-    from motif.agent.sdk.errors import ToolOutcomeUnconfirmed
-    from motif.agent.sdk.execution.lifecycle import RunNotActive
+    from tystio.agent.kernel.effects.state import EffectState
+    from tystio.agent.sdk.audit.emitter import AuditWriteFailed
+    from tystio.agent.sdk.errors import ToolOutcomeUnconfirmed
+    from tystio.agent.sdk.execution.lifecycle import RunNotActive
 
     api = make_app(make_runtime())
     errors: dict[str, Exception] = {
@@ -433,7 +433,7 @@ async def test_an_effect_conflict_reports_the_effect_state_when_it_is_known(
 def provider_app() -> Any:
     import httpx2
 
-    from motif.agent import App
+    from tystio.agent import App
 
     app = App.development(audit=None, banner=False, summary=False)
     transport = httpx2.MockTransport(lambda request: httpx2.Response(200, json={}))
@@ -442,8 +442,8 @@ def provider_app() -> Any:
 
 
 async def test_provider_clients_are_closed_when_the_request_run_ends() -> None:
-    from motif.agent.bridge import http
-    from motif.agent.bridge.http import clients_of
+    from tystio.agent.bridge import http
+    from tystio.agent.bridge.http import clients_of
 
     app = provider_app()
     api = FastAPI()
@@ -451,14 +451,14 @@ async def test_provider_clients_are_closed_when_the_request_run_ends() -> None:
     opened: list[Any] = []
 
     @api.get("/fetch")
-    async def fetch(ctx: Annotated[Context, Depends(motif_context)]) -> dict[str, int]:
+    async def fetch(ctx: Annotated[Context, Depends(tystio_context)]) -> dict[str, int]:
         handle = http.client(ctx, "svc")
         opened.append((clients_of(ctx), handle))
         response = await handle.get("https://svc.example/ping")
         return {"status": response.status_code}
 
     @api.get("/broken")
-    async def broken(ctx: Annotated[Context, Depends(motif_context)]) -> dict[str, int]:
+    async def broken(ctx: Annotated[Context, Depends(tystio_context)]) -> dict[str, int]:
         opened.append((clients_of(ctx), http.client(ctx, "svc")))
         raise SdkError("secret detail")
 
@@ -483,7 +483,7 @@ async def test_an_app_run_inside_a_request_run_is_refused() -> None:
     refusals: list[str] = []
 
     @api.get("/nested")
-    async def nested(ctx: Annotated[Context, Depends(motif_context)]) -> dict[str, str]:
+    async def nested(ctx: Annotated[Context, Depends(tystio_context)]) -> dict[str, str]:
         try:
             await app.arun(inner)
         except SdkError as error:
@@ -492,7 +492,7 @@ async def test_an_app_run_inside_a_request_run_is_refused() -> None:
         return {"result": "unexpected"}
 
     @api.get("/direct")
-    async def direct(ctx: Annotated[Context, Depends(motif_context)]) -> dict[str, str]:
+    async def direct(ctx: Annotated[Context, Depends(tystio_context)]) -> dict[str, str]:
         return {"result": await inner(ctx)}
 
     async with client(api) as http:

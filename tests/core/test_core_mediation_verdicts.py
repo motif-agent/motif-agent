@@ -2,17 +2,17 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from motif.agent._internal.runtime.labels import DisclosureRule, LabelAuthority, LabelTracker
-from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
-from motif.agent.kernel.digest import snapshot_of
-from motif.agent.kernel.environment import (
+from tystio.agent._internal.runtime.labels import DisclosureRule, LabelAuthority, LabelTracker
+from tystio.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from tystio.agent.kernel.digest import snapshot_of
+from tystio.agent.kernel.environment import (
     EnvironmentEvidence,
     EnvironmentVerifier,
     evidence_payload,
 )
-from motif.agent.kernel.labels import ClassificationLevel, Destination, SecurityLabel
-from motif.agent.kernel.operation import Operation, OperationKind
-from motif.agent.kernel.principal import (
+from tystio.agent.kernel.labels import ClassificationLevel, Destination, SecurityLabel
+from tystio.agent.kernel.operation import Operation, OperationKind
+from tystio.agent.kernel.principal import (
     AdmitRefusal,
     DelegationProofVerifier,
     PrincipalContext,
@@ -20,8 +20,8 @@ from motif.agent.kernel.principal import (
     SignedDelegation,
     delegation_payload,
 )
-from motif.agent.kernel.reasons import RefusalReason
-from motif.agent.kernel.signing import HmacVerifier, hmac_tag
+from tystio.agent.kernel.reasons import RefusalReason
+from tystio.agent.kernel.signing import HmacVerifier, hmac_tag
 
 KEY = b"k" * 32
 START = datetime(2026, 1, 1, tzinfo=UTC)

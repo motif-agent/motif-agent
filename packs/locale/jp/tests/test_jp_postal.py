@@ -1,7 +1,7 @@
 import pytest
 
-from motif.agent.sdk import json_value
-from motif.packs.jp import postal
+from tystio.agent.sdk import json_value
+from tystio.packs.jp import postal
 
 
 @pytest.mark.parametrize(

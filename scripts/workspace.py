@@ -10,10 +10,10 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK_PROJECTS = "packs/*/*"
-CORE_SOURCE = Path("src") / "motif"
+CORE_SOURCE = Path("src") / "tystio"
 SHARED = Path("packs") / "_shared"
-SHARED_MOTIF = SHARED / "src" / "motif"
-SHARED_SOURCE = SHARED_MOTIF / "packs" / "_shared"
+SHARED_TYSTIO = SHARED / "src" / "tystio"
+SHARED_SOURCE = SHARED_TYSTIO / "packs" / "_shared"
 PACKS_PYPROJECT = Path("packs") / "pyproject.toml"
 GLOSSARY_GROUPS = frozenset({"locale", "domain", "governance"})
 RULE_TABLE_HEADER = ("| 코드 | 대상 | 실패 조건 |", "|---|---|---|")
@@ -27,7 +27,7 @@ def pyproject(root: Path = ROOT) -> dict[str, Any]:
 
 
 def pack_extras(root: Path = ROOT) -> dict[str, list[str]]:
-    """The extras of ``motif-packs`` in packs/pyproject.toml; empty when the packs are absent."""
+    """The extras of ``tystio-packs`` in packs/pyproject.toml; empty when the packs are absent."""
     path = root / PACKS_PYPROJECT
     if not path.is_file():
         return {}
@@ -58,31 +58,31 @@ class PackProject:
         return self.directory.name
 
     @property
-    def motif(self) -> Path:
-        return self.directory / "src" / "motif"
+    def tystio(self) -> Path:
+        return self.directory / "src" / "tystio"
 
     @property
     def source(self) -> Path:
-        return self.motif / "packs" / self.name
+        return self.tystio / "packs" / self.name
 
     @property
     def tests(self) -> Path:
         return self.directory / "tests"
 
     def settings(self) -> dict[str, Any]:
-        """The ``[tool.motif]`` table of the pack's pyproject.toml; empty when it has none."""
+        """The ``[tool.tystio]`` table of the pack's pyproject.toml; empty when it has none."""
         text = (self.directory / "pyproject.toml").read_text(encoding="utf-8")
-        found: dict[str, Any] = tomllib.loads(text).get("tool", {}).get("motif", {})
+        found: dict[str, Any] = tomllib.loads(text).get("tool", {}).get("tystio", {})
         return found
 
     @property
     def shared(self) -> bool:
-        """The pack uses packs/_shared: ``[tool.motif] shared = true``."""
+        """The pack uses packs/_shared: ``[tool.tystio] shared = true``."""
         return self.settings().get("shared") is True
 
     @property
     def packs(self) -> tuple[str, ...]:
-        """The lower-layer packs it may import: ``[tool.motif] packs = [...]``."""
+        """The lower-layer packs it may import: ``[tool.tystio] packs = [...]``."""
         return tuple(self.settings().get("packs", ()))
 
 
@@ -95,20 +95,20 @@ def pack_projects(root: Path = ROOT) -> tuple[PackProject, ...]:
     )
 
 
-def motif_roots(root: Path = ROOT, core: Path | None = None) -> tuple[Path, ...]:
-    """Every folder that holds a part of the motif namespace: the core, the packs, shared code."""
-    found = (root / CORE_SOURCE if core is None else core, *(p.motif for p in pack_projects(root)))
-    shared = root / SHARED_MOTIF
+def tystio_roots(root: Path = ROOT, core: Path | None = None) -> tuple[Path, ...]:
+    """Every folder that holds a part of the tystio namespace: the core, the packs, shared code."""
+    found = (root / CORE_SOURCE if core is None else core, *(p.tystio for p in pack_projects(root)))
+    shared = root / SHARED_TYSTIO
     return (*found, shared) if shared.is_dir() else found
 
 
 def pack_sources(root: Path = ROOT) -> tuple[tuple[str, Path], ...]:
-    """Each pack's name and its source folder, src/motif/packs/<name>, in path order."""
+    """Each pack's name and its source folder, src/tystio/packs/<name>, in path order."""
     return tuple((project.name, project.source) for project in pack_projects(root))
 
 
 def pack_code(root: Path = ROOT) -> tuple[Path, ...]:
-    """Every folder of pack source: each pack's, then the shared code, motif.packs._shared."""
+    """Every folder of pack source: each pack's, then the shared code, tystio.packs._shared."""
     shared = root / SHARED_SOURCE
     folders = tuple(source for _, source in pack_sources(root))
     return (*folders, shared) if shared.is_dir() else folders
@@ -129,11 +129,11 @@ def link_shared(project: PackProject, root: Path = ROOT) -> None:
         path.symlink_to(os.path.relpath(target, path.parent), target_is_directory=True)
 
 
-def motif_relative(path: Path, root: Path = ROOT, core: Path | None = None) -> str | None:
-    """The path below its motif root, such as ``packs/ko/text.py``, or None outside them."""
-    for motif in motif_roots(root, core):
-        if path.is_relative_to(motif):
-            return path.relative_to(motif).as_posix()
+def tystio_relative(path: Path, root: Path = ROOT, core: Path | None = None) -> str | None:
+    """The path below its tystio root, such as ``packs/ko/text.py``, or None outside them."""
+    for tystio in tystio_roots(root, core):
+        if path.is_relative_to(tystio):
+            return path.relative_to(tystio).as_posix()
     return None
 
 

@@ -3,8 +3,8 @@ from typing import Any
 
 import pytest
 
-from motif.agent import App
-from motif.agent.sdk import Context, RuntimeClosed, SdkError
+from tystio.agent import App
+from tystio.agent.sdk import Context, RuntimeClosed, SdkError
 
 
 async def test_app_drain_waits_for_the_run_in_progress_and_refuses_new_ones() -> None:

@@ -3,9 +3,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent import App
-from motif.agent.sdk import Context
-from motif.packs.xlsx import _tools, pack
+from tystio.agent import App
+from tystio.agent.sdk import Context
+from tystio.packs.xlsx import _tools, pack
 from xlsx_support import cell, row, workbook, worksheet
 
 DATA = base64.b64encode(

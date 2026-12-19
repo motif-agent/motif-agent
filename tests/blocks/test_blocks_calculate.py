@@ -4,14 +4,14 @@ from typing import Any
 import pytest
 
 from block_fakes import EventLog, codes, running, verified
-from motif.agent.blocks.calculate import (
+from tystio.agent.blocks.calculate import (
     CalculationInvalid,
     CalculationVerifier,
     calculate,
     evaluate,
 )
-from motif.agent.blocks.calculate.service import MAX_DEPTH, MAX_EXPRESSION_LENGTH
-from motif.agent.sdk import AuditEventType, Verdict
+from tystio.agent.blocks.calculate.service import MAX_DEPTH, MAX_EXPRESSION_LENGTH
+from tystio.agent.sdk import AuditEventType, Verdict
 
 
 @pytest.mark.parametrize(

@@ -1,5 +1,5 @@
 [project]
-name = "motif-agent"
+name = "tystio-agent"
 version = "0.4.0"
 description = "Contract-based runtime that mediates agent model and tool calls"
 readme = "README.md"
@@ -23,10 +23,10 @@ Documentation = "https://motif-agent.github.io/motif-agent/"
 Repository = "https://github.com/motif-agent/motif-agent"
 
 [project.scripts]
-motif-agent = "motif.agent.cli.commands:main"
+tystio-agent = "tystio.agent.cli.commands:main"
 
 [project.optional-dependencies]
-viewer = ["motif-viewer>=0.2,<0.3"]
+viewer = ["tystio-viewer>=0.3,<0.4"]
 pymupdf = ["pymupdf>=1.24"]
 docling = ["docling>=2"]
 asymmetric = ["cryptography>=43"]
@@ -47,33 +47,33 @@ cohere = ["cohere>=5.0", "httpx>=0.28", "httpx2>=2,<3"]
 bedrock = ["boto3>=1.35"]
 ollama = ["ollama>=0.4.7", "httpx>=0.28", "httpx2>=2,<3"]
 fastapi = ["fastapi>=0.110"]
-ko = ["motif-packs[ko]==0.4.0"]
-kr = ["motif-packs[kr]==0.4.0"]
-zh = ["motif-packs[zh]==0.4.0"]
-en = ["motif-packs[en]==0.4.0"]
-finance = ["motif-packs[finance]==0.4.0"]
-hwpx = ["motif-packs[hwpx]==0.4.0"]
-dart = ["motif-packs[dart]==0.4.0"]
-cn = ["motif-packs[cn]==0.4.0"]
-us = ["motif-packs[us]==0.4.0"]
-ecos = ["motif-packs[ecos]==0.4.0"]
-kosis = ["motif-packs[kosis]==0.4.0"]
-business = ["motif-packs[business]==0.4.0"]
-privacy = ["motif-packs[privacy]==0.4.0"]
-antimoneylaundering = ["motif-packs[antimoneylaundering]==0.4.0"]
-pdf = ["motif-packs[pdf]==0.4.0"]
-iso20022 = ["motif-packs[iso20022]==0.4.0"]
-ja = ["motif-packs[ja]==0.4.0"]
-jp = ["motif-packs[jp]==0.4.0"]
-xlsx = ["motif-packs[xlsx]==0.4.0"]
-docx = ["motif-packs[docx]==0.4.0"]
-pptx = ["motif-packs[pptx]==0.4.0"]
-all = ["motif-packs[all]==0.4.0"]
+ko = ["tystio-packs[ko]==0.4.0"]
+kr = ["tystio-packs[kr]==0.4.0"]
+zh = ["tystio-packs[zh]==0.4.0"]
+en = ["tystio-packs[en]==0.4.0"]
+finance = ["tystio-packs[finance]==0.4.0"]
+hwpx = ["tystio-packs[hwpx]==0.4.0"]
+dart = ["tystio-packs[dart]==0.4.0"]
+cn = ["tystio-packs[cn]==0.4.0"]
+us = ["tystio-packs[us]==0.4.0"]
+ecos = ["tystio-packs[ecos]==0.4.0"]
+kosis = ["tystio-packs[kosis]==0.4.0"]
+business = ["tystio-packs[business]==0.4.0"]
+privacy = ["tystio-packs[privacy]==0.4.0"]
+antimoneylaundering = ["tystio-packs[antimoneylaundering]==0.4.0"]
+pdf = ["tystio-packs[pdf]==0.4.0"]
+iso20022 = ["tystio-packs[iso20022]==0.4.0"]
+ja = ["tystio-packs[ja]==0.4.0"]
+jp = ["tystio-packs[jp]==0.4.0"]
+xlsx = ["tystio-packs[xlsx]==0.4.0"]
+docx = ["tystio-packs[docx]==0.4.0"]
+pptx = ["tystio-packs[pptx]==0.4.0"]
+all = ["tystio-packs[all]==0.4.0"]
 
 [dependency-groups]
 dev = [
-    "motif-packs[all]",
-    "motif-viewer>=0.2,<0.3",
+    "tystio-packs[all]",
+    "tystio-viewer>=0.3,<0.4",
     "pytest>=8.0",
     "pytest-asyncio>=0.24",
     "pytest-cov>=5",
@@ -112,19 +112,19 @@ dev = [
 members = ["packs"]
 
 [tool.uv.sources]
-motif-agent = { workspace = true }
-motif-packs = { workspace = true }
+tystio-agent = { workspace = true }
+tystio-packs = { workspace = true }
 
 [build-system]
 requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/motif"]
+packages = ["src/tystio"]
 
 [tool.hatch.build.targets.sdist]
 only-include = [
-    "src/motif",
+    "src/tystio",
     "tests",
     "scripts",
     "README.md",
@@ -145,11 +145,11 @@ select = [
     "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002", "PLC2401", "PLC2403", "RUF100",
 ]
 ignore = ["N818"]
-external = ["MOT"]
+external = ["TYS"]
 
 [tool.ruff.lint.isort]
 # Why: the core or the packs may be installed rather than in this repository, yet both are ours.
-known-first-party = ["motif"]
+known-first-party = ["tystio"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
@@ -167,14 +167,14 @@ ban-relative-imports = "all"
 "scripts/**" = ["T20", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002"]
 "tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002"]
 "packs/*/*/tests/**" = ["T20", "BLE", "C90", "PLR0912", "PLR0913", "PLR0917", "FBT001", "FBT002"]
-"src/motif/agent/cli/commands.py" = ["T20"]
-"src/motif/agent/cli/dev.py" = ["T20"]
-"src/motif/agent/cli/inspection.py" = ["T20"]
-"src/motif/agent/cli/run.py" = ["T20"]
-"src/motif/agent/cli/trace.py" = ["T20"]
-"src/motif/agent/app/application.py" = ["T20"]
-"src/motif/agent/app/trace.py" = ["T20"]
-"src/motif/agent/platform/forking.py" = ["T20"]
+"src/tystio/agent/cli/commands.py" = ["T20"]
+"src/tystio/agent/cli/dev.py" = ["T20"]
+"src/tystio/agent/cli/inspection.py" = ["T20"]
+"src/tystio/agent/cli/run.py" = ["T20"]
+"src/tystio/agent/cli/trace.py" = ["T20"]
+"src/tystio/agent/app/application.py" = ["T20"]
+"src/tystio/agent/app/trace.py" = ["T20"]
+"src/tystio/agent/platform/forking.py" = ["T20"]
 
 [tool.mypy]
 strict = true
@@ -217,7 +217,7 @@ module = ["ext.test_ext_fastapi"]
 disallow_untyped_decorators = false
 
 [tool.coverage.run]
-source = ["motif.agent", "motif.packs"]
+source = ["tystio.agent", "tystio.packs"]
 branch = true
 
 [tool.coverage.report]
@@ -239,13 +239,13 @@ filterwarnings = [
 
 [tool.mutmut]
 paths_to_mutate = [
-    "src/motif/agent/kernel/digest.py",
-    "src/motif/agent/kernel/values.py",
-    "src/motif/agent/kernel/checks.py",
-    "src/motif/agent/kernel/text.py",
+    "src/tystio/agent/kernel/digest.py",
+    "src/tystio/agent/kernel/values.py",
+    "src/tystio/agent/kernel/checks.py",
+    "src/tystio/agent/kernel/text.py",
 ]
 tests_dir = ["tests/core/", "tests/blocks/test_blocks_values.py"]
-also_copy = ["src/motif/", "tests/", "scripts/"]
+also_copy = ["src/tystio/", "tests/", "scripts/"]
 pytest_add_cli_args = ["-p", "no:randomly", "-q", "-x"]
 
 [tool.vulture]

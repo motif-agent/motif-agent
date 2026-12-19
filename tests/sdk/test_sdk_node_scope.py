@@ -2,9 +2,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import (
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import (
     MODEL_ACTION,
     AgentRegistry,
     Context,
@@ -21,7 +21,7 @@ from motif.agent.sdk import (
     block,
     register,
 )
-from motif.agent.sdk.execution.development import (
+from tystio.agent.sdk.execution.development import (
     DEVELOPMENT_LAYER,
     declared_registry,
     development_adapters,

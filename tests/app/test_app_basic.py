@@ -8,9 +8,9 @@ from typing import Any, cast
 import pytest
 
 from app_support import Recorded
-from motif.agent import App, Module, PostureRefused
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import (
+from tystio.agent import App, Module, PostureRefused
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import (
     Context,
     EffectKeyRequired,
     ReleaseDecision,
@@ -20,8 +20,8 @@ from motif.agent.sdk import (
     SecurityConfigurationError,
     SecurityPosture,
 )
-from motif.agent.sdk.agents.nodes import node_spec_of
-from motif.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.agents.nodes import node_spec_of
+from tystio.agent.sdk.execution.runtime import services_of
 
 
 async def echo_model(request: dict[str, Any]) -> dict[str, Any]:
@@ -35,7 +35,7 @@ def development(**options: Any) -> App:
 
 
 def test_the_package_exports_the_app_api_lazily() -> None:
-    import motif.agent as package
+    import tystio.agent as package
 
     assert package.App is App
     assert package.Module is Module
@@ -81,7 +81,7 @@ async def test_arun_runs_by_name_and_with_a_given_run_id(
     second = await app.arun("chat", message="b")
     assert first.value["run"] != second.value["run"]
     assert len(first.value["run"]) == 32
-    assert "[motif] run fixed-run" in capsys.readouterr().out
+    assert "[tystio] run fixed-run" in capsys.readouterr().out
 
 
 async def test_an_unknown_agent_name_lists_the_available_ones() -> None:
@@ -359,7 +359,7 @@ def test_development_writes_the_audit_log_to_the_default_path(
     app = App.development()
     assert (
         capsys.readouterr().err.strip()
-        == "[motif] development posture: not a production protection level"
+        == "[tystio] development posture: not a production protection level"
     )
     assert app.posture is SecurityPosture.DEVELOPMENT
 
@@ -368,13 +368,13 @@ def test_development_writes_the_audit_log_to_the_default_path(
         return 1
 
     app.run(plain, run_id="logged")
-    log = tmp_path / ".motif" / "audit.jsonl"
+    log = tmp_path / ".tystio" / "audit.jsonl"
     lines = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
     assert {line["run_id"] for line in lines} == {"logged"}
-    assert f"--spans {Path('.motif/spans.jsonl')} --run logged" in capsys.readouterr().out
-    assert (tmp_path / ".motif" / "spans.jsonl").is_file()
-    assert app.span_path == Path(".motif/spans.jsonl")
-    assert app.audit_path == Path(".motif/audit.jsonl")
+    assert f"--spans {Path('.tystio/spans.jsonl')} --run logged" in capsys.readouterr().out
+    assert (tmp_path / ".tystio" / "spans.jsonl").is_file()
+    assert app.span_path == Path(".tystio/spans.jsonl")
+    assert app.audit_path == Path(".tystio/audit.jsonl")
 
 
 def test_a_custom_audit_sink_and_path_are_accepted(tmp_path: Path) -> None:
@@ -402,7 +402,7 @@ def test_the_banner_can_be_suppressed(capsys: pytest.CaptureFixture[str]) -> Non
 
 
 def test_development_with_a_durable_journal_requires_tool_keys(tmp_path: Path) -> None:
-    from motif.agent.ext.storage.journal import FileEffectJournal
+    from tystio.agent.ext.storage.journal import FileEffectJournal
 
     app = development(journal=FileEffectJournal(tmp_path / "j.log"))
 
@@ -431,8 +431,8 @@ def test_runtime_options_reach_runtime_local_and_reserved_ones_are_refused() -> 
 
 
 def test_extra_adapters_and_registry_come_through_runtime_options() -> None:
-    from motif.agent.kernel.operation import OperationKind
-    from motif.agent.sdk import MODEL_ACTION, AssuranceRegistry, json_adapter
+    from tystio.agent.kernel.operation import OperationKind
+    from tystio.agent.sdk import MODEL_ACTION, AssuranceRegistry, json_adapter
 
     route = (OperationKind.MODEL_CALL, "raw", MODEL_ACTION)
     app = development(
@@ -450,31 +450,40 @@ def test_extra_adapters_and_registry_come_through_runtime_options() -> None:
 
 
 def test_production_environment_refuses_development(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MOTIF_ENV", " Production ")
+    monkeypatch.setenv("TYSTIO_ENV", " Production ")
     with pytest.raises(SecurityConfigurationError, match="App.secure"):
         App.development(audit=None)
-    monkeypatch.setenv("MOTIF_ENV", "staging")
+    monkeypatch.setenv("TYSTIO_ENV", "staging")
     App.development(audit=None, banner=False)
-    monkeypatch.delenv("MOTIF_ENV")
-    assert "MOTIF_ENV" not in os.environ
+    monkeypatch.delenv("TYSTIO_ENV")
+    assert "TYSTIO_ENV" not in os.environ
+
+
+def test_the_renamed_environment_variable_refuses_development(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("TYSTIO_ENV", raising=False)
+    monkeypatch.setenv("MOTIF_ENV", "production")
+    with pytest.raises(SecurityConfigurationError, match="MOTIF_ENV: was renamed to TYSTIO_ENV"):
+        App.development(audit=None, banner=False, summary=False)
 
 
 def test_production_environment_refuses_the_development_runtime_too(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from motif.agent.sdk import Runtime
+    from tystio.agent.sdk import Runtime
 
-    monkeypatch.setenv("MOTIF_ENV", "production")
-    with pytest.raises(SecurityConfigurationError, match="MOTIF_ENV=production"):
+    monkeypatch.setenv("TYSTIO_ENV", "production")
+    with pytest.raises(SecurityConfigurationError, match="TYSTIO_ENV=production"):
         Runtime.development()
-    monkeypatch.setenv("MOTIF_ENV", "staging")
+    monkeypatch.setenv("TYSTIO_ENV", "staging")
     assert Runtime.development().posture is SecurityPosture.DEVELOPMENT
 
 
 def test_production_environment_refuses_every_development_posture_path(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from motif.agent.sdk import (
+    from tystio.agent.sdk import (
         AssuranceRegistry,
         GateMode,
         OutputGate,
@@ -489,7 +498,7 @@ def test_production_environment_refuses_every_development_posture_path(
     def ok(subject: Any, evidence: Any) -> Verdict:
         return Verdict.PASS
 
-    monkeypatch.setenv("MOTIF_ENV", "production")
+    monkeypatch.setenv("TYSTIO_ENV", "production")
     builds = (
         lambda: Runtime.local(
             registry=AssuranceRegistry(), verifiers=[], security=SecurityConfig.development()

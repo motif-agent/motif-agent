@@ -9,15 +9,15 @@ from typing import Any
 
 import pytest
 
-from motif.agent.ext.analysis.analyzer import (
+from tystio.agent.ext.analysis.analyzer import (
     ANALYSIS_ASSUMPTIONS,
     AnalysisReport,
     AnalysisStatus,
     Finding,
     check,
 )
-from motif.agent.ext.analysis.calls import call_graph_facts, call_sites_from_source
-from motif.agent.ext.analysis.facts import (
+from tystio.agent.ext.analysis.calls import call_graph_facts, call_sites_from_source
+from tystio.agent.ext.analysis.facts import (
     AgentFacts,
     AnalysisError,
     CallFact,
@@ -27,7 +27,7 @@ from motif.agent.ext.analysis.facts import (
     facts_from_source,
     facts_of,
 )
-from motif.agent.kernel.operation import OperationKind, Route
+from tystio.agent.kernel.operation import OperationKind, Route
 
 FILE = "agent.py"
 
@@ -76,7 +76,7 @@ def codes(report: AnalysisReport) -> list[tuple[str, str]]:
 def test_understood_calls_and_constant_resolution() -> None:
     result = facts(
         """
-        from motif.agent.kernel.operation import MODEL_ACTION as COMPLETE, OperationKind
+        from tystio.agent.kernel.operation import MODEL_ACTION as COMPLETE, OperationKind
         from other.lib import MODEL_ACTION as FOREIGN
         DIM: str = "tone"
         RESOURCE = "crm"

@@ -1,6 +1,6 @@
 import pytest
 
-from motif.agent.blocks.citations import QUOTE_MISMATCH, citation_problem, comparable_documents
+from tystio.agent.blocks.citations import QUOTE_MISMATCH, citation_problem, comparable_documents
 
 
 def problem_of(quote: str, text: str) -> str | None:

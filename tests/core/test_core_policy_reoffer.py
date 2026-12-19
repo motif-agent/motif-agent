@@ -3,13 +3,18 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app_support import BUNDLE_KEY
-from motif.agent._internal.runtime.policy.holder import PolicyHolder
-from motif.agent.ext.trust.authoring import seal
-from motif.agent.kernel.policy.bundle import BundleRejected, BundleRejection, PolicyBundle, RiskTier
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.kernel.signing import HmacVerifier
-from motif.agent.platform.clock import wall_clock
-from motif.agent.sdk.security.signing import HmacSigner
+from tystio.agent._internal.runtime.policy.holder import PolicyHolder
+from tystio.agent.ext.trust.authoring import seal
+from tystio.agent.kernel.policy.bundle import (
+    BundleRejected,
+    BundleRejection,
+    PolicyBundle,
+    RiskTier,
+)
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.kernel.signing import HmacVerifier
+from tystio.agent.platform.clock import wall_clock
+from tystio.agent.sdk.security.signing import HmacSigner
 
 
 def bundle(version: int, *, required: frozenset[str] = frozenset()) -> PolicyBundle:

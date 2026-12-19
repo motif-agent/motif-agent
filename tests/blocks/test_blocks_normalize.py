@@ -3,8 +3,8 @@ from typing import Any
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks.common import MAX_TEXT_CHARS
-from motif.agent.blocks.normalize import DEFAULT_STEPS, STEPS, normalize
+from tystio.agent.blocks.common import MAX_TEXT_CHARS
+from tystio.agent.blocks.normalize import DEFAULT_STEPS, STEPS, normalize
 
 
 @pytest.mark.parametrize(

@@ -2,10 +2,10 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent import App, Module
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, SdkError
-from motif.agent.sdk.agents.nodes import node_spec_of
+from tystio.agent import App, Module
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import Context, ReleaseDecision, ReleaseResult, SdkError
+from tystio.agent.sdk.agents.nodes import node_spec_of
 
 
 def development() -> App:
@@ -238,7 +238,7 @@ def test_module_blocks_reach_the_catalog_and_agents_the_app() -> None:
 
 
 def test_declarations_refuse_an_agent_without_a_node_spec() -> None:
-    from motif.agent.app.registry import Declarations
+    from tystio.agent.app.registry import Declarations
 
     def plain(ctx: Context) -> None:
         return None
@@ -250,8 +250,8 @@ def test_declarations_refuse_an_agent_without_a_node_spec() -> None:
 def test_a_secure_runtime_is_not_built_without_signing_keys() -> None:
     from dataclasses import replace
 
-    from motif.agent.app.build import AppParts, build_secure
-    from motif.agent.app.posture import PostureRefused, development_settings
+    from tystio.agent.app.build import AppParts, build_secure
+    from tystio.agent.app.posture import PostureRefused, development_settings
 
     settings = development_settings(
         audit=None,

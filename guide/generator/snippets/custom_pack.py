@@ -1,7 +1,7 @@
 import asyncio
 
-from motif.agent.app import App, Pack
-from motif.agent.sdk import Context
+from tystio.agent.app import App, Pack
+from tystio.agent.sdk import Context
 
 pack = Pack("shipping", group="domain", locales=["KR"], license="Apache-2.0")
 

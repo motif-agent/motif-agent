@@ -1,6 +1,6 @@
 import pytest
 
-from motif.packs.us import postal
+from tystio.packs.us import postal
 
 
 @pytest.mark.parametrize(

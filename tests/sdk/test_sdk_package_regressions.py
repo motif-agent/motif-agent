@@ -3,16 +3,16 @@ from typing import Annotated, Any
 
 import pytest
 
-from motif.agent.kernel.dimensions import AssuranceRegistry
-from motif.agent.kernel.operation import Operation, OperationKind
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.sdk import Runtime, SdkError, SecurityConfig
-from motif.agent.sdk.execution._records import ExecutionRequest
-from motif.agent.sdk.execution.lifecycle import RunNotActive
-from motif.agent.sdk.execution.limits import RuntimeLimits
-from motif.agent.sdk.execution.runtime import services_of
-from motif.agent.sdk.schema import schema_of
-from motif.agent.sdk.security.config import SecurityConfigurationError
+from tystio.agent.kernel.dimensions import AssuranceRegistry
+from tystio.agent.kernel.operation import Operation, OperationKind
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.sdk import Runtime, SdkError, SecurityConfig
+from tystio.agent.sdk.execution._records import ExecutionRequest
+from tystio.agent.sdk.execution.lifecycle import RunNotActive
+from tystio.agent.sdk.execution.limits import RuntimeLimits
+from tystio.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.schema import schema_of
+from tystio.agent.sdk.security.config import SecurityConfigurationError
 
 
 def test_an_execution_request_keeps_the_input_it_was_made_with() -> None:

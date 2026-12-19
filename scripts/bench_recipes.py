@@ -11,17 +11,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from motif.agent.blocks import context, json_value, ranking
-from motif.agent.blocks.answer import answer
-from motif.agent.blocks.chunk import chunk
-from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier, extract
-from motif.agent.blocks.generate import CitationVerifier
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
-from motif.agent.blocks.retrieve import retrieve
-from motif.agent.recipes.document_extraction import extract_document
-from motif.agent.recipes.grounded_rag import answer_from_sources
-from motif.agent.sdk import AuditEvent, Context, ReleaseResult, Runtime, agent
+from tystio.agent.blocks import context, json_value, ranking
+from tystio.agent.blocks.answer import answer
+from tystio.agent.blocks.chunk import chunk
+from tystio.agent.blocks.extract import EntityType, SpanInSourceVerifier, extract
+from tystio.agent.blocks.generate import CitationVerifier
+from tystio.agent.blocks.repository.model import ModelProvider, ModelRequest
+from tystio.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
+from tystio.agent.blocks.retrieve import retrieve
+from tystio.agent.recipes.document_extraction import extract_document
+from tystio.agent.recipes.grounded_rag import answer_from_sources
+from tystio.agent.sdk import AuditEvent, Context, ReleaseResult, Runtime, agent
 
 VARIANTS = ("with_blocks", "with_recipe")
 CITED = "answer.cited"

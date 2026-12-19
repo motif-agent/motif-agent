@@ -4,9 +4,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent.contracts import Money
-from motif.packs.antimoneylaundering import diligence
-from motif.packs.antimoneylaundering._rules.y2026 import diligence as rules
+from tystio.agent.contracts import Money
+from tystio.packs.antimoneylaundering import diligence
+from tystio.packs.antimoneylaundering._rules.y2026 import diligence as rules
 
 
 def won(amount: str) -> dict[str, str]:

@@ -6,7 +6,7 @@ import importlib.util
 import re
 from pathlib import Path
 
-from motif.agent._surface import tier_of
+from tystio.agent._surface import tier_of
 
 HERE = Path(__file__).resolve().parent
 CONTENT = HERE.parent / "content"
@@ -37,15 +37,15 @@ def assignments(path, class_name=None):
 
 EXAMPLE_DIRECTORIES = ("snippets", "start", "testing", "models")
 IMPORT_STATEMENT = re.compile(
-    r"^[ \t]*from (motif\.agent[\w.]*) import (?:\(([^)]*)\)|([^\n]*))", re.MULTILINE
+    r"^[ \t]*from (tystio\.agent[\w.]*) import (?:\(([^)]*)\)|([^\n]*))", re.MULTILINE
 )
 RETIRED_NAMES = {"DEFAULT_PROMPT", "ruleset_inspector"}
 INTERNAL_MARK = "Internal"
 
 
 def resolve_module(token):
-    for candidate in (token, f"motif.agent.{token}"):
-        if not candidate.startswith("motif.agent"):
+    for candidate in (token, f"tystio.agent.{token}"):
+        if not candidate.startswith("tystio.agent"):
             continue
         try:
             return importlib.import_module(candidate)
@@ -116,7 +116,7 @@ def imported_modules(text):
 
 
 def check(agent):
-    package = agent / "src/motif/agent"
+    package = agent / "src/tystio/agent"
     audit_events = {
         ast.literal_eval(value)
         for value in assignments(package / "kernel/audit.py", "AuditEventType").values()

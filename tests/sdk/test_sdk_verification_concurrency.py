@@ -10,23 +10,23 @@ from typing import Any
 
 import pytest
 
-from motif.agent._internal.runtime.receipts import AUTHENTICATED_CACHE_SIZE, ReceiptAuthority
-from motif.agent._internal.runtime.release import ReleaseGate
-from motif.agent._internal.runtime.runs.run_identity import OpenRuns
-from motif.agent.kernel.audit import AuditEvent, AuditEventType
-from motif.agent.kernel.digest import Snapshot, digest_of_bytes, snapshot_of
-from motif.agent.kernel.operation import Operation, OperationKind
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.kernel.receipts import (
+from tystio.agent._internal.runtime.receipts import AUTHENTICATED_CACHE_SIZE, ReceiptAuthority
+from tystio.agent._internal.runtime.release import ReleaseGate
+from tystio.agent._internal.runtime.runs.run_identity import OpenRuns
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType
+from tystio.agent.kernel.digest import Snapshot, digest_of_bytes, snapshot_of
+from tystio.agent.kernel.operation import Operation, OperationKind
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.kernel.receipts import (
     Receipt,
     ReceiptState,
     Verdict,
     VerificationMethod,
     signed_receipt_bytes,
 )
-from motif.agent.kernel.release import ReleaseDecision, ReleasePolicy, Requirement
-from motif.agent.kernel.signing import HmacVerifier
-from motif.agent.sdk import (
+from tystio.agent.kernel.release import ReleaseDecision, ReleasePolicy, Requirement
+from tystio.agent.kernel.signing import HmacVerifier
+from tystio.agent.sdk import (
     MODEL_ACTION,
     Context,
     OutputGate,
@@ -40,11 +40,11 @@ from motif.agent.sdk import (
     agent,
     verifier,
 )
-from motif.agent.sdk.execution.development import declared_registry
-from motif.agent.sdk.execution.limits import RuntimeLimits
-from motif.agent.sdk.execution.parallel import run_bounded
-from motif.agent.sdk.execution.runtime import services_of
-from motif.agent.sdk.security.signing import HmacSigner
+from tystio.agent.sdk.execution.development import declared_registry
+from tystio.agent.sdk.execution.limits import RuntimeLimits
+from tystio.agent.sdk.execution.parallel import run_bounded
+from tystio.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.security.signing import HmacSigner
 from waiting import park
 
 JUDGE = "judge-model"

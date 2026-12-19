@@ -9,24 +9,24 @@ from typing import Any
 import pytest
 
 from forking_support import FORKING, in_forked_child
-from motif.agent._internal.runtime.effects.managed import ManagedEffect
-from motif.agent._internal.runtime.effects.registry import InFlightCalls
-from motif.agent._internal.runtime.mediation import Kernel
-from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.kernel.digest import snapshot_of
-from motif.agent.kernel.effects.errors import IllegalTransition, JournalUnavailable
-from motif.agent.kernel.effects.state import EffectState, LookupResult, RecoveryMode
-from motif.agent.kernel.operation import Operation, OperationKind
-from motif.agent.platform import forking
-from motif.agent.platform.offload import (
+from tystio.agent._internal.runtime.effects.managed import ManagedEffect
+from tystio.agent._internal.runtime.effects.registry import InFlightCalls
+from tystio.agent._internal.runtime.mediation import Kernel
+from tystio.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.kernel.digest import snapshot_of
+from tystio.agent.kernel.effects.errors import IllegalTransition, JournalUnavailable
+from tystio.agent.kernel.effects.state import EffectState, LookupResult, RecoveryMode
+from tystio.agent.kernel.operation import Operation, OperationKind
+from tystio.agent.platform import forking
+from tystio.agent.platform.offload import (
     SerialThread,
     WorkAbandoned,
     serial_thread_for,
 )
-from motif.agent.ports.journal import EffectMeta
-from motif.agent.sdk.execution.development import VirtualClock
-from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from tystio.agent.ports.journal import EffectMeta
+from tystio.agent.sdk.execution.development import VirtualClock
+from tystio.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from waiting import park, run_ready_tasks
 
 ROUTE = (OperationKind.TOOL_CALL, "mail", "send")

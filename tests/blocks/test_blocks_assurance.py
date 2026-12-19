@@ -3,9 +3,9 @@ from typing import Any
 import pytest
 
 from block_fakes import FakeCalls, codes, plain_asked, running, scripted, verified
-from motif.agent.blocks.assurance import ComplianceVerifier, InjectionVerifier
-from motif.agent.blocks.generate import generate
-from motif.agent.sdk import MODEL_ACTION, ReleaseDecision, Verdict, agent
+from tystio.agent.blocks.assurance import ComplianceVerifier, InjectionVerifier
+from tystio.agent.blocks.generate import generate
+from tystio.agent.sdk import MODEL_ACTION, ReleaseDecision, Verdict, agent
 
 
 async def test_compliance_verifier_reports_forbidden_terms_with_redacted_paths() -> None:

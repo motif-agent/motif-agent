@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from motif.agent.app import (
+from tystio.agent.app import (
     App,
     Ed25519Signer,
     Ed25519Verifier,
@@ -17,7 +17,7 @@ from motif.agent.app import (
     generate_private_key,
     seal,
 )
-from motif.agent.sdk import MODEL_ACTION
+from tystio.agent.sdk import MODEL_ACTION
 
 
 def build_secure_app(data: Path, users: list[str], required: set[str]) -> App:

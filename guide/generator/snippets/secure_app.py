@@ -1,7 +1,7 @@
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from motif.agent.app import (
+from tystio.agent.app import (
     App,
     Ed25519Signer,
     Ed25519Verifier,
@@ -16,7 +16,7 @@ from motif.agent.app import (
     private_key_from_pem,
     require_secure_posture,
 )
-from motif.agent.sdk import MODEL_ACTION, Context, ReleaseResult
+from tystio.agent.sdk import MODEL_ACTION, Context, ReleaseResult
 
 
 def build_app(
@@ -62,7 +62,7 @@ def build_app(
 
 
 def load_policy(bundle_bytes: bytes, public_key_pem: bytes) -> PolicyHolder:
-    from motif.agent.ext.trust.asymmetric import public_key_from_pem
+    from tystio.agent.ext.trust.asymmetric import public_key_from_pem
 
     trusted_key = public_key_from_pem(public_key_pem)
     holder = PolicyHolder(Ed25519Verifier("policy", trusted_key), minimum_version=1)

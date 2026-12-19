@@ -6,9 +6,10 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
-from motif.agent.sdk import (
+from multi_agent_support import counting
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.kernel.release import ReleaseDecision, ReleaseResult
+from tystio.agent.sdk import (
     AgentRegistry,
     Context,
     ExecutionRequest,
@@ -21,16 +22,15 @@ from motif.agent.sdk import (
     Verdict,
     agent,
 )
-from motif.agent.sdk.execution.development import declared_registry
-from motif.agent.sdk.execution.frame import frame_of
-from motif.agent.sdk.execution.limits import RuntimeLimits
-from motif.agent.sdk.execution.scopes import (
+from tystio.agent.sdk.execution.development import declared_registry
+from tystio.agent.sdk.execution.frame import frame_of
+from tystio.agent.sdk.execution.limits import RuntimeLimits
+from tystio.agent.sdk.execution.scopes import (
     DEFAULT_MAX_RELEASE_RECORDS,
     ReleaseHistoryFull,
     ReleaseLedger,
 )
-from motif.agent.sdk.testing import GROWTH, LINEAR_LIMIT, size_growth
-from multi_agent_support import counting
+from tystio.agent.sdk.testing import GROWTH, LINEAR_LIMIT, size_growth
 
 PAST_THE_OLD_LIMIT = 1025
 

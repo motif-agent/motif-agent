@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.devtools.slots import (
+from tystio.agent.devtools.slots import (
     SEMANTIC_EQUIVALENCE_NOTE,
     CandidateReport,
     ImplementationSlot,
@@ -15,8 +15,8 @@ from motif.agent.devtools.slots import (
     verifier_slot,
     version_of,
 )
-from motif.agent.kernel.operation import Route
-from motif.agent.sdk import (
+from tystio.agent.kernel.operation import Route
+from tystio.agent.sdk import (
     MODEL_ACTION,
     Operation,
     OperationKind,
@@ -26,7 +26,7 @@ from motif.agent.sdk import (
     register,
     verifier,
 )
-from motif.agent.sdk.agents.nodes import NODE_SPEC_ATTRIBUTE, NodeKind, NodeSpec
+from tystio.agent.sdk.agents.nodes import NODE_SPEC_ATTRIBUTE, NodeKind, NodeSpec
 
 TONE = "demo.tone"
 MODEL_ROUTE: Route = (OperationKind.MODEL_CALL, "chat-model", MODEL_ACTION)

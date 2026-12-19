@@ -8,18 +8,18 @@ import pytest
 from claude_agent_sdk import SdkMcpTool
 
 from bridge_fakes import running
-from motif.agent.bridge.claude_agent import (
+from tystio.agent.bridge.claude_agent import (
     claude_tools,
     matching,
     mcp_names,
     paths_inside,
     tool_gate,
 )
-from motif.agent.bridge.contract import RequestRefused
-from motif.agent.bridge.tools import ExternalToolRoute, ExternalTools, mediated_function
-from motif.agent.kernel.operation import OperationKind
-from motif.agent.kernel.values import json_value
-from motif.agent.sdk import register
+from tystio.agent.bridge.contract import RequestRefused
+from tystio.agent.bridge.tools import ExternalToolRoute, ExternalTools, mediated_function
+from tystio.agent.kernel.operation import OperationKind
+from tystio.agent.kernel.values import json_value
+from tystio.agent.sdk import register
 
 
 @register("mail", "send")
@@ -143,15 +143,15 @@ def test_two_tools_with_one_function_name_are_refused() -> None:
 
 
 def test_route_names_are_the_encoded_canonical_names() -> None:
-    assert mcp_names("motif", [send_mail, send_note], names="route") == {
-        "mcp__motif__mail_send",
-        "mcp__motif__notes_send",
+    assert mcp_names("tystio", [send_mail, send_note], names="route") == {
+        "mcp__tystio__mail_send",
+        "mcp__tystio__notes_send",
     }
 
 
 def test_a_route_with_underscores_has_no_route_name() -> None:
     with pytest.raises(ValueError, match=r"route notes.save_draft has no reversible tool name"):
-        mcp_names("motif", [save_draft], names="route")
+        mcp_names("tystio", [save_draft], names="route")
 
 
 def test_an_unknown_naming_mode_is_refused() -> None:

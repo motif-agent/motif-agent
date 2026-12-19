@@ -2,7 +2,7 @@ import asyncio
 import json
 from collections.abc import Sequence
 
-from motif.agent.sdk import OutputGate, Snapshot, Verdict, VerificationResult, verifier
+from tystio.agent.sdk import OutputGate, Snapshot, Verdict, VerificationResult, verifier
 
 POLICIES = {
     "refunds": "Refunds are available for 30 days.",

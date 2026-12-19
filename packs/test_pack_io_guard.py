@@ -15,7 +15,7 @@ import pytest
 
 from pack_io_guard import ALLOWED_EVENTS, INTEGRATION, PackIOError
 
-PURE = "motif.packs.en.example"
+PURE = "tystio.packs.en.example"
 
 
 def run_as(module: str, source: str, **names: object) -> dict[str, Any]:
@@ -26,7 +26,7 @@ def run_as(module: str, source: str, **names: object) -> dict[str, Any]:
 
 def test_a_pure_pack_may_not_open_a_file(tmp_path: Path) -> None:
     target = tmp_path / "x"
-    with pytest.raises(PackIOError, match="motif.packs.en.example raised the audit event open"):
+    with pytest.raises(PackIOError, match="tystio.packs.en.example raised the audit event open"):
         run_as(PURE, "open(target, 'w')", target=target)
     assert not target.exists()
 
@@ -87,7 +87,7 @@ def test_a_pure_pack_may_raise_no_event_that_is_not_listed(source: str, event: s
 def test_work_a_pure_pack_hands_to_a_thread_counts_as_its_own(tmp_path: Path) -> None:
     target = tmp_path / "x"
     source = "with Pool(1) as pool:\n    pool.submit(open, target, 'w').result()"
-    with pytest.raises(PackIOError, match="motif.packs.en.example raised the audit event open"):
+    with pytest.raises(PackIOError, match="tystio.packs.en.example raised the audit event open"):
         run_as(PURE, source, Pool=ThreadPoolExecutor, target=target)
     assert not target.exists()
 
@@ -108,7 +108,7 @@ def test_listed_events_pass(caplog: pytest.LogCaptureFixture) -> None:
 
 def test_an_integration_pack_and_the_tests_themselves_may(tmp_path: Path) -> None:
     assert INTEGRATION
-    integration = f"motif.packs.{sorted(INTEGRATION)[0]}.transport"
+    integration = f"tystio.packs.{sorted(INTEGRATION)[0]}.transport"
     run_as(integration, "open(target, 'w').close()", target=tmp_path / "a")
     (tmp_path / "b").write_text("tests may write files")
     assert (tmp_path / "a").exists()

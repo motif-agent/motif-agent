@@ -5,10 +5,10 @@ from typing import Any
 import pytest
 
 from consumer.secure_app import build_secure_app
-from motif.agent.app import PrincipalContext, PrincipalRef, require_secure_posture
-from motif.agent.sdk import Context, MediationDenied, ReleaseDecision, ReleaseResult, Verdict
+from tystio.agent.app import PrincipalContext, PrincipalRef, require_secure_posture
+from tystio.agent.sdk import Context, MediationDenied, ReleaseDecision, ReleaseResult, Verdict
 
-PUBLIC_MODULES = {"motif.agent", "motif.agent.app", "motif.agent.sdk"}
+PUBLIC_MODULES = {"tystio.agent", "tystio.agent.app", "tystio.agent.sdk"}
 
 
 def principal(user: str, tenant: str) -> PrincipalContext:
@@ -58,5 +58,5 @@ def test_consumer_files_import_only_public_modules() -> None:
     here = Path(__file__).parent
     for path in (here / "secure_app.py", Path(__file__)):
         for node in ast.walk(ast.parse(path.read_text())):
-            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("motif"):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("tystio"):
                 assert node.module in PUBLIC_MODULES, f"{path.name}: {node.module}"

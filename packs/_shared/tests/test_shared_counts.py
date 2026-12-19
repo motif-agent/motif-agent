@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from motif.packs._shared import counts
+from tystio.packs._shared import counts
 
 
 @dataclass(frozen=True)

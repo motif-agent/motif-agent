@@ -8,16 +8,17 @@ from typing import Any, cast
 import pytest
 
 from app_support import secure_kwargs
-from motif.agent import App
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.kernel.audit import AuditEventType
-from motif.agent.kernel.effects.errors import IllegalTransition
-from motif.agent.kernel.effects.state import EffectState, RecoveryMode
-from motif.agent.kernel.operation import OperationKind
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.ports.journal import EffectMeta
-from motif.agent.sdk import (
+from multi_agent_support import Recorded, counting, node_id
+from tystio.agent import App
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.ext.storage.journal import FileEffectJournal
+from tystio.agent.kernel.audit import AuditEventType
+from tystio.agent.kernel.effects.errors import IllegalTransition
+from tystio.agent.kernel.effects.state import EffectState, RecoveryMode
+from tystio.agent.kernel.operation import OperationKind
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.ports.journal import EffectMeta
+from tystio.agent.sdk import (
     Context,
     EffectIdConflict,
     Protection,
@@ -32,10 +33,9 @@ from motif.agent.sdk import (
     agent,
     register,
 )
-from motif.agent.sdk.agents.agent_calls import UnreleasedReturn
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.execution.runtime import services_of
-from multi_agent_support import Recorded, counting, node_id
+from tystio.agent.sdk.agents.agent_calls import UnreleasedReturn
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution.runtime import services_of
 from waiting import park, run_ready_tasks
 
 Pair = namedtuple("Pair", ["first", "second"])

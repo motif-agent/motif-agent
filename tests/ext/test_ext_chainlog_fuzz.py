@@ -6,12 +6,12 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from hypothesis_support import examples
-from motif.agent.ext.storage.errors import JournalCorrupt
-from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.ext.storage.state_log import FileStateLog, StateLogCorrupt
-from motif.agent.kernel.effects.state import EffectState, RecoveryMode
-from motif.agent.kernel.operation import OperationKind
-from motif.agent.ports.journal import EffectMeta, JournalWrite
+from tystio.agent.ext.storage.errors import JournalCorrupt
+from tystio.agent.ext.storage.journal import FileEffectJournal
+from tystio.agent.ext.storage.state_log import FileStateLog, StateLogCorrupt
+from tystio.agent.kernel.effects.state import EffectState, RecoveryMode
+from tystio.agent.kernel.operation import OperationKind
+from tystio.agent.ports.journal import EffectMeta, JournalWrite
 
 META = EffectMeta((OperationKind.TOOL_CALL, "r", "a"), "0" * 64, RecoveryMode.NONE)
 S = EffectState

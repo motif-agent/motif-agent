@@ -1,7 +1,7 @@
-<p class="lead">Use <code>motif.agent.app</code> for app composition and <code>motif.agent.sdk</code> for run, call and release APIs.</p>
+<p class="lead">Use <code>tystio.agent.app</code> for app composition and <code>tystio.agent.sdk</code> for run, call and release APIs.</p>
 <h2 id="runtime">Start a run</h2>
 <h3 id="app-run">App.run / App.arun</h3>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.app import App
 app.run(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) -&gt; Any
 await app.arun(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) -&gt; Any</code></pre>
 <table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
@@ -12,7 +12,7 @@ await app.arun(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) 
 </tbody></table>
 <p>Returns whatever the entry returns. Unknown names and nested App runs raise <code>SdkError</code>. In an event loop use <code>await app.arun(...)</code>. <code>app.run</code> runs every synchronous call on one event loop the App owns, so an App run synchronously is closed with <code>app.close()</code>, after which <code>await app.aclose()</code> is refused. <code>OutputGate.check</code> and <code>gate.close()</code> work the same way. Register models, agents and checks before the first runtime access.</p>
 <h3 id="runtime-run">Runtime.run</h3>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.sdk import Runtime
 async with runtime.run(&quot;request-42&quot;, closing_seconds=30.0) as ctx:
     result = await ctx.release({&quot;answer&quot;: &quot;refunds&quot;})</code></pre>
 <table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
@@ -68,7 +68,7 @@ await ctx.release(value: Any, evidence: Sequence[Any] = ()) -&gt; ReleaseResult<
 </tbody></table>
 <p><code>verify</code> returns a combined <code>Verdict</code> and records verifier receipts. An unknown dimension or verifier raises <code>SdkError</code>. <code>release</code> applies the active policy and returns a <code>ReleaseResult</code>, including when policy withholds the value.</p>
 <h3 id="output-gate">OutputGate</h3>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import OutputGate
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.sdk import OutputGate
 OutputGate(*, verifiers=(), require=None, revisable=(), human_review=(),
            mode=GateMode.ENFORCE, audit=None, normalize=None, runtime=None,
            profile=None)
@@ -86,7 +86,7 @@ await gate.acheck(value, *, evidence=(), run_id=None, principal=DEFAULT_PRINCIPA
 </tbody></table>
 <p>For both check methods, supply <code>value</code> and optional <code>evidence</code>, <code>run_id</code> and <code>principal</code> as above. <code>check</code> raises <code>SdkError</code> inside a running event loop. In async code use <code>acheck</code>.</p>
 <h3 id="stream">VerifiedStream.for_context</h3>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import VerifiedStream
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.sdk import VerifiedStream
 VerifiedStream.for_context(sink, context, *, chunk_size=4096,
                            max_buffer_bytes=1_048_576) -&gt; VerifiedStream
 await stream.feed(chunk: bytes) -&gt; None
@@ -104,7 +104,7 @@ async def answer(ctx: Context, topic: str) -&gt; ReleaseResult: ...</code></pre>
 <tr><th scope="row"><code>calls_agents / delegates_to</code></th><td><code>Iterable[AgentRef] | None = None</code></td><td>Allow named agent IDs or decorated agents for in-run calls or child runs. Empty means none. <code>None</code> leaves the edge undeclared.</td></tr>
 <tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>Metadata for manifests and tooling.</td></tr>
 </tbody></table>
-<p>Use <code>@app.agent</code> for automatic App registration, or <code>@agent</code> from <code>motif.agent.sdk</code> with explicit runtime composition. The wrapped agent remains async. An App agent may not take a parameter named <code>run_id</code> or <code>principal</code>, which <code>App.run</code> and <code>App.arun</code> keep for the run; registering one raises <code>SdkError</code>.</p>
+<p>Use <code>@app.agent</code> for automatic App registration, or <code>@agent</code> from <code>tystio.agent.sdk</code> with explicit runtime composition. The wrapped agent remains async. An App agent may not take a parameter named <code>run_id</code> or <code>principal</code>, which <code>App.run</code> and <code>App.arun</code> keep for the run; registering one raises <code>SdkError</code>.</p>
 <h3 id="checks">App.check / verifier</h3>
 <pre class="code" data-language="python" tabindex="0"><code>@app.check(dimension, *, verifier_id=None, version=&quot;1&quot;, description=None,
            needs_evidence=False)
@@ -122,7 +122,7 @@ async def answer(ctx: Context, topic: str) -&gt; ReleaseResult: ...</code></pre>
 <pre class="code" data-language="python" tabindex="0"><code>@app.tool(name=&quot;ticket.create&quot;, key=&quot;ticket_id&quot;, key_scope=&quot;global&quot;)
 async def create_ticket(ticket_id: str) -&gt; dict: ...
 
-from motif.agent.sdk import register
+from tystio.agent.sdk import register
 register(resource, action, *, key=None, key_scope=None, encode=None,
          decode=None, recovery=None, description=None)</code></pre>
 <table><thead><tr><th scope="col">Parameter</th><th scope="col">Type / default</th><th scope="col">Meaning</th></tr></thead><tbody>
@@ -155,4 +155,4 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 </ul>
 
 <h2 id="upgrade">Upgrade to 0.4</h2>
-<p>0.4.0 has many incompatible changes: packs are installed as extras of <code>motif-agent</code>, names in inner modules moved, and standard blocks take the model as <code>model=</code>. <a href="#migration">Upgrade to 0.4</a> lists what to change and in which order.</p>
+<p>0.4.0 has many incompatible changes: packs are installed as extras of <code>tystio-agent</code>, names in inner modules moved, and standard blocks take the model as <code>model=</code>. <a href="#migration">Upgrade to 0.4</a> lists what to change and in which order.</p>

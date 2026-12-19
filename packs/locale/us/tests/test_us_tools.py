@@ -1,9 +1,9 @@
 from typing import Any
 
-from motif.agent import App
-from motif.agent.blocks import pii
-from motif.agent.sdk import Context
-from motif.packs.us import _tools, pack, patterns
+from tystio.agent import App
+from tystio.agent.blocks import pii
+from tystio.agent.sdk import Context
+from tystio.packs.us import _tools, pack, patterns
 
 
 def test_the_pack_declares_its_metadata_and_canonical_tools() -> None:

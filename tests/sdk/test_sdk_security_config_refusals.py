@@ -5,20 +5,20 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.kernel.operation import OperationKind
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.kernel.signing import HmacVerifier
-from motif.agent.ports.state_log import StateMode
-from motif.agent.sdk.security import validation as security
-from motif.agent.sdk.security.config import (
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.kernel.operation import OperationKind
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.kernel.signing import HmacVerifier
+from tystio.agent.ports.state_log import StateMode
+from tystio.agent.sdk.security import validation as security
+from tystio.agent.sdk.security.config import (
     DEVELOPMENT_RECEIPT_KEY,
     SecurityConfig,
     SecurityConfigurationError,
     SecurityPosture,
     SigningPath,
 )
-from motif.agent.sdk.security.validation import validate_settings
+from tystio.agent.sdk.security.validation import validate_settings
 
 KEY = b"k" * 32
 ROUTE = (OperationKind.TOOL_CALL, "mail", "send")

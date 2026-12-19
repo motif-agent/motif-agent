@@ -1,7 +1,7 @@
 import asyncio
 
-from motif.agent.app import App
-from motif.agent.sdk import Context, ReleaseResult
+from tystio.agent.app import App
+from tystio.agent.sdk import Context, ReleaseResult
 
 app = App.development(audit=None, banner=False, summary=False, trace=False)
 SOURCES = ["Refund requests are accepted within 30 days of purchase."]

@@ -2,13 +2,6 @@ import hashlib
 
 import pytest
 
-from motif.agent.blocks import document
-from motif.agent.blocks.document import MAX_PAGE_CHARS, MAX_PAGES
-from motif.agent.sdk import Runtime
-from motif.packs import pptx
-from motif.packs.pptx import PptxParser, _presentation, slide, table, text
-from motif.packs.pptx.parser import MEDIA_TYPES
-from motif.packs.pptx.slide import Slide
 from package_support import content_types, relationships
 from pptx_support import (
     MEDIA,
@@ -23,6 +16,13 @@ from pptx_support import (
     title,
 )
 from pptx_support import slide as page
+from tystio.agent.blocks import document
+from tystio.agent.blocks.document import MAX_PAGE_CHARS, MAX_PAGES
+from tystio.agent.sdk import Runtime
+from tystio.packs import pptx
+from tystio.packs.pptx import PptxParser, _presentation, slide, table, text
+from tystio.packs.pptx.parser import MEDIA_TYPES
+from tystio.packs.pptx.slide import Slide
 
 DECK = presentation(
     page(

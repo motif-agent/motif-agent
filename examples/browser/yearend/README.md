@@ -13,7 +13,7 @@ A phone-first page for Korean employees' year-end tax settlement (연말정산).
 
 The PDF memo, which may hold a resident registration number, is never put in the prompt sent to Claude. The input shown in the Logs tab masks resident registration numbers too.
 
-## What Motif checks
+## What Tystio checks
 
 The `find_deductions` agent submits each finding to the release gate on its own. Only a blocked finding is left out of the results and the total; the rest are released.
 
@@ -25,7 +25,7 @@ The `find_deductions` agent submits each finding to the release gate on its own.
 
 The verifiers never import the rule engine: they read the statute figures in `statutes.json` and the worker profile passed as evidence. The total uses only released findings, and falls back to the standard tax credit (₩130,000) when the rent and medical credits are smaller.
 
-The Agent tab (`에이전트`) shows the declared structure in the Motif agent viewer, and its run panel runs the agent in the page. The Logs tab (`로그`) lists each run's audit events.
+The Agent tab (`에이전트`) shows the declared structure in the Tystio agent viewer, and its run panel runs the agent in the page. The Logs tab (`로그`) lists each run's audit events.
 
 ## Demo switches
 
@@ -56,7 +56,7 @@ python scripts/build_browser_examples.py yearend
 uv run pytest tests/project/test_project_browser_examples.py
 ```
 
-The build writes the page's files for this release into `dist/browser/yearend/`. Pyodide 0.27.7 is served next to them under `pyodide/` and is not built. The test runs the rule engine path, every demo switch and the viewer run panel, and checks that the bundled Motif source matches this checkout.
+The build writes the page's files for this release into `dist/browser/yearend/`. Pyodide 0.27.7 is served next to them under `pyodide/` and is not built. The test runs the rule engine path, every demo switch and the viewer run panel, and checks that the bundled Tystio source matches this checkout.
 
 ## Sources and limits
 

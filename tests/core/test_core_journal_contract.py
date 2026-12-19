@@ -4,9 +4,9 @@ from pathlib import Path
 import pytest
 
 from journal_contract import JournalContract, JournalHarness
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.ports.journal import EffectJournal
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.ext.storage.journal import FileEffectJournal
+from tystio.agent.ports.journal import EffectJournal
 
 
 def _no_leases() -> None:

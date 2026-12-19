@@ -1,7 +1,7 @@
 import asyncio
 
-from motif.agent.app import App
-from motif.agent.sdk import Context, EffectRecordExists
+from tystio.agent.app import App
+from tystio.agent.sdk import Context, EffectRecordExists
 
 PROVIDER_CHARGES: list[tuple[str, int]] = []
 

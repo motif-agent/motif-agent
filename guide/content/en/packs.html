@@ -1,11 +1,11 @@
-<p class="lead">Packs add language, locale, format and domain knowledge to the standard blocks, such as reading “삼억 오천만” as 350,000,000 or parsing a PDF. Every pack ships in the <code>motif-packs</code> distribution; an extra of the core such as <code>motif-agent[pdf]</code> installs it with the third-party packages that pack needs.</p>
+<p class="lead">Packs add language, locale, format and domain knowledge to the standard blocks, such as reading “삼억 오천만” as 350,000,000 or parsing a PDF. Every pack ships in the <code>tystio-packs</code> distribution; an extra of the core such as <code>tystio-agent[pdf]</code> installs it with the third-party packages that pack needs.</p>
 
 <h2 id="use">Use a pack</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[ko,kr]==0.4.0&quot;</code></pre>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent import App, Profile
-from motif.packs import ko, kr
-from motif.packs.ko import number, period
-from motif.packs.kr import phone
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;tystio-agent[ko,kr]==0.4.0&quot;</code></pre>
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent import App, Profile
+from tystio.packs import ko, kr
+from tystio.packs.ko import number, period
+from tystio.packs.kr import phone
 
 app = App.development(profile=Profile.merge(ko.profile, kr.profile))
 app.include(ko.pack)  # tools ko.number.parse, ko.period.parse, …
@@ -16,7 +16,7 @@ phone.normalize(&quot;+82 10 1234 5678&quot;)  # &quot;010-1234-5678&quot;</code
 <p>A pack’s functions work on their own. <code>profile</code> gives standard blocks the pack’s defaults, such as PII patterns for <code>pii.mask</code>, and <code>app.include(pack)</code> registers its tools. A block uses the caller’s argument first, then the profile, then its own default.</p>
 
 <h2 id="catalog">Choose a pack</h2>
-<p>Install a pack with the extra of the same name, combine several such as <code>motif-agent[ko,kr,finance]</code>, or take all of them with <code>motif-agent[all]</code>.</p>
+<p>Install a pack with the extra of the same name, combine several such as <code>tystio-agent[ko,kr,finance]</code>, or take all of them with <code>tystio-agent[all]</code>.</p>
 <h3 id="language">Language</h3>
 <table><thead><tr><th scope="col">Pack</th><th scope="col">Provides</th><th scope="col">Extra installs</th></tr></thead><tbody>
 <tr><th scope="row"><code>ko</code></th><td>Korean numbers, dates, periods, quantities, Hangul and text normalization</td><td>nothing</td></tr>
@@ -56,10 +56,10 @@ phone.normalize(&quot;+82 10 1234 5678&quot;)  # &quot;010-1234-5678&quot;</code
 </tbody></table>
 
 <h2 id="list">List installed packs</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>motif-agent pack list
-motif-agent pack list --load</code></pre>
-<p><code>pack list</code> reads the <code>motif.packs</code> entry points without importing anything. <code>--load</code> imports each pack and names the extra a pack still needs.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app.pack import find_packs, load_pack
+<pre class="code" data-language="bash" tabindex="0"><code>tystio-agent pack list
+tystio-agent pack list --load</code></pre>
+<p><code>pack list</code> reads the <code>tystio.packs</code> entry points without importing anything. <code>--load</code> imports each pack and names the extra a pack still needs.</p>
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.app.pack import find_packs, load_pack
 
 found = {pack.name: pack for pack in find_packs()}
 ko = load_pack(found[&quot;ko&quot;])

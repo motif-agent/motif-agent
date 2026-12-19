@@ -9,13 +9,13 @@ from typing import Annotated, Any
 import pytest
 
 from app_support import TEST_PRINCIPAL, Recorded, secure_kwargs, security_for
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.kernel.audit import AuditEvent, AuditEventType
-from motif.agent.kernel.digest import canonical_json, snapshot_of
-from motif.agent.kernel.effects.state import RecoveryMode
-from motif.agent.kernel.permission_value import Permission
-from motif.agent.kernel.principal import SignedDelegation
-from motif.agent.sdk import (
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType
+from tystio.agent.kernel.digest import canonical_json, snapshot_of
+from tystio.agent.kernel.effects.state import RecoveryMode
+from tystio.agent.kernel.permission_value import Permission
+from tystio.agent.kernel.principal import SignedDelegation
+from tystio.agent.sdk import (
     AgentRegistry,
     AssuranceRegistry,
     Context,
@@ -42,13 +42,13 @@ from motif.agent.sdk import (
     register,
     verifier,
 )
-from motif.agent.sdk.agents.agent_calls import UnreleasedReturn
-from motif.agent.sdk.audit.emitter import AUDIT_UNAVAILABLE
-from motif.agent.sdk.execution.backend import RunRecord, _JournaledContext
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.execution.runtime import services_of
-from motif.agent.sdk.schema import parameters_schema, parser_of
-from motif.agent.sdk.testing import RecordedEvents
+from tystio.agent.sdk.agents.agent_calls import UnreleasedReturn
+from tystio.agent.sdk.audit.emitter import AUDIT_UNAVAILABLE
+from tystio.agent.sdk.execution.backend import RunRecord, _JournaledContext
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.schema import parameters_schema, parser_of
+from tystio.agent.sdk.testing import RecordedEvents
 
 GROUNDED = "answer.grounded"
 CHECKED = "x.ok"

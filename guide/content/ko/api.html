@@ -1,7 +1,7 @@
-<p class="lead">App 구성은 <code>motif.agent.app</code>에서, 실행과 호출 및 송출 API는 <code>motif.agent.sdk</code>에서 가져옵니다.</p>
+<p class="lead">App 구성은 <code>tystio.agent.app</code>에서, 실행과 호출 및 송출 API는 <code>tystio.agent.sdk</code>에서 가져옵니다.</p>
 <h2 id="runtime">실행 시작하기</h2>
 <h3 id="app-run">App.run / App.arun</h3>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.app import App
 app.run(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) -&gt; Any
 await app.arun(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) -&gt; Any</code></pre>
 <table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
@@ -12,7 +12,7 @@ await app.arun(entry, /, *, run_id=None, principal=DEFAULT_PRINCIPAL, **kwargs) 
 </tbody></table>
 <p>엔트리 함수의 값을 반환합니다. 등록되지 않은 이름이나 중첩 App 실행에는 <code>SdkError</code>가 발생합니다. 이벤트 루프에서는 <code>await app.arun(...)</code>을 사용하세요. <code>app.run</code>은 App이 소유한 이벤트 루프 하나에서 모든 동기 실행을 돌리므로, 동기로 실행했다면 <code>app.close()</code>로 닫습니다. 그 뒤에는 <code>await app.aclose()</code>를 쓸 수 없습니다. <code>OutputGate.check</code>와 <code>gate.close()</code>도 같습니다. 첫 런타임 접근 전에 모델, 에이전트, 검사를 등록합니다.</p>
 <h3 id="runtime-run">Runtime.run</h3>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.sdk import Runtime
 async with runtime.run(&quot;request-42&quot;, closing_seconds=30.0) as ctx:
     result = await ctx.release({&quot;answer&quot;: &quot;refunds&quot;})</code></pre>
 <table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
@@ -68,7 +68,7 @@ await ctx.release(value: Any, evidence: Sequence[Any] = ()) -&gt; ReleaseResult<
 </tbody></table>
 <p><code>verify</code>는 종합 <code>Verdict</code>를 반환하고 검증 Receipt를 기록합니다. 차원이나 검증기를 찾을 수 없으면 <code>SdkError</code>가 발생합니다. <code>release</code>는 활성 정책을 적용하며, 값이 보류된 경우에도 <code>ReleaseResult</code>를 반환합니다.</p>
 <h3 id="output-gate">OutputGate</h3>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import OutputGate
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.sdk import OutputGate
 OutputGate(*, verifiers=(), require=None, revisable=(), human_review=(),
            mode=GateMode.ENFORCE, audit=None, normalize=None, runtime=None,
            profile=None)
@@ -86,7 +86,7 @@ await gate.acheck(value, *, evidence=(), run_id=None, principal=DEFAULT_PRINCIPA
 </tbody></table>
 <p>두 검사 메서드에 <code>value</code>를 전달하고 필요에 따라 위의 <code>evidence</code>, <code>run_id</code>, <code>principal</code>을 지정합니다. 이벤트 루프 안에서 <code>check</code>를 호출하면 <code>SdkError</code>가 발생합니다. 비동기 코드에서는 <code>acheck</code>를 사용하세요.</p>
 <h3 id="stream">VerifiedStream.for_context</h3>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import VerifiedStream
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.sdk import VerifiedStream
 VerifiedStream.for_context(sink, context, *, chunk_size=4096,
                            max_buffer_bytes=1_048_576) -&gt; VerifiedStream
 await stream.feed(chunk: bytes) -&gt; None
@@ -104,7 +104,7 @@ async def answer(ctx: Context, topic: str) -&gt; ReleaseResult: ...</code></pre>
 <tr><th scope="row"><code>calls_agents / delegates_to</code></th><td><code>Iterable[AgentRef] | None = None</code></td><td>실행 내 호출 또는 자식 실행에 허용할 에이전트 ID나 데코레이터를 적용한 에이전트. 빈 목록은 대상이 없음을, <code>None</code>은 관계를 선언하지 않음을 뜻합니다.</td></tr>
 <tr><th scope="row"><code>description</code></th><td><code>str | None = None</code></td><td>매니페스트와 개발 도구에 표시할 설명.</td></tr>
 </tbody></table>
-<p>App에 자동 등록하려면 <code>@app.agent</code>를 사용합니다. 런타임을 직접 구성할 때는 <code>motif.agent.sdk</code>의 <code>@agent</code>를 사용하세요. 래핑된 에이전트도 비동기 함수입니다. App 에이전트는 <code>App.run</code>·<code>App.arun</code>이 실행 자체에 쓰는 <code>run_id</code>, <code>principal</code>을 인자 이름으로 쓸 수 없고, 등록할 때 <code>SdkError</code>입니다.</p>
+<p>App에 자동 등록하려면 <code>@app.agent</code>를 사용합니다. 런타임을 직접 구성할 때는 <code>tystio.agent.sdk</code>의 <code>@agent</code>를 사용하세요. 래핑된 에이전트도 비동기 함수입니다. App 에이전트는 <code>App.run</code>·<code>App.arun</code>이 실행 자체에 쓰는 <code>run_id</code>, <code>principal</code>을 인자 이름으로 쓸 수 없고, 등록할 때 <code>SdkError</code>입니다.</p>
 <h3 id="checks">App.check / verifier</h3>
 <pre class="code" data-language="python" tabindex="0"><code>@app.check(dimension, *, verifier_id=None, version=&quot;1&quot;, description=None,
            needs_evidence=False)
@@ -122,7 +122,7 @@ async def answer(ctx: Context, topic: str) -&gt; ReleaseResult: ...</code></pre>
 <pre class="code" data-language="python" tabindex="0"><code>@app.tool(name=&quot;ticket.create&quot;, key=&quot;ticket_id&quot;, key_scope=&quot;global&quot;)
 async def create_ticket(ticket_id: str) -&gt; dict: ...
 
-from motif.agent.sdk import register
+from tystio.agent.sdk import register
 register(resource, action, *, key=None, key_scope=None, encode=None,
          decode=None, recovery=None, description=None)</code></pre>
 <table><thead><tr><th scope="col">파라미터</th><th scope="col">타입 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
@@ -155,4 +155,4 @@ register(resource, action, *, key=None, key_scope=None, encode=None,
 </ul>
 
 <h2 id="upgrade">0.4로 업그레이드하기</h2>
-<p>0.4.0에는 호환되지 않는 변경이 많습니다. 팩은 <code>motif-agent</code>의 extra로 설치하고, 내부 모듈의 이름이 옮겨졌으며, 표준 블록은 모델을 <code>model=</code>로 받습니다. 바꿀 것과 순서는 <a href="#migration">0.4로 올리기</a>에 있습니다.</p>
+<p>0.4.0에는 호환되지 않는 변경이 많습니다. 팩은 <code>tystio-agent</code>의 extra로 설치하고, 내부 모듈의 이름이 옮겨졌으며, 표준 블록은 모델을 <code>model=</code>로 받습니다. 바꿀 것과 순서는 <a href="#migration">0.4로 올리기</a>에 있습니다.</p>

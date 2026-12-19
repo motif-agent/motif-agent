@@ -2,8 +2,8 @@ import asyncio
 import json
 from collections.abc import Sequence
 
-from motif.agent.kernel.receipts import VerificationMethod
-from motif.agent.sdk import (
+from tystio.agent.kernel.receipts import VerificationMethod
+from tystio.agent.sdk import (
     Diagnostic,
     OutputGate,
     Snapshot,

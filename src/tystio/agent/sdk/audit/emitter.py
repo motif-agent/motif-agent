@@ -1,0 +1,622 @@
+import bisect
+import dataclasses
+import inspect
+import logging
+import threading
+from collections import deque
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import AbstractContextManager, contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+from typing import Any, TypedDict, Unpack
+
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable
+from tystio.agent.kernel.clock import Clock
+from tystio.agent.kernel.digest import canonical_bytes
+from tystio.agent.kernel.effects.state import EffectState
+from tystio.agent.kernel.operation import Adapter, Operation, Route
+from tystio.agent.kernel.receipts import Verdict
+from tystio.agent.kernel.release import ReleaseDecision
+from tystio.agent.kernel.signing import hmac_tag
+from tystio.agent.platform.authorization import Decision
+from tystio.agent.platform.ids import new_id
+from tystio.agent.platform.loops import SharedSemaphore
+from tystio.agent.ports.audit import (
+    AsyncAuditSink,
+    AuditSink,
+    EventObserver,
+    TraceExchange,
+    TraceLink,
+    TraceScope,
+)
+from tystio.agent.sdk.agents.nodes import route_text
+from tystio.agent.sdk.errors import SdkError
+
+MODULE = "sdk/audit/emitter.py"
+PRINCIPAL_FINGERPRINT_LABEL = "motif-audit-principal-v1"
+PRINCIPAL_FINGERPRINT_PREFIX = "hmac:v1:"
+PRINCIPAL_FINGERPRINT_HEX = 32
+AUDIT_UNAVAILABLE = "audit_unavailable"
+RUNTIME_RUN_ID = "runtime"
+RUN_IDENTITY_ATTRIBUTE = "run_identity"
+POLICY_TARGET = "policy"
+RUN_EVENTS = frozenset(
+    {AuditEventType.RUN_STARTED, AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED}
+)
+RUN_END_EVENTS = frozenset({AuditEventType.RUN_COMPLETED, AuditEventType.RUN_FAILED})
+UNRECORDED_ATTRIBUTE = "audit.unrecorded"
+PRE_DISPATCH_TRANSITIONS = frozenset({EffectState.INTENT_RECORDED, EffectState.AUTHORIZED})
+OBSERVE_SITE = "observe"
+LINK_SITE = "link"
+ACTIVATE_SITE = "activate"
+EXCHANGE_SITE = "record_exchange"
+TRACE_SITES = (LINK_SITE, ACTIVATE_SITE, EXCHANGE_SITE)
+
+
+class Outcome(StrEnum):
+    """An audit decision that no verdict, release or approval names."""
+
+    COMPLETED = "completed"
+    CONSUMED = "consumed"
+
+
+AuditDecision = Verdict | ReleaseDecision | Decision | EffectState | Outcome
+
+
+class AuditWriteFailed(SdkError, AuditUnavailable): ...
+
+
+class FailureTally:
+    def __init__(self, module: str, logger: str) -> None:
+        self._module = module
+        self._logger = logging.getLogger(logger)
+        self._counts: dict[tuple[str, str], int] = {}
+        self._lock = threading.Lock()
+
+    def record(self, site: str, subject: str, error: BaseException) -> None:
+        key = (site, subject)
+        with self._lock:
+            count = self._counts[key] = self._counts.get(key, 0) + 1
+        if count & (count - 1) == 0:
+            self._logger.warning(
+                "%s: %s: %s: failed with %s (failure %d; later failures are logged at "
+                "powers of two)",
+                self._module,
+                site,
+                subject,
+                type(error).__name__,
+                count,
+            )
+
+    def items(self) -> tuple[tuple[tuple[str, str], int], ...]:
+        with self._lock:
+            return tuple(self._counts.items())
+
+    def counts(self, *sites: str) -> dict[str, int]:
+        single = len(sites) == 1
+        return {
+            (subject if single else f"{site}: {subject}"): count
+            for (site, subject), count in self.items()
+            if not sites or site in sites
+        }
+
+
+def subject_of(target: object) -> str:
+    return type(target).__qualname__
+
+
+@dataclass
+class OperationAudit:
+    run_id: str
+    operation_id: str
+    parent_operation_id: str | None
+    agent_id: str | None
+    node_id: str | None
+    principal_id: str | None
+    unrecorded: bool = False
+    run_identity: str | None = None
+
+
+_CURRENT_OPERATION: ContextVar[OperationAudit | None] = ContextVar(
+    "agent_current_operation_audit", default=None
+)
+
+
+def current_operation_id() -> str | None:
+    current = _CURRENT_OPERATION.get()
+    return None if current is None else current.operation_id
+
+
+def _trace_ids(value: object) -> tuple[str, str] | None:
+    if (
+        isinstance(value, tuple)
+        and len(value) == 2
+        and all(isinstance(part, str) and part for part in value)
+    ):
+        return (value[0], value[1])
+    return None
+
+
+@dataclass(frozen=True)
+class _PolicyChange:
+    order: int
+    previous: str | None
+    version: str
+    at: datetime
+
+
+class EventFields(TypedDict, total=False):
+    operation_id: str | None
+    parent_operation_id: str | None
+    agent_id: str | None
+    principal_id: str | None
+    node_id: str | None
+    target: str | None
+    decision: AuditDecision | None
+    reason_code: str | None
+    attributes: Mapping[str, str] | None
+    replayed: bool
+    policy_version: str | None
+
+
+class AuditEmitter:
+    def __init__(
+        self,
+        *,
+        sink: AuditSink | AsyncAuditSink | None,
+        clock: Clock,
+        fail_closed: bool,
+        policy_version: str,
+        observers: Sequence[EventObserver] = (),
+        trace_link: TraceLink | None = None,
+        principal_key: bytes | None = None,
+    ) -> None:
+        self._sink = sink
+        self._principal_key = principal_key
+        self._deferred_policy_changes: deque[_PolicyChange] = deque()
+        self._policy_queue_lock = threading.Lock()
+        self._policy_changes_queued = 0
+        self._policy_changes_unwritten = 0
+        self._policy_writer = SharedSemaphore(1)
+        self._clock = clock
+        self._fail_closed = fail_closed
+        self._policy_version = policy_version
+        self._policy_announced = False
+        self._observers = tuple(observers)
+        self._trace_link = trace_link
+        self._write_failures = 0
+        self._failures = FailureTally(MODULE, __name__)
+
+    def _identified(
+        self, event_type: AuditEventType, run_id: str, attributes: dict[str, str]
+    ) -> None:
+        if RUN_IDENTITY_ATTRIBUTE in attributes or event_type is AuditEventType.RUN_STARTED:
+            return
+        current = _CURRENT_OPERATION.get()
+        if current is not None and current.run_id == run_id and current.run_identity:
+            attributes[RUN_IDENTITY_ATTRIBUTE] = current.run_identity
+
+    @property
+    def observer_failures(self) -> dict[str, int]:
+        return self._failures.counts(OBSERVE_SITE)
+
+    @property
+    def trace_link_failures(self) -> dict[str, int]:
+        return self._failures.counts(*TRACE_SITES)
+
+    @property
+    def sink(self) -> AuditSink | AsyncAuditSink | None:
+        return self._sink
+
+    @property
+    def recording(self) -> bool:
+        return self._sink is not None
+
+    @property
+    def execution_guard(self) -> Callable[[Operation], Any]:
+        return self.aauthorization_guard
+
+    @property
+    def consumption_hook(self) -> Callable[[Operation], Any]:
+        return self.aapproval_consumed
+
+    @property
+    def transition_hook(self) -> Callable[[str, Route, EffectState], Any]:
+        return self.aeffect_transitioned
+
+    @property
+    def fail_closed(self) -> bool:
+        return self._fail_closed
+
+    @property
+    def write_failures(self) -> int:
+        return self._write_failures
+
+    @property
+    def policy_version(self) -> str:
+        return self._policy_version
+
+    def _event(
+        self,
+        event_type: AuditEventType,
+        run_id: str,
+        operation_id: str | None,
+        parent_operation_id: str | None,
+        *,
+        fields: Mapping[str, Any],
+        at: datetime | None = None,
+    ) -> AuditEvent:
+        self._identified(event_type, run_id, fields["attributes"])
+        principal = fields.get("principal_id")
+        if self._principal_key is not None and principal is not None:
+            fields = {
+                **fields,
+                "principal_id": principal_fingerprint(self._principal_key, principal),
+            }
+        ids = self._link(event_type, run_id, operation_id, parent_operation_id)
+        return AuditEvent(
+            event_id=new_id(),
+            timestamp=at or self._clock(),
+            event_type=event_type,
+            run_id=run_id,
+            operation_id=operation_id,
+            parent_operation_id=parent_operation_id,
+            trace_id=None if ids is None else ids[0],
+            span_id=None if ids is None else ids[1],
+            **fields,
+        )
+
+    async def aemit(
+        self, event_type: AuditEventType, run_id: str, **fields: Unpack[EventFields]
+    ) -> None:
+        if event_type is not AuditEventType.POLICY_CHANGED:
+            self._require_policy_recorded(event_type, recorded=await self._apolicy_recorded())
+        event = self._emitted(event_type, run_id, fields)
+        with self._observed(event):
+            await self._aappend(event)
+
+    def _emitted(
+        self,
+        event_type: AuditEventType,
+        run_id: str,
+        given: EventFields,
+        *,
+        at: datetime | None = None,
+    ) -> AuditEvent:
+        decision = given.get("decision")
+        return self._event(
+            event_type,
+            run_id,
+            given.get("operation_id"),
+            given.get("parent_operation_id"),
+            fields={
+                "agent_id": given.get("agent_id"),
+                "principal_id": given.get("principal_id"),
+                "node_id": given.get("node_id"),
+                "target": given.get("target"),
+                "policy_version": given.get("policy_version") or self._policy_version,
+                "decision": None if decision is None else decision.value,
+                "reason_code": given.get("reason_code"),
+                "replayed": given.get("replayed", False),
+                "attributes": dict(given.get("attributes") or {}),
+            },
+            at=at,
+        )
+
+    def _require_policy_recorded(self, event_type: AuditEventType, *, recorded: bool) -> None:
+        if self._fail_closed and not recorded:
+            raise AuditWriteFailed(
+                f"{MODULE}: append: the policy change before {event_type} was not recorded"
+            )
+
+    @contextmanager
+    def _observed(self, event: AuditEvent) -> Iterator[None]:
+        try:
+            yield
+        except AuditWriteFailed:
+            self._observe_unrecorded_end(event)
+            raise
+        self._observe(event)
+
+    def _observe_unrecorded_end(self, event: AuditEvent) -> None:
+        if event.event_type not in RUN_END_EVENTS:
+            return
+        attributes = {**event.attributes, UNRECORDED_ATTRIBUTE: "true"}
+        self._observe(dataclasses.replace(event, attributes=attributes))
+
+    def _observe(self, event: AuditEvent) -> None:
+        for observer in self._observers:
+            try:
+                observer.observe(event)
+            except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
+                self._failures.record(OBSERVE_SITE, subject_of(observer), error)
+
+    @contextmanager
+    def operation(self, audit: OperationAudit) -> Iterator[OperationAudit]:
+        token = _CURRENT_OPERATION.set(audit)
+        try:
+            yield audit
+        finally:
+            _CURRENT_OPERATION.reset(token)
+
+    @contextmanager
+    def trace_scope(self, run_id: str, unit_id: str) -> Iterator[None]:
+        scope: object = self._trace_link
+        active: AbstractContextManager[object] | None = None
+        if isinstance(scope, TraceScope):
+            try:
+                entered = scope.activate(run_id, unit_id)
+                entered.__enter__()
+                active = entered
+            except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
+                self._failures.record(ACTIVATE_SITE, subject_of(scope), error)
+        if active is None:
+            yield
+            return
+        try:
+            yield
+        except BaseException as raised:
+            self._deactivate(active, raised)
+            raise
+        self._deactivate(active, None)
+
+    def _deactivate(
+        self, active: AbstractContextManager[object], raised: BaseException | None
+    ) -> None:
+        try:
+            if raised is None:
+                active.__exit__(None, None, None)
+            else:
+                active.__exit__(type(raised), raised, raised.__traceback__)
+        except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
+            if error is not raised:
+                self._failures.record(ACTIVATE_SITE, subject_of(self._trace_link), error)
+
+    def traced(self, adapter: Adapter) -> Adapter:
+        link: object = self._trace_link
+        if not isinstance(link, TraceScope | TraceExchange):
+            return adapter
+
+        async def call(content: bytes, operation: Operation) -> bytes:
+            current = _CURRENT_OPERATION.get()
+            if current is None:
+                return await adapter(content, operation)
+            with self.trace_scope(current.run_id, current.operation_id):
+                try:
+                    response = await adapter(content, operation)
+                except Exception as error:
+                    self._exchange(current, content, None, type(error).__name__)
+                    raise
+                self._exchange(current, content, response, None)
+                return response
+
+        return call
+
+    def _exchange(
+        self,
+        current: OperationAudit,
+        request: bytes,
+        response: bytes | None,
+        failure: str | None,
+    ) -> None:
+        link: object = self._trace_link
+        if not isinstance(link, TraceExchange):
+            return
+        try:
+            link.record_exchange(
+                current.run_id, current.operation_id, request, response, failure=failure
+            )
+        except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
+            self._failures.record(EXCHANGE_SITE, subject_of(link), error)
+
+    async def aauthorization_guard(self, operation: Operation) -> str | None:
+        return await self._arecord_operation(AuditEventType.OPERATION_AUTHORIZED, operation)
+
+    async def _apolicy_recorded(self) -> bool:
+        return self._policy_changes_unwritten == 0 or await self._arecord_policy_changes()
+
+    async def aapproval_consumed(self, operation: Operation) -> str | None:
+        return await self._arecord_operation(
+            AuditEventType.APPROVAL_CONSUMED, operation, decision=Outcome.CONSUMED
+        )
+
+    def _transition_fields(
+        self, effect_id: str, route: Route, state: EffectState
+    ) -> tuple[OperationAudit | None, dict[str, Any]]:
+        current = _CURRENT_OPERATION.get()
+        return (
+            current,
+            {
+                "run_id": RUNTIME_RUN_ID if current is None else current.run_id,
+                "operation_id": None if current is None else current.operation_id,
+                "parent_operation_id": None if current is None else current.parent_operation_id,
+                "agent_id": None if current is None else current.agent_id,
+                "principal_id": None if current is None else current.principal_id,
+                "node_id": None if current is None else current.node_id,
+                "target": route_text(route),
+                "decision": state,
+                "attributes": {"effect_id": effect_id},
+            },
+        )
+
+    async def aeffect_transitioned(self, effect_id: str, route: Route, state: EffectState) -> None:
+        current, fields = self._transition_fields(effect_id, route, state)
+        try:
+            await self.aemit(AuditEventType.EFFECT_TRANSITIONED, **fields)
+        except AuditWriteFailed:
+            if not _tolerated(current, state):
+                raise
+
+    def set_policy_version(self, policy_version: str) -> None:
+        if self._policy_announced and policy_version == self._policy_version:
+            return
+        previous = self._policy_version if self._policy_announced else None
+        self._policy_version = policy_version
+        self._policy_announced = True
+        with self._policy_queue_lock:
+            self._policy_changes_queued += 1
+            self._policy_changes_unwritten += 1
+            self._deferred_policy_changes.append(
+                _PolicyChange(self._policy_changes_queued, previous, policy_version, self._clock())
+            )
+
+    async def _arecord_policy_changes(self) -> bool:
+        async with self._policy_writer.held():
+            while (change := self._take_policy_change()) is not None:
+                try:
+                    event = self._policy_event(change)
+                    await self._aappend(event)
+                except BaseException as error:
+                    self._requeue_policy_change(change)
+                    if isinstance(error, AuditWriteFailed):
+                        return False
+                    raise
+                self._policy_change_written()
+                self._observe(event)
+            return True
+
+    def _policy_event(self, change: _PolicyChange) -> AuditEvent:
+        previous = change.previous
+        return self._emitted(
+            AuditEventType.POLICY_CHANGED,
+            RUNTIME_RUN_ID,
+            {
+                "target": POLICY_TARGET,
+                "attributes": {} if previous is None else {"previous_policy_version": previous},
+                "policy_version": change.version,
+            },
+            at=change.at,
+        )
+
+    def _take_policy_change(self) -> _PolicyChange | None:
+        with self._policy_queue_lock:
+            if not self._deferred_policy_changes:
+                return None
+            return self._deferred_policy_changes.popleft()
+
+    def _policy_change_written(self) -> None:
+        with self._policy_queue_lock:
+            self._policy_changes_unwritten -= 1
+
+    def _requeue_policy_change(self, change: _PolicyChange) -> None:
+        with self._policy_queue_lock:
+            bisect.insort(self._deferred_policy_changes, change, key=lambda queued: queued.order)
+
+    def _operation_fields(
+        self, operation: Operation, decision: AuditDecision | None
+    ) -> tuple[str, dict[str, Any]]:
+        current = _CURRENT_OPERATION.get()
+        unit = current if current and current.operation_id == operation.operation_id else None
+        return (unit.run_id if unit is not None else operation.run_id) or RUNTIME_RUN_ID, {
+            "operation_id": operation.operation_id or None,
+            "parent_operation_id": operation.parent_operation_id,
+            "agent_id": None if unit is None else unit.agent_id,
+            "principal_id": operation.principal.requester.id,
+            "node_id": None if unit is None else unit.node_id,
+            "target": route_text(operation.route),
+            "decision": decision,
+        }
+
+    async def _arecord_operation(
+        self,
+        event_type: AuditEventType,
+        operation: Operation,
+        decision: AuditDecision | None = None,
+    ) -> str | None:
+        run_id, fields = self._operation_fields(operation, decision)
+        try:
+            await self.aemit(event_type, run_id, **fields)
+        except AuditWriteFailed:
+            return AUDIT_UNAVAILABLE
+        return None
+
+    async def _aappend(self, event: AuditEvent) -> None:
+        sink = self._sink
+        if sink is None:
+            return
+        try:
+            outcome = sink.append(event)
+            if inspect.isawaitable(outcome):
+                await outcome
+        except Exception as error:  # noqa: BLE001 -- a failed write goes to the audit failure policy
+            self._write_failed(event, error)
+
+    async def aclose(self) -> None:
+        if not await self._apolicy_recorded():
+            raise AuditWriteFailed(
+                f"{MODULE}: aclose: the audit sink did not record a policy change; "
+                "the sink stays open so a later aclose can record it"
+            )
+        sink = self._sink
+        closing = getattr(sink, "aclose", None)
+        if callable(closing):
+            await closing()
+            return
+        closing = getattr(sink, "close", None)
+        if callable(closing):
+            closed = closing()
+            if inspect.isawaitable(closed):
+                await closed
+
+    def _write_failed(self, event: AuditEvent, error: Exception) -> None:
+        self._write_failures += 1
+        if self._fail_closed:
+            raise AuditWriteFailed(
+                f"{MODULE}: append: the audit sink did not record {event.event_type}"
+            ) from error
+
+    def _link(
+        self,
+        event_type: AuditEventType,
+        run_id: str,
+        operation_id: str | None,
+        parent_operation_id: str | None,
+    ) -> tuple[str, str] | None:
+        link = self._trace_link
+        if link is None or run_id == RUNTIME_RUN_ID:
+            return None
+        try:
+            if event_type in RUN_EVENTS:
+                return _trace_ids(link.link(run_id, run_id, None))
+            if operation_id is not None:
+                return _trace_ids(link.link(run_id, operation_id, parent_operation_id or run_id))
+            if parent_operation_id is not None:
+                return _trace_ids(link.link(run_id, parent_operation_id, run_id))
+            return _trace_ids(link.link(run_id, run_id, None))
+        except Exception as error:  # noqa: BLE001 -- observer failures are recorded, never raised into the run
+            self._failures.record(LINK_SITE, subject_of(link), error)
+            return None
+
+
+def _tolerated(current: OperationAudit | None, state: EffectState) -> bool:
+    """Marks the operation unrecorded when a transition after dispatch was not written."""
+    if current is None or state in PRE_DISPATCH_TRANSITIONS:
+        return False
+    current.unrecorded = True
+    return True
+
+
+def principal_fingerprint(key: bytes, principal_id: str) -> str:
+    """A keyed fingerprint that links one requester's records without holding the id itself."""
+    tag = hmac_tag(key, canonical_bytes([PRINCIPAL_FINGERPRINT_LABEL, principal_id]))
+    return f"{PRINCIPAL_FINGERPRINT_PREFIX}{tag[:PRINCIPAL_FINGERPRINT_HEX]}"
+
+
+__all__ = [
+    "principal_fingerprint",
+    "AUDIT_UNAVAILABLE",
+    "AuditDecision",
+    "AuditEmitter",
+    "EventFields",
+    "AuditWriteFailed",
+    "FailureTally",
+    "OperationAudit",
+    "Outcome",
+    "RUNTIME_RUN_ID",
+    "RUN_END_EVENTS",
+    "RUN_IDENTITY_ATTRIBUTE",
+    "UNRECORDED_ATTRIBUTE",
+    "current_operation_id",
+]

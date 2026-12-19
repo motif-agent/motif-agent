@@ -17,8 +17,8 @@ python -m pytest test_support.py</code></pre>
 <p>For journaled tools, also test a call whose provider response is lost after dispatch. See <a href="#effects/recovery">Recover an uncertain effect</a>.</p>
 
 <h2 id="ci">Run an agent in CI</h2>
-<p><code>motif-agent run</code> runs one agent in the development configuration. <code>--app</code> names a function that returns <code>App.agent_app()</code>, such as <code>agent_app</code> in <code>support.py</code>.</p>
-<pre class="code" data-language="bash" tabindex="0"><code>motif-agent run --app support:agent_app --agent answer --fail-on-block</code></pre>
+<p><code>tystio-agent run</code> runs one agent in the development configuration. <code>--app</code> names a function that returns <code>App.agent_app()</code>, such as <code>agent_app</code> in <code>support.py</code>.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>tystio-agent run --app support:agent_app --agent answer --fail-on-block</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>decision: release
 reason: ok
 content: {"answer":"Refunds are accepted within 30 days."}
@@ -31,7 +31,7 @@ run_id: try-…</code></pre>
 <p>Pass keyword arguments as JSON with <code>--input '{"route": "local"}'</code>. <code>--json</code> reads <code>{agent, input}</code> from standard input and writes one JSON response.</p>
 
 <h2 id="replay">Record model calls and replay them</h2>
-<p>Record the calls of one run with real models and tools, then run it again from the recording without the network. <code>Recorder.wrap(adapter)</code> stores each request and response, and <code>Replayer.adapter()</code> answers the same requests from the store. Both come from <code>motif.agent.ext.replay.recording</code>.</p>
+<p>Record the calls of one run with real models and tools, then run it again from the recording without the network. <code>Recorder.wrap(adapter)</code> stores each request and response, and <code>Replayer.adapter()</code> answers the same requests from the store. Both come from <code>tystio.agent.ext.replay.recording</code>.</p>
 <div class="snip"><div class="snip-head"><span>record_replay.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%RECORD_REPLAY_CODE%%</code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code>python record_replay.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>live {&#x27;answer&#x27;: &#x27;refunds within 30 days&#x27;} calls 1
@@ -43,5 +43,5 @@ hits 1 misses 1</code></pre>
 <tr><th scope="row"><code>Recorder(vault, ledger, clock, *, label)</code></th><td>Records each call and adds a <code>RecordingEntry</code> with the response digest to <code>ledger</code>. A failed call is recorded with its exception type only; pass <code>redact=</code> to keep a redacted message. If storing fails after the call ran, the call still returns and <code>recorder.unrecorded</code> lists it.</td></tr>
 <tr><th scope="row"><code>Replayer(vault, *, reader="replay", fallback=None, ledger=None)</code></th><td>Matches a call by route, request bytes and how many identical requests came before it. With no match it raises <code>ReplayMiss</code>, or calls <code>fallback</code> and counts it in <code>live_calls</code>. A recorded failure raises <code>RecordedFailure</code>. With <code>ledger</code>, a response the ledger does not vouch for raises <code>RecordingUnvouched</code>. <code>hits</code> and <code>misses</code> count the matches.</td></tr>
 </tbody></table>
-<p><code>RecordingLedger()</code> keeps entries in memory. To keep them with the recordings, use <code>FileRecordingLedger(path, RecordingEntry)</code> from <code>motif.agent.ext.storage.ledger</code>. A recording holds request and response bodies, so store it where those may be kept.</p>
-<p><code>motif-agent run --replay DIR</code> and <code>motif-agent dev --replay DIR</code> serve every registered route from a directory recorded with the reader <code>replay</code>, without a ledger. The run fails if any call had no recording. A runtime that enforces information labels or approval refuses replay, because it would bypass them.</p>
+<p><code>RecordingLedger()</code> keeps entries in memory. To keep them with the recordings, use <code>FileRecordingLedger(path, RecordingEntry)</code> from <code>tystio.agent.ext.storage.ledger</code>. A recording holds request and response bodies, so store it where those may be kept.</p>
+<p><code>tystio-agent run --replay DIR</code> and <code>tystio-agent dev --replay DIR</code> serve every registered route from a directory recorded with the reader <code>replay</code>, without a ledger. The run fails if any call had no recording. A runtime that enforces information labels or approval refuses replay, because it would bypass them.</p>

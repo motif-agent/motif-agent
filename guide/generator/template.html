@@ -635,7 +635,7 @@ document.documentElement.lang = LANG;</script>
 <a class="skip" href="#main">본문으로 이동</a>
 <div class="shell">
 <aside class="sidebar" id="sidebar" aria-label="가이드 메뉴">
-  <a class="brand" href="#getting-started"><span><svg class="ico" viewBox="0 0 24 24" data-ico="spark"></svg></span>motif-agent</a>
+  <a class="brand" href="#getting-started"><span><svg class="ico" viewBox="0 0 24 24" data-ico="spark"></svg></span>tystio-agent</a>
   <nav class="navigation" aria-label="가이드 목차"><ul>%%NAV%%</ul></nav>
 </aside>
 <div class="scrim" id="scrim"></div>
@@ -650,7 +650,7 @@ document.documentElement.lang = LANG;</script>
   <div class="langmenu notranslate"><button class="iconbtn langbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Language / 언어" title="Language / 언어"><svg class="ico" viewBox="0 0 24 24" data-ico="globe"></svg></button><div class="langpop" role="menu" hidden><button type="button" role="menuitemradio" data-lang="ko">한국어</button><button type="button" role="menuitemradio" data-lang="en">English</button></div></div></div>
 </header>
 <main id="main" tabindex="-1">%%VIEWS%%</main>
-<footer class="site-foot"><span>Motif v0.4.0 개발자 가이드</span><nav aria-label="바닥글"><a href="#getting-started">시작하기</a><a href="#architecture">런타임</a><a href="#troubleshooting">문제 해결</a></nav></footer>
+<footer class="site-foot"><span>Tystio v0.4.0 개발자 가이드</span><nav aria-label="바닥글"><a href="#getting-started">시작하기</a><a href="#architecture">런타임</a><a href="#troubleshooting">문제 해결</a></nav></footer>
 <div class="fab-fixed"><button class="fab sm" id="topbtn" type="button" aria-label="맨 위로" hidden><svg class="ico" viewBox="0 0 24 24" data-ico="up"></svg></button><button class="fab" id="tocfab" type="button" aria-label="이 페이지 목차 열기" aria-expanded="false" aria-controls="tocpop"><svg class="ico" viewBox="0 0 24 24" data-ico="toc"></svg></button></div>
 <div class="tocpop" id="tocpop" hidden></div>
 </div>
@@ -938,7 +938,7 @@ function revealRoute(view, target) {
   if (el) { var d = el.closest("details"); if (d) d.open = true; el.scrollIntoView(); } else window.scrollTo(0, 0);
 }
 function route() {
-  var shell = window.motifDocs;
+  var shell = window.tystioDocs;
   var target = shell ? shell.parseRoute() : resolveRoute(), h = target.page;
   if (!document.getElementById("v-" + h)) return;
   localizeViews();

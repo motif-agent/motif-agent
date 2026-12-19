@@ -3,13 +3,13 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.blocks import document
-from motif.agent.blocks.document import MAX_PAGE_CHARS, MAX_PAGES
-from motif.agent.sdk import Runtime
-from motif.packs.xlsx import XlsxParser, parser, table
-from motif.packs.xlsx.parser import MEDIA_TYPES
-from motif.packs.xlsx.sheet import CellError
-from motif.packs.xlsx.table import Table
+from tystio.agent.blocks import document
+from tystio.agent.blocks.document import MAX_PAGE_CHARS, MAX_PAGES
+from tystio.agent.sdk import Runtime
+from tystio.packs.xlsx import XlsxParser, parser, table
+from tystio.packs.xlsx.parser import MEDIA_TYPES
+from tystio.packs.xlsx.sheet import CellError
+from tystio.packs.xlsx.table import Table
 from xlsx_support import MEDIA, cell, row, strings, workbook, worksheet
 
 REPORT = workbook(

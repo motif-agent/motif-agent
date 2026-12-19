@@ -7,11 +7,12 @@ from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from motif.agent.ext.audit.jsonl import JsonlAuditSink
-from motif.agent.ext.integrations.otel.bridge import OtelBridge
-from motif.agent.ext.integrations.otel.export import span_file_provider
-from motif.agent.kernel.audit import AuditEvent
-from motif.agent.sdk import (
+from multi_agent_support import Recorded, echo
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink
+from tystio.agent.ext.integrations.otel.bridge import OtelBridge
+from tystio.agent.ext.integrations.otel.export import span_file_provider
+from tystio.agent.kernel.audit import AuditEvent
+from tystio.agent.sdk import (
     Context,
     Diagnostic,
     ReleaseResult,
@@ -23,7 +24,6 @@ from motif.agent.sdk import (
     register,
     verifier,
 )
-from multi_agent_support import Recorded, echo
 
 DIMENSION = "tree.ok"
 SECRET = "secret customer detail"
@@ -114,7 +114,7 @@ class SpanHarness:
         return [
             s
             for s in self.exporter.get_finished_spans()
-            if run_id is None or (s.attributes or {}).get("motif.run_id") == run_id
+            if run_id is None or (s.attributes or {}).get("tystio.run_id") == run_id
         ]
 
     def named(self, prefix: str, run_id: str | None = None) -> list[ReadableSpan]:

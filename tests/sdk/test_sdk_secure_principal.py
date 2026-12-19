@@ -4,8 +4,8 @@ from typing import Any
 import pytest
 
 from app_support import TEST_PRINCIPAL, secure_kwargs
-from motif.agent import App
-from motif.agent.sdk import (
+from tystio.agent import App
+from tystio.agent.sdk import (
     AgentRegistry,
     Context,
     ExecutionRequest,
@@ -17,8 +17,8 @@ from motif.agent.sdk import (
     SecurityConfigurationError,
     Verdict,
 )
-from motif.agent.sdk.execution.frame import frame_of
-from motif.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.execution.frame import frame_of
+from tystio.agent.sdk.execution.runtime import services_of
 
 GROUNDED = "answer.grounded"
 
@@ -74,7 +74,7 @@ def test_the_fastapi_extension_needs_a_principal_function_in_the_secure_posture(
     tmp_path: Path,
 ) -> None:
     fastapi = pytest.importorskip("fastapi")
-    from motif.agent.ext.integrations.fastapi import install
+    from tystio.agent.ext.integrations.fastapi import install
 
     runtime = secure_app(tmp_path).runtime
     with pytest.raises(SecurityConfigurationError, match="install: the SECURE posture"):
@@ -86,7 +86,7 @@ def test_the_fastapi_extension_needs_a_principal_function_in_the_secure_posture(
 def test_an_output_gate_on_a_secure_runtime_checks_as_the_given_principal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("MOTIF_ENV", "production")
+    monkeypatch.setenv("TYSTIO_ENV", "production")
     app = App.secure(**secure_kwargs(tmp_path, required=frozenset({GROUNDED})))
 
     @app.check(GROUNDED)
@@ -119,11 +119,11 @@ async def test_a_new_policy_bundle_reverifies_instead_of_trusting_older_receipts
     from datetime import UTC, datetime, timedelta
 
     from app_support import BUNDLE_KEY
-    from motif.agent.ext.trust.authoring import seal
-    from motif.agent.kernel.policy.bundle import PolicyBundle, RiskTier
-    from motif.agent.kernel.policy.layers import PolicyLayer
-    from motif.agent.kernel.receipts import ReceiptState
-    from motif.agent.sdk.security.signing import HmacSigner
+    from tystio.agent.ext.trust.authoring import seal
+    from tystio.agent.kernel.policy.bundle import PolicyBundle, RiskTier
+    from tystio.agent.kernel.policy.layers import PolicyLayer
+    from tystio.agent.kernel.receipts import ReceiptState
+    from tystio.agent.sdk.security.signing import HmacSigner
 
     kwargs = secure_kwargs(tmp_path, required=frozenset({GROUNDED}))
     app = App.secure(**kwargs)

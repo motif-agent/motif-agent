@@ -7,12 +7,12 @@ from types import ModuleType
 import pytest
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
-from motif.agent.cli.commands import main
-from motif.agent.devtools.app import AgentApp
-from motif.agent.devtools.audit_spans import trace_audit_as_spans
-from motif.agent.devtools.span_trace import _mermaid_label, span_trace_mermaid
-from motif.agent.devtools.trace import RunTrace, build_trace, trace_run
-from motif.agent.sdk import AuditEvent, AuditEventType
+from tystio.agent.cli.commands import main
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.devtools.audit_spans import trace_audit_as_spans
+from tystio.agent.devtools.span_trace import _mermaid_label, span_trace_mermaid
+from tystio.agent.devtools.trace import RunTrace, build_trace, trace_run
+from tystio.agent.sdk import AuditEvent, AuditEventType
 
 MOMENT = datetime(2026, 1, 2, tzinfo=UTC)
 

@@ -3,7 +3,7 @@ from decimal import Decimal
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs.finance.loan import schedule
+from tystio.packs.finance.loan import schedule
 
 REPRODUCIBLE = settings(derandomize=True, database=None, deadline=None)
 PRINCIPALS = st.integers(min_value=1, max_value=10**12)

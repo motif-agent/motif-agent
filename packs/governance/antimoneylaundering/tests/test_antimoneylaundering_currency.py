@@ -4,10 +4,10 @@ from typing import Any
 
 import pytest
 
-from motif.agent.contracts import Money
-from motif.packs.antimoneylaundering import currency
-from motif.packs.antimoneylaundering._rules.y2026 import currency as rules
-from motif.packs.antimoneylaundering.currency import CashTransaction, Direction
+from tystio.agent.contracts import Money
+from tystio.packs.antimoneylaundering import currency
+from tystio.packs.antimoneylaundering._rules.y2026 import currency as rules
+from tystio.packs.antimoneylaundering.currency import CashTransaction, Direction
 
 
 def cash(customer: str, day: str, direction: str, amount: str) -> dict[str, Any]:

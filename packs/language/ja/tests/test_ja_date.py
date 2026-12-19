@@ -2,9 +2,9 @@ from datetime import date
 
 import pytest
 
-from motif.agent.blocks import date as dates
-from motif.agent.sdk.testing import running
-from motif.packs import ja
+from tystio.agent.blocks import date as dates
+from tystio.agent.sdk.testing import running
+from tystio.packs import ja
 
 TODAY = date(2026, 12, 10)
 

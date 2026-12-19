@@ -1,6 +1,6 @@
 import pytest
 
-from motif.packs.kr import phone
+from tystio.packs.kr import phone
 
 
 @pytest.mark.parametrize(

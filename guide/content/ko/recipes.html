@@ -23,8 +23,8 @@ import sqlite3
 from collections.abc import Mapping
 from typing import Any
 
-from motif.agent.blocks import json_value
-from motif.agent.blocks.repository import (
+from tystio.agent.blocks import json_value
+from tystio.agent.blocks.repository import (
     Document,
     ModelProvider,
     ModelRequest,
@@ -61,9 +61,9 @@ llm = ModelProvider("llm", offline_llm)</code></pre>
 <h2 id="grounded-rag">Grounded RAG</h2>
 <p><strong>문제.</strong> 문서로 답하려면 검색하고, 결과를 합치고, 컨텍스트를 예산에 맞추고, 주장마다 원문 인용을 다는 답을 요청하고, 인용이 맞지 않으면 다시 묻고, 모델이 본 컨텍스트를 그대로 송출 근거로 넘겨야 합니다. 한 단계라도 빠지면 근거 없는 답이 나가거나 검증기가 대조할 것이 없습니다.</p>
 <p><strong>쓸 때</strong>: 지식 기반, FAQ, 규정 질의응답, 여러 문서에 걸친 질의응답. <strong>쓰지 않을 때</strong>: 자유로운 요약이나 작성(<code>generate</code>), 답이 데이터베이스의 숫자일 때(<code>safe_sql</code>).</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.generate import CitationVerifier
-from motif.agent.recipes.grounded_rag import answer_from_sources
-from motif.agent.sdk import Context, ReleaseResult, Runtime, agent
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.blocks.generate import CitationVerifier
+from tystio.agent.recipes.grounded_rag import answer_from_sources
+from tystio.agent.sdk import Context, ReleaseResult, Runtime, agent
 
 
 @agent(requires=["answer.cited"])
@@ -95,8 +95,8 @@ block failed:answer.cited None</code></pre>
 <p><strong>실패.</strong> 실패하거나 시간을 넘긴 소스는 <code>failures</code>에 남고 나머지로 답합니다(<code>require_all=True</code>면 예외). 모든 소스가 실패하면 <code>SearchFailed</code>입니다. 등록되지 않은 경로는 <code>MediationDenied</code>로 올라가며 실패한 소스로 취급하지 않습니다. 계속 잘못 인용하는 모델은 <code>attempts</code> 뒤 <code>AnswerInvalid</code>를 냅니다. 취소는 삼키지 않습니다.</p>
 <p><strong>검증.</strong> <code>CitationVerifier("answer.cited")</code>가 송출된 근거에 대해 모든 인용을 결정적으로 확인합니다. 근거를 벗어난 내용이 없는지 모델이 판정해야 하면 <code>GroundingVerifier(dimension, judge, field="text")</code>를 더하세요. 어떤 차원을 요구할지는 애플리케이션 정책이 정합니다.</p>
 <p><strong>일부 재사용(수준 2).</strong></p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.recipes.grounded_rag import answer_from_documents
-from motif.agent.recipes.hybrid_search import hybrid_search
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.recipes.grounded_rag import answer_from_documents
+from tystio.agent.recipes.hybrid_search import hybrid_search
 
 
 async def main() -&gt; None:
@@ -110,12 +110,12 @@ async def main() -&gt; None:
 asyncio.run(main())</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>['shipping'] ()</code></pre>
 <h2 id="hybrid-search">Hybrid Search</h2>
-<p><code>hybrid_search(ctx, query, sources, *, limit=5, candidates=None, weights=None, reranker=None, minimum_score=None, timeout=None, require_all=False)</code>는 모든 소스를 동시에 검색하고, 소스마다 <code>candidates</code>개(기본 <code>4 * limit</code>)를 받아 상호 순위 융합(RRF)으로 합치며(소스가 하나면 원래 순서와 점수를 유지), 재순위 모델이 있으면 다시 정렬해 <code>SearchResults(documents, failures)</code>를 돌려줍니다. 인자는 어떤 소스에 묻기 전에 모두 검사하고, 잘못된 인자는 <code>ValueError</code>를 냅니다. 소스 호출이 시간을 넘기거나, 형식이 잘못된 응답을 돌려주거나, <code>motif.agent</code> 밖에서 정의한 오류(<code>KeyError</code>, <code>ConnectionError</code> 같은 내장 오류 포함)를 내면 그 소스는 실패로 보고 <code>failures</code>에 남기며, 나머지 소스로 계속 답합니다. 모든 소스가 실패하면 <code>SearchFailed</code>를 냅니다. 재순위 모델 호출이 같은 식으로 실패하면 융합 순서를 쓰고 <code>failures</code>에 남깁니다. motif 자체 오류(중재, 정책, 런타임)는 그대로 올라가며, 재순위 모델이 받을 수 없는 후보(본문 32,768자 초과 또는 식별자 256자 초과)도 재순위 모델을 부르기 전에 <code>ValueError</code>를 냅니다. <code>require_all=True</code>이면 첫 실패를 그대로 냅니다. 블록 주석 <code>search=complete|partial</code>로 추적에서 품질이 떨어진 검색을 볼 수 있습니다.</p>
+<p><code>hybrid_search(ctx, query, sources, *, limit=5, candidates=None, weights=None, reranker=None, minimum_score=None, timeout=None, require_all=False)</code>는 모든 소스를 동시에 검색하고, 소스마다 <code>candidates</code>개(기본 <code>4 * limit</code>)를 받아 상호 순위 융합(RRF)으로 합치며(소스가 하나면 원래 순서와 점수를 유지), 재순위 모델이 있으면 다시 정렬해 <code>SearchResults(documents, failures)</code>를 돌려줍니다. 인자는 어떤 소스에 묻기 전에 모두 검사하고, 잘못된 인자는 <code>ValueError</code>를 냅니다. 소스 호출이 시간을 넘기거나, 형식이 잘못된 응답을 돌려주거나, <code>tystio.agent</code> 밖에서 정의한 오류(<code>KeyError</code>, <code>ConnectionError</code> 같은 내장 오류 포함)를 내면 그 소스는 실패로 보고 <code>failures</code>에 남기며, 나머지 소스로 계속 답합니다. 모든 소스가 실패하면 <code>SearchFailed</code>를 냅니다. 재순위 모델 호출이 같은 식으로 실패하면 융합 순서를 쓰고 <code>failures</code>에 남깁니다. tystio 자체 오류(중재, 정책, 런타임)는 그대로 올라가며, 재순위 모델이 받을 수 없는 후보(본문 32,768자 초과 또는 식별자 256자 초과)도 재순위 모델을 부르기 전에 <code>ValueError</code>를 냅니다. <code>require_all=True</code>이면 첫 실패를 그대로 냅니다. 블록 주석 <code>search=complete|partial</code>로 추적에서 품질이 떨어진 검색을 볼 수 있습니다.</p>
 <h2 id="extraction">Document Extraction</h2>
 <p><strong>문제.</strong> 긴 문서에서 항목을 읽으려면 문서를 나누고, 모델을 넘치게 하지 않으면서 조각마다 병렬로 추출하고, 각 값을 페이지와 위치로 되돌리고, 겹치는 조각의 중복을 없애고, 빠지거나 서로 다른 값을 알아채야 합니다. 원문으로 되짚을 수 없는 값은 송출하면 안 됩니다.</p>
 <p><strong>쓸 때</strong>: 청구서, 계약서, 서식, 보고서, 메일 본문. <strong>쓰지 않을 때</strong>: 문서 전체 분류(<code>classify</code>), 자유 형식 요약.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier
-from motif.agent.recipes.document_extraction import extract_document
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.blocks.extract import EntityType, SpanInSourceVerifier
+from tystio.agent.recipes.document_extraction import extract_document
 
 INVOICE = EntityType("invoice", "invoice number", patterns=[r"INV-\d{4}"])
 TOTAL = EntityType("total", "amount due", patterns=[r"\d[\d,]*\.\d{2} USD"])
@@ -156,10 +156,10 @@ missing: ['due'] conflicting: ['total']</code></pre>
 <p><strong>문제.</strong> 대화는 여러 턴에 걸쳐 필수 값을 모아야 합니다. 메시지마다 값을 찾고, 변환하고(날짜, 전화번호), 이전 값을 유지하고, 정정을 받아들이고, 아직 없는 것만 묻고, 사용자가 말한 두 값 중 하나를 몰래 고르지 않아야 합니다.</p>
 <pre class="code" data-language="python" tabindex="0"><code>from datetime import date, timedelta
 
-from motif.agent.blocks.clarify import Slot
-from motif.agent.blocks import date as dates
-from motif.agent.blocks.state import DialogueState
-from motif.agent.recipes.slot_filling import fill_slots
+from tystio.agent.blocks.clarify import Slot
+from tystio.agent.blocks import date as dates
+from tystio.agent.blocks.state import DialogueState
+from tystio.agent.recipes.slot_filling import fill_slots
 
 FIELDS = [
     EntityType("phone", "mobile number", patterns=[r"01\d-\d{3,4}-\d{4}"]),
@@ -193,14 +193,14 @@ asyncio.run(main())</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>False ('Which number can we call?',) {}
 True () {'phone': '010-1234-5678', 'visit': '2026-12-01'}</code></pre>
 <p><strong>흐름.</strong> 메시지에 <code>extract</code> → 슬롯마다 값 하나(서로 다른 값 두 개면 미해결 <code>conflicting_values</code>) → 슬롯별 선택적 reader(<code>None</code>을 돌려주면 미해결 <code>unreadable</code>) → <code>state.track</code> → 미해결 슬롯을 먼저 묻는 <code>clarify</code>.</p>
-<p><strong>날짜 규칙.</strong> 예제의 <code>relative_day</code>는 두 단어만 압니다. 한국어 날짜 표현 전체는 <code>ko</code> 팩의 <code>ko.date.resolve</code>를 <code>rules</code>로 넘기면 됩니다(<code>pip install 'motif-agent[ko]'</code>).</p>
+<p><strong>날짜 규칙.</strong> 예제의 <code>relative_day</code>는 두 단어만 압니다. 한국어 날짜 표현 전체는 <code>ko</code> 팩의 <code>ko.date.resolve</code>를 <code>rules</code>로 넘기면 됩니다(<code>pip install 'tystio-agent[ko]'</code>).</p>
 <p><strong>입력과 기본값.</strong> <code>fields</code>(<code>EntityType</code>), <code>required</code>(물을 질문을 담은 <code>clarify</code>의 <code>Slot</code>), 패턴으로 충분하면 <code>model=None</code>, <code>readers=None</code>(슬롯별 비동기 <code>(ctx, text) -&gt; JSON 값 또는 None</code>), 턴마다 질문 <code>limit=1</code>개, <code>attempts=2</code>.</p>
 <p><strong>결과.</strong> <code>SlotTurn</code>: <code>state</code>(다음 턴에 넘길 상태), <code>updated</code>, <code>unresolved</code>(슬롯 → 이유), <code>clarification</code>, <code>questions</code>, <code>complete</code>, <code>slots</code>.</p>
 <h2 id="sql">Safe Text-to-SQL</h2>
 <p><strong>문제.</strong> 질문은 모델을 거쳐야만 SQL이 되므로, SQL은 실행 전에 정책으로 검사하고, 실행하는 곳에서 다시 검사하고, 행 수를 제한하고, 송출 때 정책을 검증할 수 있도록 SQL과 함께 내보내야 합니다.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.repository import SqlProvider, SqlQuery
-from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
-from motif.agent.recipes.safe_sql import ask_database
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.blocks.repository import SqlProvider, SqlQuery
+from tystio.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
+from tystio.agent.recipes.safe_sql import ask_database
 
 POLICY = SqlPolicy(
     frozenset({"orders"}),
@@ -250,9 +250,9 @@ database.close()</code></pre>
 <p><strong>검증.</strong> <code>SqlPolicyVerifier(dimension, POLICY)</code>가 송출된 SQL을 다시 검사합니다. 합계는 <code>calculate</code>로 계산하고 <code>CalculationVerifier</code>를 더하세요.</p>
 <h2 id="tool-execution">Controlled Tool Execution</h2>
 <p><strong>문제.</strong> 부작용이 있는 도구는 실행 전에 검사하고, 같은 효과 id로는 한 번만 실행하고, 결과를 알 수 없으면 그대로 알리고, 에이전트나 모델이 보기 전에 출력을 검사해야 합니다.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.guardrail import GuardrailDecision, PatternCheck
-from motif.agent.recipes.tool_execution import run_tool
-from motif.agent.sdk import register
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.blocks.guardrail import GuardrailDecision, PatternCheck
+from tystio.agent.recipes.tool_execution import run_tool
+from tystio.agent.sdk import register
 
 
 @register("payments", "refund", key_scope="explicit")
@@ -289,7 +289,7 @@ not_run None [{'check': 'large-amount', 'reason': 'needs_approval', 'stage': 'to
 <h2 id="summarization">Document Summarization</h2>
 <p><code>summarize_document(ctx, source, *, model, maximum_length=None, document_id=&quot;document&quot;, chunk_size=4000, overlap=0, group_size=8, concurrency=4, attempts=2)</code>는 조각마다 요약하고(<code>concurrency</code>로 제한), 부분 요약을 순서대로 <code>group_size</code>개씩 합치기를 하나가 남을 때까지 되풀이합니다. <code>maximum_length</code>는 마지막 단계에 적용됩니다. <code>Summary</code>에는 <code>text</code>, <code>parts</code>, <code>sources</code>(조각), <code>rounds</code>, <code>value</code>, <code>evidence</code>가 있습니다. 요약은 자유 텍스트이므로 조각을 근거로 <code>GroundingVerifier(dimension, judge, field="text")</code>를 권합니다. 호출 수는 조각마다 한 번에 부분 요약 <code>group_size</code>개마다 약 한 번을 더한 값입니다.</p>
 <h2 id="comparison">Document Comparison</h2>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.recipes.document_comparison import compare_documents
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.recipes.document_comparison import compare_documents
 
 RATE = EntityType("rate", "interest rate", patterns=[r"\d+(?:\.\d+)?%"])
 TERM = EntityType("term", "loan term", patterns=[r"\d+ months"])
@@ -312,8 +312,8 @@ term same ('12 months',) ('12 months',)</code></pre>
 <pre class="code" data-language="python" tabindex="0"><code>import json
 from collections.abc import Sequence
 
-from motif.agent.recipes.iterative_refinement import revise_until_released
-from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationResult, verifier
+from tystio.agent.recipes.iterative_refinement import revise_until_released
+from tystio.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationResult, verifier
 
 
 @verifier("reply.short", uses_evidence=False)
@@ -345,7 +345,7 @@ asyncio.run(main())</code></pre>
 <p><code>revise_until_released(ctx, draft, *, evidence=(), attempts=3)</code>는 초안마다 <code>ctx.release</code>를 부릅니다. <code>revise</code> 결정(정책이 수정 가능하다고 둔 차원의 실패 중 검증기가 <code>revisable=False</code>로 표시하지 않은 것. <code>GuardrailVerifier</code>는 <code>block</code>을 그렇게 표시함)일 때만 진단을 넘겨 다시 작성하고, <code>release</code>, <code>block</code>, <code>abstain</code>, <code>human_review</code>는 곧바로 끝냅니다. 마지막 시도는 그 결정을 그대로 돌려줍니다. 송출 결정을 두고 반복하는 일이므로 <code>ctx.release</code>를 부르는 유일한 레시피입니다. 무엇이 필요하고 무엇이 수정 가능한지는 여전히 정책이 정합니다.</p>
 <h2 id="reconcile">Data Reconciliation (<code>reconcile</code> 블록)</h2>
 <p>두 레코드 집합을 맞춰 보는 일은 결정적이고 모델이 없으므로 레시피가 아니라 표준 블록입니다.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.reconcile import ReconciliationVerifier, reconcile
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.blocks.reconcile import ReconciliationVerifier, reconcile
 
 LEDGER = [{"id": 1, "amount": "19.99"}, {"id": 2, "amount": "5.00"}, {"id": 3, "amount": "7.50"}]
 BANK = [{"id": 1, "amount": 19.99}, {"id": 2, "amount": "5.01"}, {"id": 4, "amount": "1.00"}]

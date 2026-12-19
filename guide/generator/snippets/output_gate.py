@@ -1,7 +1,7 @@
 import asyncio
 import json
 
-from motif.agent.sdk import OutputGate, Verdict, VerificationResult, verifier
+from tystio.agent.sdk import OutputGate, Verdict, VerificationResult, verifier
 
 
 @verifier("answer.present")

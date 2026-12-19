@@ -3,11 +3,11 @@ from typing import Any
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks import tool
-from motif.agent.blocks.calculate import calculate
-from motif.agent.blocks.tool import MAX_DISPATCH_DEPTH, ToolDispatchInvalid
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import Context, agent, block, register
+from tystio.agent.blocks import tool
+from tystio.agent.blocks.calculate import calculate
+from tystio.agent.blocks.tool import MAX_DISPATCH_DEPTH, ToolDispatchInvalid
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import Context, agent, block, register
 
 forecasts: list[tuple[str, str]] = []
 

@@ -5,12 +5,12 @@ from typing import Any
 import pytest
 
 from block_fakes import running, scripted
-from motif.agent.blocks.document import ParsedDocument, ParsedPage
-from motif.agent.blocks.extract import EntityType, ExtractionInvalid, SpanInSourceVerifier
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.repository.search import Document
-from motif.agent.recipes.document_extraction import FieldValue, extract_document
-from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, agent
+from tystio.agent.blocks.document import ParsedDocument, ParsedPage
+from tystio.agent.blocks.extract import EntityType, ExtractionInvalid, SpanInSourceVerifier
+from tystio.agent.blocks.repository.model import ModelProvider, ModelRequest
+from tystio.agent.blocks.repository.search import Document
+from tystio.agent.recipes.document_extraction import FieldValue, extract_document
+from tystio.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, agent
 
 INVOICE = EntityType("invoice", "invoice number", patterns=(r"INV-\d{4}",))
 TOTAL = EntityType("total", "amount due", patterns=(r"\d[\d,]*\.\d{2} USD",))

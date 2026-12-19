@@ -20,7 +20,7 @@ body:
     id: alternatives
     attributes:
       label: Alternatives
-      description: What you tried instead, including doing it in a pack or outside Motif.
+      description: What you tried instead, including doing it in a pack or outside Tystio.
   - type: checkboxes
     id: scope
     attributes:

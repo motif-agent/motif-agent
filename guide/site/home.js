@@ -57,7 +57,7 @@
         pending.push([marker, original.textContent]);
       }
       docs.append(fragment);
-      window.motifDocs.init(docs);
+      window.tystioDocs.init(docs);
       for (const [marker, text] of pending) {
         const script = document.createElement("script");
         script.textContent = text;
@@ -209,7 +209,7 @@
 
   function renderPreferences() {
     root.lang = home.lang = language;
-    document.title = tr("Motif — Runtime for Python agents", "Motif — Python 에이전트 런타임");
+    document.title = tr("Tystio — Runtime for Python agents", "Tystio — Python 에이전트 런타임");
     for (const [node, en] of translations) node.textContent = tr(en, node.dataset.ko);
     for (const [node, en] of labels) node.setAttribute("aria-label", tr(en, node.dataset.koLabel));
     const label = tr("한국어로 전환", "Switch to English");

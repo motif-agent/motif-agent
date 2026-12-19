@@ -6,10 +6,10 @@ from urllib.parse import parse_qs
 import httpx2
 import pytest
 
-from motif.agent import App
-from motif.agent.sdk import AuditEvent, Context, SdkError, node_spec_of
-from motif.packs import kosis
-from motif.packs.kosis import data, response, table, transport
+from tystio.agent import App
+from tystio.agent.sdk import AuditEvent, Context, SdkError, node_spec_of
+from tystio.packs import kosis
+from tystio.packs.kosis import data, response, table, transport
 
 KEY = "test-kosis-key-0123456789="
 POPULATION = "DT_1B040A3"

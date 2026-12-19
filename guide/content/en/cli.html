@@ -1,4 +1,4 @@
-<p class="lead">The <code>motif-agent</code> command runs an agent once, checks a runtime's protections, shows a recorded run and lists installed packs. It is installed with the package.</p>
+<p class="lead">The <code>tystio-agent</code> command runs an agent once, checks a runtime's protections, shows a recorded run and lists installed packs. It is installed with the package.</p>
 
 <h2 id="commands">Commands</h2>
 <table><thead><tr><th scope="col">Command</th><th scope="col">What it does</th><th scope="col">Needs</th></tr></thead><tbody>
@@ -7,16 +7,16 @@
 <tr><th scope="row"><code>trace</code></th><td>Shows one run as a tree, Mermaid or JSON from a span file or an audit log.</td><td>A span file or audit log</td></tr>
 <tr><th scope="row"><code>manifest</code></th><td>Writes the app's agents, routes and checks as JSON.</td><td><code>--app</code>, <code>viewer</code> extra</td></tr>
 <tr><th scope="row"><code>dev</code></th><td>Serves the viewer on a loopback address with a button that runs agents.</td><td><code>--app</code>, <code>viewer</code> extra</td></tr>
-<tr><th scope="row"><code>pack list</code></th><td>Lists packs from their <code>motif.packs</code> entry points.</td><td>Nothing</td></tr>
+<tr><th scope="row"><code>pack list</code></th><td>Lists packs from their <code>tystio.packs</code> entry points.</td><td>Nothing</td></tr>
 </tbody></table>
-<p>Every command that takes <code>--app</code> loads the app through <code>motif-viewer</code>. Without it the command exits with 2 and names the extra to install.</p>
-<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[viewer]==0.4.0&quot;</code></pre>
-<p>Run <code>motif-agent --version</code> to print the installed version. Import <code>AgentApp</code> from <code>motif.agent.app</code> to annotate the factory.</p>
+<p>Every command that takes <code>--app</code> loads the app through <code>tystio-viewer</code>. Without it the command exits with 2 and names the extra to install.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;tystio-agent[viewer]==0.4.0&quot;</code></pre>
+<p>Run <code>tystio-agent --version</code> to print the installed version. Import <code>AgentApp</code> from <code>tystio.agent.app</code> to annotate the factory.</p>
 
 <h2 id="app">Point a command at an app</h2>
 <p><code>--app</code> takes <code>module:function</code>. The module is imported from the current directory, and the function is called with no arguments. It must return an <code>AgentApp</code>, which <code>App.agent_app()</code> builds. Save this as <code>support.py</code>; the examples below use it.</p>
-<div class="snip"><div class="snip-head"><span>support.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
-from motif.agent.sdk import Context, ReleaseResult
+<div class="snip"><div class="snip-head"><span>support.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.app import App
+from tystio.agent.sdk import Context, ReleaseResult
 
 
 def agent_app():
@@ -33,13 +33,13 @@ def agent_app():
     return app.agent_app()</code></pre></div>
 <p>A reference that is not <code>module:function</code>, a module that cannot be imported, or a function that returns something other than an <code>AgentApp</code> is reported on standard error with the path of the failing code.</p>
 
-<h2 id="run">motif-agent run</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>motif-agent run --app support:agent_app --agent answer --input &#x27;{&quot;text&quot;: &quot;Returns within 30 days.&quot;}&#x27; --run-id r1</code></pre>
+<h2 id="run">tystio-agent run</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>tystio-agent run --app support:agent_app --agent answer --input &#x27;{&quot;text&quot;: &quot;Returns within 30 days.&quot;}&#x27; --run-id r1</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>decision: release
 reason: ok
 content: {&quot;answer&quot;:&quot;Returns within 30 days.&quot;}
 run_id: r1
-view the run: motif-agent trace --audit audit.jsonl --run r1</code></pre>
+view the run: tystio-agent trace --audit audit.jsonl --run r1</code></pre>
 <table><thead><tr><th scope="col">Option</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>--agent NAME</code></th><td>Registered agent to run. Required without <code>--json</code> and refused with it.</td></tr>
 <tr><th scope="row"><code>--input JSON</code></th><td>Keyword arguments as a JSON object. Defaults to <code>{}</code>. Refused with <code>--json</code>.</td></tr>
@@ -53,12 +53,12 @@ view the run: motif-agent trace --audit audit.jsonl --run r1</code></pre>
 reason: failed:answer.present
 diagnostic: answer.present_failed
 run_id: r2
-view the run: motif-agent trace --audit audit.jsonl --run r2
+view the run: tystio-agent trace --audit audit.jsonl --run r2
 cli/run.py: run: answer (run r2): the release decision is block</code></pre>
 
-<h2 id="check">motif-agent check</h2>
+<h2 id="check">tystio-agent check</h2>
 <p><code>check</code> reads <code>runtime.security_report()</code> and prints every protection that is disabled or not declared. Use it at startup or in CI to stop a development runtime from reaching production.</p>
-<pre class="code" data-language="bash" tabindex="0"><code>motif-agent check --app support:agent_app --posture secure --live</code></pre>
+<pre class="code" data-language="bash" tabindex="0"><code>tystio-agent check --app support:agent_app --posture secure --live</code></pre>
 <table><thead><tr><th scope="col">Option</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><code>--posture secure</code></th><td>Require the secure posture: exits with 4 when the runtime is in development posture or a protection is weakened.</td></tr>
 <tr><th scope="row"><code>--forbid-development</code></th><td>Exit with 4 when the posture is development, without asking for every SECURE protection.</td></tr>
@@ -68,8 +68,8 @@ cli/run.py: run: answer (run r2): the release decision is block</code></pre>
 </tbody></table>
 <p>Without <code>--live</code>, a passing <code>--posture secure</code> check notes that only the declared configuration was checked. The <a href="#production/lifecycle">production guide</a> shows where to run it.</p>
 
-<h2 id="trace">motif-agent trace</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>motif-agent trace --audit audit.jsonl --run r1 --format tree</code></pre>
+<h2 id="trace">tystio-agent trace</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>tystio-agent trace --audit audit.jsonl --run r1 --format tree</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>run r1 [OK]
 `-- agent.invoke support.agent_app.&lt;locals&gt;.answer [OK]
       * release.decided: decision=release reason_code=ok required_dimensions=answer.present
@@ -81,15 +81,15 @@ cli/run.py: run: answer (run r2): the release decision is block</code></pre>
 <tr><th scope="row"><code>--execution N|IDENTITY</code></th><td>Which execution to show when the same run ID ran more than once: its number in the listed order or its run identity.</td></tr>
 <tr><th scope="row"><code>--format json|mermaid|tree</code></th><td>Output format. Defaults to <code>json</code>.</td></tr>
 </tbody></table>
-<p>Without <code>--spans</code> and <code>--audit</code> the command uses the first file that exists among <code>./spans.jsonl</code>, <code>.motif/spans.jsonl</code>, <code>./audit.jsonl</code> and <code>.motif/audit.jsonl</code>. <a href="#audit/cli">Inspect an execution locally</a> explains what each node means.</p>
+<p>Without <code>--spans</code> and <code>--audit</code> the command uses the first file that exists among <code>./spans.jsonl</code>, <code>.tystio/spans.jsonl</code>, <code>./audit.jsonl</code> and <code>.tystio/audit.jsonl</code>. <a href="#audit/cli">Inspect an execution locally</a> explains what each node means.</p>
 
-<h2 id="manifest">motif-agent manifest and dev</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>motif-agent manifest --app support:agent_app -o manifest.json
-motif-agent dev --app support:agent_app --port 8000</code></pre>
+<h2 id="manifest">tystio-agent manifest and dev</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>tystio-agent manifest --app support:agent_app -o manifest.json
+tystio-agent dev --app support:agent_app --port 8000</code></pre>
 <p><code>manifest</code> writes JSON to standard output unless <code>-o FILE</code> is given. <code>dev</code> binds <code>127.0.0.1:8000</code> by default; <code>--port 0</code> picks a free port. <code>--host</code> accepts only a loopback address, and <code>--allow-host NAME</code> adds a host name the page accepts in the <code>Host</code> header. <code>--replay DIR</code> replays every run from a recording, and <code>--timeout SECONDS</code> (default 300) limits one run.</p>
 
-<h2 id="pack">motif-agent pack list</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>motif-agent pack list --load</code></pre>
+<h2 id="pack">tystio-agent pack list</h2>
+<pre class="code" data-language="bash" tabindex="0"><code>tystio-agent pack list --load</code></pre>
 <p>Without <code>--load</code> the command reads entry points and imports nothing. With <code>--load</code> it imports each pack and checks that the entry point names a <code>Pack</code> of that name. A pack whose extra is not installed is listed with <code>NEEDS EXTRA</code>; a pack that fails to load is listed with <code>FAIL</code> and makes the command exit with 1. <code>--format json</code> writes the same records as JSON. Two installed distributions that declare the same pack name are both listed with <code>FAIL</code> and the command exits with 1, with or without <code>--load</code>, because tool ids, policies and audit records name a pack only by its name.</p>
 
 <h2 id="exit">Exit codes</h2>

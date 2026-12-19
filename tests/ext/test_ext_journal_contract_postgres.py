@@ -8,9 +8,9 @@ from journal_contract import JournalContract, JournalHarness
 
 psycopg = pytest.importorskip("psycopg")
 
-from motif.agent.ext.storage.postgres import PostgresEffectJournal, create_schema  # noqa: E402
+from tystio.agent.ext.storage.postgres import PostgresEffectJournal, create_schema  # noqa: E402
 
-DSN_VARIABLE = "MOTIF_TEST_POSTGRES_DSN"
+DSN_VARIABLE = "TYSTIO_TEST_POSTGRES_DSN"
 LIVE_DSN = os.environ.get(DSN_VARIABLE, "")
 LONG_LEASE_SECONDS = 600.0
 
@@ -19,7 +19,7 @@ pytestmark = pytest.mark.skipif(not LIVE_DSN, reason=f"{DSN_VARIABLE} is not set
 
 @pytest.fixture
 def dsn() -> Iterator[str]:
-    schema = f"motif_{uuid.uuid4().hex[:12]}"
+    schema = f"tystio_{uuid.uuid4().hex[:12]}"
     with psycopg.connect(LIVE_DSN, autocommit=True) as admin:
         admin.execute(f"CREATE SCHEMA {schema}")
     scoped = psycopg.conninfo.make_conninfo(LIVE_DSN, options=f"-csearch_path={schema}")

@@ -5,8 +5,8 @@ from urllib.parse import parse_qs, quote
 import httpx2
 import pytest
 
-import motif.agent.bridge.transport as bridge
-from motif.agent.bridge.transport import CredentialTransport, ResponseTooLarge, UpstreamError
+import tystio.agent.bridge.transport as bridge
+from tystio.agent.bridge.transport import CredentialTransport, ResponseTooLarge, UpstreamError
 
 KEY = "test-key-0123456789"
 URL = "https://api.example.test/v1/items?page=2"

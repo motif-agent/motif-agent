@@ -25,8 +25,8 @@ CHECKERS = (
 RULE_TABLE_HEADER = "| 코드 | 대상 | 실패 조건 |"
 RUFF_HEADING = "### 14.2 ruff (`pyproject.toml`)"
 RUFF_SCOPES = {
-    "core": "src/motif/agent/module.py",
-    "pack": "packs/group/name/src/motif/packs/name/module.py",
+    "core": "src/tystio/agent/module.py",
+    "pack": "packs/group/name/src/tystio/packs/name/module.py",
     "tests": "tests/module.py",
     "pack tests": "packs/group/name/tests/module.py",
     "scripts": "scripts/module.py",
@@ -172,5 +172,5 @@ def test_the_ruff_section_names_the_core_files_that_may_print() -> None:
     line = next(
         line for line in section(RUFF_HEADING).splitlines() if line.startswith(PRINTING_FILES)
     )
-    named = sorted(f"src/motif/agent/{path}" for path in re.findall(r"`([^`]+\.py)`", line))
+    named = sorted(f"src/tystio/agent/{path}" for path in re.findall(r"`([^`]+\.py)`", line))
     assert named == core_files_excusing("T20")

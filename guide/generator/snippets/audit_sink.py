@@ -1,8 +1,8 @@
 import asyncio
 from collections import Counter
 
-from motif.agent.app import App
-from motif.agent.sdk import AuditEvent, Context, ReleaseResult
+from tystio.agent.app import App
+from tystio.agent.sdk import AuditEvent, Context, ReleaseResult
 
 
 class CountingSink:

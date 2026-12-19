@@ -3,9 +3,9 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from typing import Any, cast
 
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.kernel.digest import snapshot_of
-from motif.agent.sdk import AuditEvent, AuditEventType, Context, Runtime, VerificationResult
+from tystio.agent.blocks.repository.model import ModelProvider, ModelRequest
+from tystio.agent.kernel.digest import snapshot_of
+from tystio.agent.sdk import AuditEvent, AuditEventType, Context, Runtime, VerificationResult
 
 
 @dataclass

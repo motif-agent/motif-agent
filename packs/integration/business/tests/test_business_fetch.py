@@ -6,10 +6,10 @@ from urllib.parse import parse_qs
 import httpx2
 import pytest
 
-from motif.agent import App
-from motif.agent.sdk import AuditEvent, Context, SdkError, node_spec_of, strict_json
-from motif.packs import business
-from motif.packs.business import authenticity, response, status, transport
+from tystio.agent import App
+from tystio.agent.sdk import AuditEvent, Context, SdkError, node_spec_of, strict_json
+from tystio.packs import business
+from tystio.packs.business import authenticity, response, status, transport
 
 KEY = "test+business/key=="
 ACTIVE = "1234567891"

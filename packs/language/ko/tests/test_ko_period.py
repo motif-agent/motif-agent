@@ -1,6 +1,6 @@
 import pytest
 
-from motif.packs.ko import period
+from tystio.packs.ko import period
 
 
 @pytest.mark.parametrize(

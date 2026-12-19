@@ -4,9 +4,9 @@ from typing import Any
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks import state as states
-from motif.agent.blocks.state import DialogueState
-from motif.agent.blocks.state.service import next_state
+from tystio.agent.blocks import state as states
+from tystio.agent.blocks.state import DialogueState
+from tystio.agent.blocks.state.service import next_state
 
 
 def test_dialogue_state_owns_a_json_copy_of_its_slots() -> None:

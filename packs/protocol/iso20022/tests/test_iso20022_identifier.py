@@ -1,7 +1,7 @@
 import pytest
 
-from motif.agent.contracts import Validation
-from motif.packs.iso20022.identifier import bic, iban, lei
+from tystio.agent.contracts import Validation
+from tystio.packs.iso20022.identifier import bic, iban, lei
 
 
 @pytest.mark.parametrize(

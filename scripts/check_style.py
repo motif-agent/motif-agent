@@ -9,9 +9,17 @@ import tokenize
 from collections.abc import Iterator
 from pathlib import Path
 
-from workspace import ROOT, Rule, motif_relative, motif_roots, pack_code, pack_projects, rule_table
+from workspace import (
+    ROOT,
+    Rule,
+    pack_code,
+    pack_projects,
+    rule_table,
+    tystio_relative,
+    tystio_roots,
+)
 
-SOURCE = ROOT / "src" / "motif"
+SOURCE = ROOT / "src" / "tystio"
 TOOL_DESCRIPTIONS = "_tools.py"
 CLOCK_READS = frozenset({"now", "today", "utcnow"})
 CLOCK_CLASSES = frozenset({"date", "datetime"})
@@ -82,9 +90,9 @@ def message_of(node: ast.expr) -> str | None:
 
 def module_paths() -> frozenset[str]:
     found = {
-        path.relative_to(motif).as_posix()
-        for motif in motif_roots(ROOT, SOURCE)
-        for path in motif.rglob("*.py")
+        path.relative_to(tystio).as_posix()
+        for tystio in tystio_roots(ROOT, SOURCE)
+        for path in tystio.rglob("*.py")
     }
     return frozenset(found | {path.removeprefix("agent/") for path in found})
 
@@ -128,7 +136,7 @@ def message_problems(path: Path, known: frozenset[str]) -> Iterator[str]:
 
 
 def own_path_problems(path: Path) -> Iterator[str]:
-    own = motif_relative(path.resolve(), ROOT)
+    own = tystio_relative(path.resolve(), ROOT)
     if own is None:
         return
     prefix = f"{own.removeprefix('agent/')}: "
@@ -180,7 +188,7 @@ def path_literal_problems(path: Path, known: frozenset[str]) -> Iterator[str]:
 
 
 def exports_problems(path: Path) -> Iterator[str]:
-    own = motif_relative(path.resolve(), ROOT)
+    own = tystio_relative(path.resolve(), ROOT)
     if own is None or path.name.startswith("_"):
         return
     parts = own.split("/")
@@ -208,14 +216,14 @@ def token_problems(path: Path) -> Iterator[str]:
 
 
 def refusal_reasons(root: Path) -> frozenset[str]:
-    owner = root / "src" / "motif" / REASONS_OWNER
+    owner = root / "src" / "tystio" / REASONS_OWNER
     if not owner.exists():
         return frozenset()
     return frozenset(REASON_MEMBER.findall(owner.read_text(encoding="utf-8")))
 
 
 def reason_problems(path: Path, reasons: frozenset[str]) -> Iterator[str]:
-    if motif_relative(path, ROOT, SOURCE) == REASONS_OWNER:
+    if tystio_relative(path, ROOT, SOURCE) == REASONS_OWNER:
         return
     tree = ast.parse(path.read_text(encoding="utf-8"))
     lines = sorted(
@@ -257,14 +265,14 @@ def reads_json(node: ast.AST) -> bool:
 
 
 def json_problems(path: Path) -> Iterator[str]:
-    if motif_relative(path, ROOT, SOURCE) == JSON_OWNER:
+    if tystio_relative(path, ROOT, SOURCE) == JSON_OWNER:
         return
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if reads_json(node):
             line = getattr(node, "lineno", 0)
             yield (
                 f"{relative(path)}:{line}: read JSON with strict_json or exact_json "
-                "from motif.agent.kernel.digest"
+                "from tystio.agent.kernel.digest"
             )
 
 
@@ -319,7 +327,7 @@ def reads_clock(call: ast.Call, names: tuple[set[str], set[str], set[str], set[s
 
 
 def id_problems(path: Path) -> Iterator[str]:
-    if motif_relative(path, ROOT, SOURCE) == ID_OWNER:
+    if tystio_relative(path, ROOT, SOURCE) == ID_OWNER:
         return
     tree = ast.parse(path.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
@@ -334,7 +342,7 @@ def id_problems(path: Path) -> Iterator[str]:
 
 
 def clock_problems(path: Path) -> Iterator[str]:
-    if motif_relative(path, ROOT, SOURCE) in CLOCK_OWNERS:
+    if tystio_relative(path, ROOT, SOURCE) in CLOCK_OWNERS:
         return
     tree = ast.parse(path.read_text(encoding="utf-8"))
     names = clock_names(tree)

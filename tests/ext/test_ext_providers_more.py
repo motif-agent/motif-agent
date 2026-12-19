@@ -6,12 +6,12 @@ from typing import Any
 import pytest
 from openai import AsyncOpenAI
 
-from motif.agent.ext.integrations.providers.openai import (
+from tystio.agent.ext.integrations.providers.openai import (
     openai_client,
     openai_completion,
     openai_embedding,
 )
-from motif.agent.sdk.errors import install_hint
+from tystio.agent.sdk.errors import install_hint
 
 
 @dataclass
@@ -44,7 +44,9 @@ def chat(content: str | None, usage: Any = None) -> Any:
 
 
 def test_install_hint_names_the_extra() -> None:
-    assert install_hint("x") == "install the optional dependency with: pip install 'motif-agent[x]'"
+    assert (
+        install_hint("x") == "install the optional dependency with: pip install 'tystio-agent[x]'"
+    )
 
 
 @pytest.mark.parametrize(

@@ -9,20 +9,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from motif.agent.blocks.clarify import Slot
-from motif.agent.blocks.extract import EntityType
-from motif.agent.blocks.generate import CitationVerifier
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest, chat_model
-from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
-from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
-from motif.agent.blocks.sql import SqlPolicy
-from motif.agent.blocks.sql.policy import violations
-from motif.agent.blocks.state import DialogueState
-from motif.agent.recipes.document_extraction import extract_document
-from motif.agent.recipes.grounded_rag import answer_from_sources
-from motif.agent.recipes.safe_sql import ask_database
-from motif.agent.recipes.slot_filling import fill_slots
-from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, agent
+from tystio.agent.blocks.clarify import Slot
+from tystio.agent.blocks.extract import EntityType
+from tystio.agent.blocks.generate import CitationVerifier
+from tystio.agent.blocks.repository.model import ModelProvider, ModelRequest, chat_model
+from tystio.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
+from tystio.agent.blocks.repository.sql import SqlProvider, SqlQuery
+from tystio.agent.blocks.sql import SqlPolicy
+from tystio.agent.blocks.sql.policy import violations
+from tystio.agent.blocks.state import DialogueState
+from tystio.agent.recipes.document_extraction import extract_document
+from tystio.agent.recipes.grounded_rag import answer_from_sources
+from tystio.agent.recipes.safe_sql import ask_database
+from tystio.agent.recipes.slot_filling import fill_slots
+from tystio.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, agent
 
 WORD = re.compile(r"\w+")
 CORPUS = (

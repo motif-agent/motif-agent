@@ -14,13 +14,13 @@ import psycopg
 import pytest
 
 from forking_support import FORKING, in_forked_child
-from motif.agent._internal.runtime.effects.managed import ManagedEffect
-from motif.agent.ext.storage import postgres as effects_postgres
-from motif.agent.ext.storage.postgres import SCHEMA_SQL, PostgresEffectJournal, create_schema
-from motif.agent.kernel.effects.errors import IllegalTransition, JournalUnavailable
-from motif.agent.kernel.effects.state import EffectState, RecoveryMode
-from motif.agent.kernel.operation import OperationKind
-from motif.agent.ports.journal import EffectMeta
+from tystio.agent._internal.runtime.effects.managed import ManagedEffect
+from tystio.agent.ext.storage import postgres as effects_postgres
+from tystio.agent.ext.storage.postgres import SCHEMA_SQL, PostgresEffectJournal, create_schema
+from tystio.agent.kernel.effects.errors import IllegalTransition, JournalUnavailable
+from tystio.agent.kernel.effects.state import EffectState, RecoveryMode
+from tystio.agent.kernel.operation import OperationKind
+from tystio.agent.ports.journal import EffectMeta
 
 META = EffectMeta((OperationKind.TOOL_CALL, "crm", "update"), "d" * 64, RecoveryMode.IDEMPOTENT_KEY)
 S = EffectState

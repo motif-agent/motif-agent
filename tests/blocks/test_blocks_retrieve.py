@@ -4,14 +4,14 @@ from typing import Any, cast
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks.repository.search import (
+from tystio.agent.blocks.repository.search import (
     Document,
     SearchProvider,
     SearchRequest,
     SearchResponseInvalid,
 )
-from motif.agent.blocks.retrieve import retrieve
-from motif.agent.kernel.operation import MediationDenied
+from tystio.agent.blocks.retrieve import retrieve
+from tystio.agent.kernel.operation import MediationDenied
 
 FOUND = [
     {"id": "d1", "text": "alpha", "score": 0.9, "metadata": {"page": 1}},

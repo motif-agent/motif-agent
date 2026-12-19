@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from motif.agent.ext.replay.guard import FileReplayGuard, ReplayStateInvalid
-from motif.agent.ext.replay.recording import (
+from tystio.agent.ext.replay.guard import FileReplayGuard, ReplayStateInvalid
+from tystio.agent.ext.replay.recording import (
     FileRecordVault,
     RecordedFailure,
     Recorder,
@@ -22,11 +22,11 @@ from motif.agent.ext.replay.recording import (
     VaultAccessDenied,
     VaultCapacityExceeded,
 )
-from motif.agent.ext.storage.state_log import FileStateLog
-from motif.agent.kernel.digest import digest_of_bytes
-from motif.agent.kernel.operation import Operation, OperationKind
-from motif.agent.kernel.principal import AdmitRefusal, PrincipalContext, PrincipalRef
-from motif.agent.ports.state_log import StateMode
+from tystio.agent.ext.storage.state_log import FileStateLog
+from tystio.agent.kernel.digest import digest_of_bytes
+from tystio.agent.kernel.operation import Operation, OperationKind
+from tystio.agent.kernel.principal import AdmitRefusal, PrincipalContext, PrincipalRef
+from tystio.agent.ports.state_log import StateMode
 
 T0 = datetime(2026, 5, 1, tzinfo=UTC)
 READERS = frozenset({"replay", "auditor"})

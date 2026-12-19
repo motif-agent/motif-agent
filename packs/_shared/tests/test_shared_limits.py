@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from motif.packs._shared import limits
+from tystio.packs._shared import limits
 
 
 def test_a_value_is_read_up_to_its_limit() -> None:

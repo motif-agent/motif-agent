@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.app import (
+from tystio.agent.app import (
     Ed25519Signer,
     Ed25519Verifier,
     FileEffectJournal,
@@ -19,11 +19,11 @@ from motif.agent.app import (
     generate_private_key,
     seal,
 )
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.kernel.principal import PrincipalContext
-from motif.agent.sdk import Context, Runtime, agent, block, register
-from motif.agent.sdk.execution.development import declared_registry
-from motif.agent.sdk.security.config import SecurityConfig
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.kernel.principal import PrincipalContext
+from tystio.agent.sdk import Context, Runtime, agent, block, register
+from tystio.agent.sdk.execution.development import declared_registry
+from tystio.agent.sdk.security.config import SecurityConfig
 
 REFUND = Permission("payments", "refund")
 SERVICE = PrincipalRef("service", "api")

@@ -1,9 +1,9 @@
-# Settings for the repository tools only: the pack ships in motif-packs.
+# Settings for the repository tools only: the pack ships in tystio-packs.
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "--strict-markers"
 
-[tool.motif]
+[tool.tystio]
 shared = true

@@ -3,8 +3,8 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.sdk import json_value
-from motif.packs.kosis import data, response, table
+from tystio.agent.sdk import json_value
+from tystio.packs.kosis import data, response, table
 
 POPULATION = "DT_1B040A3"
 

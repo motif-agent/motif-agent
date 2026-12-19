@@ -28,7 +28,7 @@ second call refused: effect already recorded</code></pre>
 <ol>
 <li>기존 효과 ID를 찾고 최초 호출의 경로와 페이로드를 유지합니다.</li>
 <li><code>failed</code> 효과는 <code>ctx.retry</code>로 재시도할 수 있습니다. <code>unknown</code> 상태라면 프로바이더가 실제로 멱등 키로 중복을 제거하고 호출 기한이 지난 경우에만 재시도할 수 있습니다.</li>
-<li><code>status_lookup</code> 효과가 <code>unknown</code>이면 <code>await runtime.reconcile_effect(effect_id, lookup, operator=...)</code>가 <code>lookup(effect_id)</code>를 부릅니다. <code>lookup</code>은 프로바이더에 물어 <code>LookupResult</code>(<code>motif.agent.kernel.effects.state</code>)를 돌려주는 비동기 함수입니다. <code>applied</code>는 <code>confirmed</code>로, <code>not_applied</code>는 호출 기한이 지난 뒤에만 <code>failed</code>로, <code>uncertain</code>은 <code>human_review</code>로 기록합니다. <code>lookup</code>이 예외를 내거나 다른 값을 돌려주면 효과는 <code>unknown</code>으로 남습니다. 이 호출은 운영자 이름으로 감사 기록에 남습니다.</li>
+<li><code>status_lookup</code> 효과가 <code>unknown</code>이면 <code>await runtime.reconcile_effect(effect_id, lookup, operator=...)</code>가 <code>lookup(effect_id)</code>를 부릅니다. <code>lookup</code>은 프로바이더에 물어 <code>LookupResult</code>(<code>tystio.agent.kernel.effects.state</code>)를 돌려주는 비동기 함수입니다. <code>applied</code>는 <code>confirmed</code>로, <code>not_applied</code>는 호출 기한이 지난 뒤에만 <code>failed</code>로, <code>uncertain</code>은 <code>human_review</code>로 기록합니다. <code>lookup</code>이 예외를 내거나 다른 값을 돌려주면 효과는 <code>unknown</code>으로 남습니다. 이 호출은 운영자 이름으로 감사 기록에 남습니다.</li>
 <li>안전하게 재시도할 수 없는 효과는 프로바이더에서 확인한 뒤 <code>runtime.resolve_effect</code>로 판정 결과를 기록합니다. 호출 기한이 지나기 전에는 <code>failed</code>로 판정할 수 없습니다.</li>
 </ol>
 <p>수동 확정은 결정만 기록하고 외부 작업을 수행하지 않습니다. 이 API는 운영자 권한 검사 뒤에 두세요. 저널만으로 임의의 외부 호출을 정확히 한 번 실행하도록 보장할 수는 없습니다. <a href="#production/storage">워커 구성에 맞는 저널</a>을 선택하세요.</p>

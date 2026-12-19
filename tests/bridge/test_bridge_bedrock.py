@@ -12,16 +12,16 @@ from botocore.exceptions import ClientError  # type: ignore[import-untyped]
 from botocore.httpsession import URLLib3Session  # type: ignore[import-untyped]
 
 from bridge_fakes import Inspections, Wiretap, running
-from motif.agent.bridge.bedrock_boto import (
+from tystio.agent.bridge.bedrock_boto import (
     MediatedBoto,
     _described,
     _region_origins,
     _ReplayedBody,
     _session_send_of,
 )
-from motif.agent.bridge.contract import HTTP_ACTION, RequestRefused, ResponseTooLarge
-from motif.agent.bridge.ruleset import Endpoint, Ruleset
-from motif.agent.kernel.operation import OperationKind
+from tystio.agent.bridge.contract import HTTP_ACTION, RequestRefused, ResponseTooLarge
+from tystio.agent.bridge.ruleset import Endpoint, Ruleset
+from tystio.agent.kernel.operation import OperationKind
 
 HOST = "bedrock-runtime.us-east-1.amazonaws.com"
 ORIGINS = (f"https://{HOST}",)

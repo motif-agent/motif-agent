@@ -6,11 +6,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import motif.agent
-import motif.viewer
-from motif.agent.devtools.app import AgentApp
-from motif.agent.devtools.manifest import build_manifest
-from motif.viewer.page import viewer_html
+import tystio.agent
+import tystio.viewer
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.devtools.manifest import build_manifest
+from tystio.viewer.page import viewer_html
 from workspace import ROOT, pyproject
 
 BROWSER = ROOT / "examples" / "browser"
@@ -68,8 +68,8 @@ def built_files(name: str) -> dict[str, str]:
         "app_src.json": json.dumps(
             {app_file.name: app_file.read_text(encoding="utf-8")}, ensure_ascii=False
         ),
-        "motif_src.json": json.dumps(
-            package_sources(motif.agent, motif.viewer), ensure_ascii=False
+        "tystio_src.json": json.dumps(
+            package_sources(tystio.agent, tystio.viewer), ensure_ascii=False
         ),
         "manifest.json": json.dumps(example_manifest(name, version), ensure_ascii=False),
     }

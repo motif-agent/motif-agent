@@ -5,7 +5,7 @@
 
 ## Problem
 
-도구와 에이전트의 파이썬 시그니처에서 모델에게 보낼 JSON Schema를 만들고, 모델이 만든 JSON 인자를 그 타입으로 바꿔야 합니다. 코어의 필수 의존성은 `motif-viewer` 하나이고, 금액은 `Decimal`로 정확히 받아야 합니다.
+도구와 에이전트의 파이썬 시그니처에서 모델에게 보낼 JSON Schema를 만들고, 모델이 만든 JSON 인자를 그 타입으로 바꿔야 합니다. 코어의 필수 의존성은 `tystio-viewer` 하나이고, 금액은 `Decimal`로 정확히 받아야 합니다.
 
 ## Existing Solutions
 
@@ -19,7 +19,7 @@
 
 ## Decision
 
-`src/motif/agent/sdk/schema.py`(약 270줄)가 지원하는 타입(`bool`, `int`, `float`, `str`, `date`, `Decimal`, `Literal`, `Enum`, `list`, `tuple[X, ...]`, `dict[str, X]`, 유니온, 데이터클래스)만 스키마와 변환기로 컴파일합니다. 그 밖의 타입은 `TypeError`입니다. 유니온은 맞는 첫 타입을 고릅니다.
+`src/tystio/agent/sdk/schema.py`(약 270줄)가 지원하는 타입(`bool`, `int`, `float`, `str`, `date`, `Decimal`, `Literal`, `Enum`, `list`, `tuple[X, ...]`, `dict[str, X]`, 유니온, 데이터클래스)만 스키마와 변환기로 컴파일합니다. 그 밖의 타입은 `TypeError`입니다. 유니온은 맞는 첫 타입을 고릅니다.
 
 ## Complexity Cost
 

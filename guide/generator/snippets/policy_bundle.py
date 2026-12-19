@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from motif.agent.app import (
+from tystio.agent.app import (
     Ed25519Signer,
     Permission,
     PolicyBundle,
@@ -8,7 +8,7 @@ from motif.agent.app import (
     encode_bundle,
     seal,
 )
-from motif.agent.sdk import MODEL_ACTION
+from tystio.agent.sdk import MODEL_ACTION
 
 
 def sign_policy(policy_signer: Ed25519Signer, version: int) -> bytes:

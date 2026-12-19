@@ -4,8 +4,8 @@ from collections.abc import Sequence
 import pytest
 
 from block_fakes import EventLog
-from motif.agent.recipes.iterative_refinement import revise_until_released
-from motif.agent.sdk import (
+from tystio.agent.recipes.iterative_refinement import revise_until_released
+from tystio.agent.sdk import (
     Diagnostic,
     ReleaseDecision,
     Runtime,

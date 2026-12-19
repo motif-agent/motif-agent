@@ -7,14 +7,14 @@ from typing import Any
 import pytest
 
 from forking_support import FORKING
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.kernel.effects.errors import IllegalTransition, JournalUnavailable
-from motif.agent.kernel.effects.ids import STABLE_RUN_MARK, EffectIds, call_run_key
-from motif.agent.kernel.effects.state import EffectState, RecoveryMode
-from motif.agent.kernel.operation import OperationKind
-from motif.agent.ports.journal import EffectJournal, EffectMeta
-from motif.agent.sdk import (
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.ext.storage.journal import FileEffectJournal
+from tystio.agent.kernel.effects.errors import IllegalTransition, JournalUnavailable
+from tystio.agent.kernel.effects.ids import STABLE_RUN_MARK, EffectIds, call_run_key
+from tystio.agent.kernel.effects.state import EffectState, RecoveryMode
+from tystio.agent.kernel.operation import OperationKind
+from tystio.agent.ports.journal import EffectJournal, EffectMeta
+from tystio.agent.sdk import (
     Context,
     EffectIdConflict,
     EffectKeyRequired,
@@ -27,11 +27,11 @@ from motif.agent.sdk import (
     SecurityConfigurationError,
     register,
 )
-from motif.agent.sdk.agents.tool_keys import key_digest
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.execution.frame import frame_of
-from motif.agent.sdk.execution.limits import DEFAULT_LIMITS, RuntimeLimits
-from motif.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.agents.tool_keys import key_digest
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution.frame import frame_of
+from tystio.agent.sdk.execution.limits import DEFAULT_LIMITS, RuntimeLimits
+from tystio.agent.sdk.execution.runtime import services_of
 from waiting import park, run_ready_tasks
 
 charged: list[str] = []
@@ -211,7 +211,7 @@ def test_invalid_key_and_scope_combinations_are_refused(key: Any, scope: Any) ->
 
 
 def test_key_options_do_not_apply_to_nodes() -> None:
-    from motif.agent.sdk import block
+    from tystio.agent.sdk import block
 
     with pytest.raises(SdkError, match="key and key_scope"):
 
@@ -615,7 +615,7 @@ def test_a_forked_child_cannot_reuse_the_parents_memory_journal() -> None:
 
 
 async def test_bridge_effect_ids_follow_the_run_identity_on_a_memory_journal() -> None:
-    from motif.agent.bridge.tools import mediated_function
+    from tystio.agent.bridge.tools import mediated_function
 
     rt = runtime()
     for _ in range(2):

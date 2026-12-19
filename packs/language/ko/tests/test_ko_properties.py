@@ -1,7 +1,7 @@
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs.ko import number
+from tystio.packs.ko import number
 
 REPRODUCIBLE = settings(derandomize=True, database=None, deadline=None)
 WHOLE = st.integers(min_value=0, max_value=10**15)

@@ -5,34 +5,34 @@ from typing import Any
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks.classify import Label, classify
-from motif.agent.blocks.document import (
+from tystio.agent.blocks.classify import Label, classify
+from tystio.agent.blocks.document import (
     ParsedPage,
     ParseRequest,
     ParseResponseInvalid,
     ParserProvider,
 )
-from motif.agent.blocks.repository.master import (
+from tystio.agent.blocks.repository.master import (
     MasterProvider,
     MasterQuery,
     MasterRecord,
     MasterResponseInvalid,
 )
-from motif.agent.blocks.repository.model import (
+from tystio.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
     ModelResponseInvalid,
     embedding_model,
 )
-from motif.agent.blocks.repository.provider import ResponseInvalid
-from motif.agent.blocks.repository.search import (
+from tystio.agent.blocks.repository.provider import ResponseInvalid
+from tystio.agent.blocks.repository.search import (
     Document,
     SearchProvider,
     SearchRequest,
     SearchResponseInvalid,
 )
-from motif.agent.blocks.repository.sql import Rows, SqlProvider, SqlQuery, SqlResponseInvalid
-from motif.agent.blocks.rerank import RerankProvider, RerankRequest, RerankResponseInvalid
+from tystio.agent.blocks.repository.sql import Rows, SqlProvider, SqlQuery, SqlResponseInvalid
+from tystio.agent.blocks.rerank import RerankProvider, RerankRequest, RerankResponseInvalid
 
 type Answer = Callable[[Any], Awaitable[Any]]
 

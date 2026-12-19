@@ -3,10 +3,10 @@ from typing import Any
 import httpx2
 import pytest
 
-from motif.agent.bridge.contract import RequestRefused
-from motif.agent.bridge.proxy import model_proxy
-from motif.agent.bridge.transport import MediatedHttp
-from motif.agent.sdk import Runtime
+from tystio.agent.bridge.contract import RequestRefused
+from tystio.agent.bridge.proxy import model_proxy
+from tystio.agent.bridge.transport import MediatedHttp
+from tystio.agent.sdk import Runtime
 
 ANTHROPIC = "https://api.anthropic.com"
 

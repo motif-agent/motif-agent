@@ -3,10 +3,10 @@ from pathlib import Path
 from typing import Any
 
 from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwargs, security_for
-from motif.agent import App
-from motif.agent.kernel.digest import Snapshot
-from motif.agent.kernel.permission_value import Permission
-from motif.agent.sdk import (
+from tystio.agent import App
+from tystio.agent.kernel.digest import Snapshot
+from tystio.agent.kernel.permission_value import Permission
+from tystio.agent.sdk import (
     MODEL_ACTION,
     Context,
     OperationKind,
@@ -19,7 +19,7 @@ from motif.agent.sdk import (
     register,
     verifier,
 )
-from motif.agent.sdk.execution.development import declared_registry
+from tystio.agent.sdk.execution.development import declared_registry
 
 RELEASE = ReleaseDecision.RELEASE
 CITED = frozenset({"answer.cited"})

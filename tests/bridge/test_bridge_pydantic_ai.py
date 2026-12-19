@@ -9,11 +9,11 @@ from pydantic_ai.models.test import TestModel
 
 from block_fakes import EventLog, running
 from bridge_fakes import Upstream
-from motif.agent.bridge.pydantic_ai import openai_provider, pydantic_tools
-from motif.agent.bridge.transport import MediatedHttp
-from motif.agent.kernel.audit import AuditEventType
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import SdkError, register
+from tystio.agent.bridge.pydantic_ai import openai_provider, pydantic_tools
+from tystio.agent.bridge.transport import MediatedHttp
+from tystio.agent.kernel.audit import AuditEventType
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import SdkError, register
 
 API = "https://api.openai.com"
 CALL = {"to": "a@example.com", "subject": "hi"}

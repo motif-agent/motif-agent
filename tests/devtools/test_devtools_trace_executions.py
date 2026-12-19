@@ -8,20 +8,20 @@ from typing import Any
 import pytest
 
 from app_support import Recorded
-from motif.agent import App
-from motif.agent.cli.commands import main
-from motif.agent.devtools.audit_spans import audit_span_trace, trace_audit_as_spans
-from motif.agent.devtools.span_trace import SpanNode, span_trace_tree, trace_spans
-from motif.agent.devtools.trace import (
+from otel_support import record_both
+from tystio.agent import App
+from tystio.agent.cli.commands import main
+from tystio.agent.devtools.audit_spans import audit_span_trace, trace_audit_as_spans
+from tystio.agent.devtools.span_trace import SpanNode, span_trace_tree, trace_spans
+from tystio.agent.devtools.trace import (
     ExecutionAmbiguous,
     ExecutionNotFound,
     run_executions,
     trace_run,
 )
-from motif.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
-from motif.agent.kernel.audit import AuditEvent, AuditEventType
-from motif.agent.sdk import Context, ReleaseResult
-from otel_support import record_both
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType
+from tystio.agent.sdk import Context, ReleaseResult
 
 RUN_IDENTITY = "run_identity"
 

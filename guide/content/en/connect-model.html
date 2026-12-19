@@ -1,30 +1,30 @@
-<p class="lead">Replace the local function with a hosted model. Motif routes the provider’s own SDK client through a registered provider, so the call is mediated and audited like any other.</p>
+<p class="lead">Replace the local function with a hosted model. Tystio routes the provider’s own SDK client through a registered provider, so the call is mediated and audited like any other.</p>
 
 <h2 id="install">Install the SDK extra</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[anthropic]==0.4.0&quot;
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;tystio-agent[anthropic]==0.4.0&quot;
 export ANTHROPIC_API_KEY=...</code></pre>
-<p>The extra installs the vendor SDK. Motif never reads the key: the SDK picks it up from its usual environment variable, as it would without Motif.</p>
+<p>The extra installs the vendor SDK. Tystio never reads the key: the SDK picks it up from its usual environment variable, as it would without Tystio.</p>
 
 <h2 id="anthropic">Call Claude from an agent</h2>
 <div class="snip"><div class="snip-head"><span>anthropic_agent.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%ANTHROPIC_AGENT_CODE%%</code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code>python anthropic_agent.py</code></pre>
-<pre class="code" data-language="txt" tabindex="0"><code>[motif] development posture: not a production protection level
-[motif] run &lt;run id&gt;
+<pre class="code" data-language="txt" tabindex="0"><code>[tystio] development posture: not a production protection level
+[tystio] run &lt;run id&gt;
 decision: release
 reason: ok
 value: "A refund policy explains when and how customers can get their money back."
-trace: motif-agent trace --audit .motif/audit.jsonl --run &lt;run id&gt;
+trace: tystio-agent trace --audit .tystio/audit.jsonl --run &lt;run id&gt;
 release A refund policy explains when and how customers can get their money back.</code></pre>
-<p>The model’s wording differs between runs. The first line is the development posture banner on standard error. The lines from <code>[motif] run</code> to <code>trace:</code> are the run summary <code>App.development</code> prints, ending with the command that shows this run’s trace; the last line is the script’s own <code>print</code>. Pass <code>banner=False, summary=False</code> to <code>App.development</code> to print only that line.</p>
+<p>The model’s wording differs between runs. The first line is the development posture banner on standard error. The lines from <code>[tystio] run</code> to <code>trace:</code> are the run summary <code>App.development</code> prints, ending with the command that shows this run’s trace; the last line is the script’s own <code>print</code>. Pass <code>banner=False, summary=False</code> to <code>App.development</code> to print only that line.</p>
 <table><thead><tr><th scope="col">Code</th><th scope="col">What happens</th></tr></thead><tbody>
 <tr><th scope="row"><code>app.provider("anthropic", origins=[…], kind="model")</code></th><td>Registers the provider and the only upstream origin it may reach. <code>kind="model"</code> records its calls as model calls in the audit log.</td></tr>
 <tr><th scope="row"><code>anthropic_client(ctx)</code></th><td>Returns an <code>AsyncAnthropic</code> client whose HTTP requests go through the run’s mediated transport. Build it inside the agent, from the current <code>ctx</code>.</td></tr>
 <tr><th scope="row"><code>ctx.release(message.content[0].text)</code></th><td>Submits the model’s text to the release gate, which runs the <code>answer.present</code> check.</td></tr>
 </tbody></table>
-<p>A request to any origin not listed in <code>origins</code> is refused with <code>RequestRefused</code> before it leaves the process. A client created with <code>AsyncAnthropic()</code> directly is not mediated: Motif sees only calls made through the client the bridge returns.</p>
+<p>A request to any origin not listed in <code>origins</code> is refused with <code>RequestRefused</code> before it leaves the process. A client created with <code>AsyncAnthropic()</code> directly is not mediated: Tystio sees only calls made through the client the bridge returns.</p>
 
 <h2 id="openai">Use OpenAI or a compatible server</h2>
-<p>Install <code>motif-agent[openai]</code> and set <code>OPENAI_API_KEY</code>. Pass <code>http.client(ctx, name)</code> to the SDK’s own client. The same pattern works for Azure OpenAI, vLLM or Groq: allow the origin of their <code>base_url</code>.</p>
+<p>Install <code>tystio-agent[openai]</code> and set <code>OPENAI_API_KEY</code>. Pass <code>http.client(ctx, name)</code> to the SDK’s own client. The same pattern works for Azure OpenAI, vLLM or Groq: allow the origin of their <code>base_url</code>.</p>
 <div class="snip"><div class="snip-head"><span>openai_agent.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%OPENAI_AGENT_CODE%%</code></pre></div>
 
 <h2 id="other">Other providers and frameworks</h2>

@@ -4,7 +4,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from docx_support import WORD, document, numbering, style, styles
-from motif.packs.docx import body, table, text
+from tystio.packs.docx import body, table, text
 
 FUZZ = settings(max_examples=150, derandomize=True, database=None, deadline=None)
 TIME_LIMIT_SECONDS = 5

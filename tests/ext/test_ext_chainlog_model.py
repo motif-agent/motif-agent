@@ -7,9 +7,9 @@ from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, invariant, precondition, rule
 
 from hypothesis_support import run_machine
-from motif.agent.ext.storage.anchor import FileHeadAnchor
-from motif.agent.ext.storage.errors import AnchorCorrupt
-from motif.agent.ext.storage.state_log import FileStateLog, StateLogCorrupt, StateLogFailed
+from tystio.agent.ext.storage.anchor import FileHeadAnchor
+from tystio.agent.ext.storage.errors import AnchorCorrupt
+from tystio.agent.ext.storage.state_log import FileStateLog, StateLogCorrupt, StateLogFailed
 
 KEY = b"k" * 32
 RECORDS = st.dictionaries(st.text(max_size=4), st.integers() | st.text(max_size=6), max_size=3)

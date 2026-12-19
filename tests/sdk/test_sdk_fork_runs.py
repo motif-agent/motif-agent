@@ -2,8 +2,8 @@ import asyncio
 from typing import Any
 
 from forking_support import FORKING, in_forked_child
-from motif.agent.kernel.effects.errors import JournalUnavailable
-from motif.agent.sdk import MODEL_ACTION, OperationKind, Runtime, register
+from tystio.agent.kernel.effects.errors import JournalUnavailable
+from tystio.agent.sdk import MODEL_ACTION, OperationKind, Runtime, register
 
 pytestmark = FORKING
 

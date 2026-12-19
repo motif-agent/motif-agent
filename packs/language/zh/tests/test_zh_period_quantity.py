@@ -1,8 +1,8 @@
 import pytest
 
-from motif.agent.contracts import ParsedNumber, ParsedQuantity
-from motif.agent.sdk import json_value
-from motif.packs.zh import number, pack, period, quantity
+from tystio.agent.contracts import ParsedNumber, ParsedQuantity
+from tystio.agent.sdk import json_value
+from tystio.packs.zh import number, pack, period, quantity
 
 
 @pytest.mark.parametrize(
@@ -149,7 +149,7 @@ def test_the_pack_declares_its_canonical_tools() -> None:
 
 
 async def test_the_tools_return_json_ready_values() -> None:
-    from motif.packs.zh import _tools
+    from tystio.packs.zh import _tools
 
     assert (await _tools.parse_number("三亿"))["value"] == "300000000"
     assert [item["value"] for item in await _tools.extract_numbers("150万元")] == ["1500000"]

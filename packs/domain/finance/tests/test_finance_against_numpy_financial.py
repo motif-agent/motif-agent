@@ -6,8 +6,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs.finance.loan import schedule
-from motif.packs.finance.valuation import irr, npv
+from tystio.packs.finance.loan import schedule
+from tystio.packs.finance.valuation import irr, npv
 
 npf = pytest.importorskip("numpy_financial")
 

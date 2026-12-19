@@ -3,12 +3,12 @@ from typing import Any
 import pytest
 
 from block_fakes import codes, plain, running, scripted, verified
-from motif.agent.blocks import sql
-from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.blocks.sql import SqlInvalid, SqlPolicy, SqlPolicyVerifier
-from motif.agent.blocks.sql.policy import violations
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import Verdict
+from tystio.agent.blocks import sql
+from tystio.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
+from tystio.agent.blocks.sql import SqlInvalid, SqlPolicy, SqlPolicyVerifier
+from tystio.agent.blocks.sql.policy import violations
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import Verdict
 
 POLICY = SqlPolicy(
     frozenset({"orders", "customers", "sales.items"}),

@@ -12,66 +12,66 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from hypothesis_support import examples
-from motif.agent._surface import EXTENSION, PUBLIC
-from motif.agent.kernel.signing import HmacVerifier, SignatureVerifier, Signer
-from motif.agent.sdk import SdkError, register
-from motif.agent.sdk.security.signing import HmacSigner
+from tystio.agent._surface import EXTENSION, PUBLIC
+from tystio.agent.kernel.signing import HmacVerifier, SignatureVerifier, Signer
+from tystio.agent.sdk import SdkError, register
+from tystio.agent.sdk.security.signing import HmacSigner
 
 BLANK = st.text(alphabet=" \t\n\u3000", max_size=3)
 FILLED = "x"
 SAMPLE_TIME = datetime(2026, 1, 1, tzinfo=UTC)
 SAMPLE_DEPTH = 3
 BLANK_ALLOWED = {
-    ("motif.agent.ext.storage.postgres.PostgresEffectJournal", "dsn"): (
+    ("tystio.agent.ext.storage.postgres.PostgresEffectJournal", "dsn"): (
         "an empty DSN connects with libpq's PG* environment defaults"
     ),
-    ("motif.agent.kernel.receipts.Receipt", "tag"): "an unsigned receipt has no tag yet",
+    ("tystio.agent.kernel.receipts.Receipt", "tag"): "an unsigned receipt has no tag yet",
     (
-        "motif.agent.kernel.receipts.SealedReceiptSet",
+        "tystio.agent.kernel.receipts.SealedReceiptSet",
         "tag",
     ): "an unsigned set has no tag yet",
-    ("motif.agent.kernel.policy.bundle.RelaxationApproval", "tag"): (
+    ("tystio.agent.kernel.policy.bundle.RelaxationApproval", "tag"): (
         "an unsigned approval has no tag yet"
     ),
-    ("motif.agent.ext.replay.recording.RecordingEntry", "model_id"): (
+    ("tystio.agent.ext.replay.recording.RecordingEntry", "model_id"): (
         "a recorder that names no model records an empty model id"
     ),
-    ("motif.agent.ext.replay.recording.RecordingEntry", "prompt_version"): (
+    ("tystio.agent.ext.replay.recording.RecordingEntry", "prompt_version"): (
         "a recorder that names no prompt version records an empty one"
     ),
-    ("motif.agent.bridge.tools.DescribedTool", "description"): "free text a tool may leave empty",
-    ("motif.agent.ext.integrations.mcp.McpTool", "description"): (
+    ("tystio.agent.bridge.tools.DescribedTool", "description"): "free text a tool may leave empty",
+    ("tystio.agent.ext.integrations.mcp.McpTool", "description"): (
         "MCP servers may list a tool without a description"
     ),
-    ("motif.agent.kernel.release.ReleaseResult", "reason"): (
+    ("tystio.agent.kernel.release.ReleaseResult", "reason"): (
         "free text; a release needs no reason"
     ),
-    ("motif.agent.sdk.release.gate.GateResult", "reason"): "free text; a release needs no reason",
-    ("motif.agent.sdk.release.streaming.StreamOutcome", "reason"): (
+    ("tystio.agent.sdk.release.gate.GateResult", "reason"): "free text; a release needs no reason",
+    ("tystio.agent.sdk.release.streaming.StreamOutcome", "reason"): (
         "free text; a released stream needs no reason"
     ),
-    ("motif.agent.sdk.security.config.ProtectionState", "detail"): "free text about a protection",
-    ("motif.agent.kernel.principal.PrincipalContext", "tenant_id"): (
+    ("tystio.agent.sdk.security.config.ProtectionState", "detail"): "free text about a protection",
+    ("tystio.agent.kernel.principal.PrincipalContext", "tenant_id"): (
         "the empty tenant id is the unspecified tenant"
     ),
-    ("motif.agent.kernel.principal.SignedDelegation", "tenant_id"): (
+    ("tystio.agent.kernel.principal.SignedDelegation", "tenant_id"): (
         "the empty tenant id is the unspecified tenant"
     ),
 }
 SAMPLE_OVERRIDES = {
-    ("motif.agent.app.pack.Pack", "group"): "domain",
-    ("motif.agent.bridge.ruleset.Endpoint", "path"): "/x",
-    ("motif.agent.sdk.profile.Setting", "name"): "subject.parameter",
+    ("tystio.agent.app.pack.Pack", "group"): "domain",
+    ("tystio.agent.bridge.ruleset.Endpoint", "path"): "/x",
+    ("tystio.agent.sdk.profile.Setting", "name"): "subject.parameter",
 }
 UNSAMPLED = {
-    "motif.agent.ext.integrations.langchain.LangChainModel": "needs a LangChain chat model",
-    "motif.agent.ext.integrations.langchain.LangChainTool": "needs a LangChain tool",
-    "motif.agent.ext.integrations.langchain.MediatedChatModel": "needs a live run context",
-    "motif.agent.ext.integrations.mcp.McpToolset": "needs an MCP session",
-    "motif.agent.ext.replay.recording.Recorder": "needs a vault and a recording log",
-    "motif.agent.kernel.digest.Snapshot": "its digest is computed from its content",
-    "motif.agent.ext.trust.human_review.HumanReviewVerifier": "needs an approval ledger",
-    "motif.agent.ext.trust.authoring.ApprovalIssuer": "needs an approval ledger",
+    "tystio.agent.ext.integrations.langchain.LangChainModel": "needs a LangChain chat model",
+    "tystio.agent.ext.integrations.langchain.LangChainTool": "needs a LangChain tool",
+    "tystio.agent.ext.integrations.langchain.MediatedChatModel": "needs a live run context",
+    "tystio.agent.ext.integrations.mcp.McpToolset": "needs an MCP session",
+    "tystio.agent.ext.replay.recording.Recorder": "needs a vault and a recording log",
+    "tystio.agent.kernel.digest.Snapshot": "its digest is computed from its content",
+    "tystio.agent.ext.trust.human_review.HumanReviewVerifier": "needs an approval ledger",
+    "tystio.agent.ext.trust.authoring.ApprovalIssuer": "needs an approval ledger",
 }
 
 
@@ -176,10 +176,10 @@ CONSTRUCTED = sorted(text_constructed(), key=lambda case: (case[0], case[2]))
 
 def test_the_probe_finds_the_classes_named_by_text() -> None:
     paths = {path for path, *_ in CONSTRUCTED}
-    assert "motif.agent.kernel.permission_value.Permission" in paths
-    assert "motif.agent.kernel.principal.PrincipalRef" in paths
-    assert "motif.agent.sdk.execution._records.ExecutionRequest" in paths
-    assert "motif.agent.kernel.operation.Operation" in paths
+    assert "tystio.agent.kernel.permission_value.Permission" in paths
+    assert "tystio.agent.kernel.principal.PrincipalRef" in paths
+    assert "tystio.agent.sdk.execution._records.ExecutionRequest" in paths
+    assert "tystio.agent.kernel.operation.Operation" in paths
 
 
 def test_every_sampled_class_is_built_from_its_samples() -> None:

@@ -5,15 +5,15 @@ from typing import Any
 import pytest
 
 from app_support import TEST_PRINCIPAL, secure_kwargs
-from motif.agent import App, Module, Pack
-from motif.agent.app import Permission
-from motif.agent.app import pack as pack_module
-from motif.agent.app.pack import ENTRY_POINTS, FoundPack, find_packs, load_pack
-from motif.agent.kernel.permission import StaticDirectory
-from motif.agent.kernel.principal import PrincipalRef
-from motif.agent.sdk import Context, ReleaseResult, SdkError
-from motif.agent.sdk.agents.nodes import node_spec_of
-from motif.agent.sdk.security.config import Protection
+from tystio.agent import App, Module, Pack
+from tystio.agent.app import Permission
+from tystio.agent.app import pack as pack_module
+from tystio.agent.app.pack import ENTRY_POINTS, FoundPack, find_packs, load_pack
+from tystio.agent.kernel.permission import StaticDirectory
+from tystio.agent.kernel.principal import PrincipalRef
+from tystio.agent.sdk import Context, ReleaseResult, SdkError
+from tystio.agent.sdk.agents.nodes import node_spec_of
+from tystio.agent.sdk.security.config import Protection
 
 
 def development() -> App:

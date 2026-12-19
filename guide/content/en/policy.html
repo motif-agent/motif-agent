@@ -1,7 +1,7 @@
-<p class="lead">Policy is what Motif decides with. It says which operations may run, which checks a result needs before it leaves a run, and who may ask for either. This page explains where policy comes from and how its parts combine.</p>
+<p class="lead">Policy is what Tystio decides with. It says which operations may run, which checks a result needs before it leaves a run, and who may ask for either. This page explains where policy comes from and how its parts combine.</p>
 
 <h2 id="decisions">Two decisions, one policy</h2>
-<p>Motif makes two decisions in a run, and both read the same active policy.</p>
+<p>Tystio makes two decisions in a run, and both read the same active policy.</p>
 <table><thead><tr><th scope="col"></th><th scope="col">Call authorization</th><th scope="col">Release</th></tr></thead><tbody>
 <tr><th scope="row">Question</th><td>May this operation run now, for this principal?</td><td>May this value leave the run?</td></tr>
 <tr><th scope="row">When</th><td>Before each <code>ctx.model</code>, <code>ctx.invoke</code>, <code>ctx.call</code> and registered tool call.</td><td>At each <code>ctx.release</code>, <code>OutputGate.check</code> and <code>VerifiedStream.finish</code>.</td></tr>
@@ -12,14 +12,14 @@
 
 <h2 id="calls">How a call is authorized</h2>
 %%DIAGRAM:mediation%%
-<p>For every managed call Motif builds an <code>Operation</code> with the route, the principal, the run and the payload digest, then checks it. The first refusal is the reason in <code>MediationDenied</code>.</p>
+<p>For every managed call Tystio builds an <code>Operation</code> with the route, the principal, the run and the payload digest, then checks it. The first refusal is the reason in <code>MediationDenied</code>.</p>
 <ol>
 <li><strong>Registration.</strong> The route has a model, tool or adapter. Otherwise <code>unregistered_operation</code>.</li>
 <li><strong>Call scope.</strong> The calling agent declared the route in <code>calls=</code>. Otherwise <code>node_scope</code>. <a href="#first-policy">First Policy</a> runs this check.</li>
 <li><strong>Active policy.</strong> A valid bundle is active, its risk tier for the route allows the bundle's age, and the permission <code>(resource, action)</code> is allowed and not forbidden. Otherwise <code>no_policy_bundle</code>, <code>bundle_expired</code>, <code>bundle_stale_high_risk</code> or <code>policy_denied</code>.</li>
 <li><strong>Grants.</strong> The service, every agent in the principal's chain and, for a call made on a user's behalf, the requester all hold the permission in the principal's tenant. Otherwise <code>permission_denied</code> or a <code>delegation_*</code> reason.</li>
 <li><strong>Extra requirements</strong> when configured: a signed approval for the route, signed environment evidence, information-flow clearance for the destination, and <a href="#extensions/rules">your own rules</a>.</li>
-<li><strong>Permit.</strong> The run is still open. Motif issues a permit bound to this payload and adapter, valid for 30 seconds and usable once.</li>
+<li><strong>Permit.</strong> The run is still open. Tystio issues a permit bound to this payload and adapter, valid for 30 seconds and usable once.</li>
 </ol>
 <p>At dispatch, execution guards and guardrail checks see the exact payload and can still refuse. Without a policy holder, as in development apps, steps 3 and 4 do not run for model and tool calls; registration, call scope and your rules still apply.</p>
 
@@ -29,7 +29,7 @@
 <tr><th scope="row"><code>allowed_permissions</code></th><td>Permissions the policy allows. <code>None</code> sets no limit.</td><td>Intersection of the layers that set it.</td></tr>
 <tr><th scope="row"><code>forbidden_permissions</code></th><td>Permissions refused even when allowed.</td><td>Union. Forbidden wins over allowed.</td></tr>
 <tr><th scope="row"><code>required_dimensions</code></th><td>Dimensions every released value needs.</td><td>Union.</td></tr>
-<tr><th scope="row"><code>requirements</code></th><td>How a dimension must be checked: methods, independence from the generator, maximum age. <code>Requirement</code>, <code>AllOf</code> and <code>AnyOf</code> come from <code>motif.agent.sdk</code>; <code>AllOf</code> and <code>AnyOf</code> group them.</td><td>Union.</td></tr>
+<tr><th scope="row"><code>requirements</code></th><td>How a dimension must be checked: methods, independence from the generator, maximum age. <code>Requirement</code>, <code>AllOf</code> and <code>AnyOf</code> come from <code>tystio.agent.sdk</code>; <code>AllOf</code> and <code>AnyOf</code> group them.</td><td>Union.</td></tr>
 <tr><th scope="row"><code>revisable_dimensions</code></th><td>Dimensions whose failure asks for a revision instead of a block. <code>None</code> sets no opinion.</td><td>Intersection of the layers that set it: every opinionated layer must agree.</td></tr>
 <tr><th scope="row"><code>human_review_dimensions</code></th><td>Dimensions that send an undecided result to a person.</td><td>Union.</td></tr>
 </tbody></table>

@@ -10,28 +10,28 @@ from typing import Any
 import pytest
 
 from forking_support import FORKING, in_forked_child
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.ext.audit.asynchronous import (
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.ext.audit.asynchronous import (
     AsyncJsonlAuditSink,
     AsyncOutboxAuditSink,
     AsyncSqliteAuditSink,
     ThreadedAuditSink,
 )
-from motif.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
-from motif.agent.ext.audit.sqlite import SqliteAuditSink
-from motif.agent.ext.trust.asymmetric import Ed25519Verifier, generate_private_key
-from motif.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable, audit_record
-from motif.agent.kernel.digest import digest_of_bytes
-from motif.agent.kernel.effects.state import EffectState, RecoveryMode
-from motif.agent.kernel.operation import DeniedBeforeDispatch, Operation, OperationKind
-from motif.agent.platform import forking
-from motif.agent.platform.authorization import (
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
+from tystio.agent.ext.audit.sqlite import SqliteAuditSink
+from tystio.agent.ext.trust.asymmetric import Ed25519Verifier, generate_private_key
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable, audit_record
+from tystio.agent.kernel.digest import digest_of_bytes
+from tystio.agent.kernel.effects.state import EffectState, RecoveryMode
+from tystio.agent.kernel.operation import DeniedBeforeDispatch, Operation, OperationKind
+from tystio.agent.platform import forking
+from tystio.agent.platform.authorization import (
     ApprovalLedger,
     ApprovalRequirements,
     approved,
 )
-from motif.agent.ports.journal import EffectMeta
-from motif.agent.sdk import (
+from tystio.agent.ports.journal import EffectMeta
+from tystio.agent.sdk import (
     AgentRegistry,
     AuditWriteFailed,
     Context,
@@ -47,10 +47,10 @@ from motif.agent.sdk import (
     block,
     register,
 )
-from motif.agent.sdk.audit.emitter import AUDIT_UNAVAILABLE, AuditEmitter
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
-from motif.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.audit.emitter import AUDIT_UNAVAILABLE, AuditEmitter
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from tystio.agent.sdk.execution.runtime import services_of
 from waiting import run_ready_tasks, until
 
 TOOL_CALLS: list[int] = []
@@ -825,7 +825,7 @@ def test_a_forked_child_opens_its_own_sqlite_connection(tmp_path: Path) -> None:
     parent_connection = inherited._connection
 
     def child() -> str:
-        from motif.agent.ext.forked_connections import parked
+        from tystio.agent.ext.forked_connections import parked
 
         asyncio.run(asyncio.wait_for(sink.append(event(2)), 5))
         kept = any(c is parent_connection for c in parked())
@@ -855,7 +855,7 @@ def test_a_child_that_cannot_reopen_sqlite_fails_closed(
     def refuse(path: Path) -> None:
         raise AuditUnavailable("cannot reopen")
 
-    monkeypatch.setattr("motif.agent.ext.audit.asynchronous.SqliteAuditSink", refuse)
+    monkeypatch.setattr("tystio.agent.ext.audit.asynchronous.SqliteAuditSink", refuse)
     report = in_forked_child(child)
     assert report.startswith("True:ext/audit/asynchronous.py: append: the writer thread stopped")
     assert "cannot reopen" in report
@@ -881,7 +881,7 @@ def test_forked_children_append_through_the_outbox_sink(tmp_path: Path) -> None:
 async def test_a_second_close_after_a_timed_out_one_closes_the_inner_sink() -> None:
     import time as clock
 
-    from motif.agent.kernel.audit import AuditEvent, AuditEventType
+    from tystio.agent.kernel.audit import AuditEvent, AuditEventType
 
     class Slow:
         closed = 0

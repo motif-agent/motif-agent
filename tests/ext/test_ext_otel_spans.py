@@ -4,11 +4,11 @@ from typing import Any
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.trace import StatusCode
 
-from motif.agent.ext.integrations.otel.bridge import OtelBridge
-from motif.agent.ext.integrations.otel.mapping import span_family, span_name
-from motif.agent.kernel.audit import AuditEvent, AuditEventType
-from motif.agent.kernel.operation import MediationDenied
 from otel_support import SECRET, SpanHarness, attributes, crashing, top, undeclared
+from tystio.agent.ext.integrations.otel.bridge import OtelBridge
+from tystio.agent.ext.integrations.otel.mapping import span_family, span_name
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType
+from tystio.agent.kernel.operation import MediationDenied
 
 T = AuditEventType
 
@@ -33,8 +33,8 @@ def by_node(spans: list[ReadableSpan], name: str, unit: str) -> ReadableSpan:
     [found] = [
         s
         for s in spans
-        if attributes(s).get("motif.unit") == unit
-        and str(attributes(s).get("motif.node_id", "")).endswith(name)
+        if attributes(s).get("tystio.unit") == unit
+        and str(attributes(s).get("tystio.node_id", "")).endswith(name)
     ]
     return found
 
@@ -55,7 +55,7 @@ async def test_a_three_level_run_becomes_a_span_tree_with_distinct_names() -> No
     run = by_unit(spans, "run")
     root = by_node(spans, "top", "agent")
     middle = by_node(spans, "middle", "agent")
-    inner = [s for s in spans if attributes(s).get("motif.unit") == "agent"]
+    inner = [s for s in spans if attributes(s).get("tystio.unit") == "agent"]
     assert len(inner) == 3
     assert parent_of(root, spans) is run
     assert parent_of(middle, spans) is root
@@ -63,7 +63,7 @@ async def test_a_three_level_run_becomes_a_span_tree_with_distinct_names() -> No
     assert parent_of(leaf, spans) is middle
     research = by_node(spans, "research", "block")
     assert parent_of(research, spans) is leaf
-    operations = [s for s in spans if attributes(s).get("motif.unit") == "operation"]
+    operations = [s for s in spans if attributes(s).get("tystio.unit") == "operation"]
     assert {s.name for s in operations} == {
         "agent.operation model_call:m.complete",
         "agent.operation tool_call:search.lookup",
@@ -74,18 +74,18 @@ async def test_a_three_level_run_becomes_a_span_tree_with_distinct_names() -> No
 
 
 def by_unit(spans: list[ReadableSpan], unit: str) -> ReadableSpan:
-    [found] = [s for s in spans if attributes(s).get("motif.unit") == unit]
+    [found] = [s for s in spans if attributes(s).get("tystio.unit") == unit]
     return found
 
 
-async def test_every_span_carries_the_motif_identity_attributes() -> None:
+async def test_every_span_carries_the_tystio_identity_attributes() -> None:
     h = SpanHarness()
     async with h.runtime.run("ids") as ctx:
         await top(ctx)
     for span in h.spans("ids"):
         recorded = attributes(span)
-        assert recorded["motif.run_id"] == "ids"
-        assert recorded["motif.unit"] in {
+        assert recorded["tystio.run_id"] == "ids"
+        assert recorded["tystio.unit"] in {
             "run",
             "agent",
             "block",
@@ -93,9 +93,9 @@ async def test_every_span_carries_the_motif_identity_attributes() -> None:
             "operation",
             "verification",
         }
-        if recorded["motif.unit"] != "run":
-            assert recorded["motif.node_id"].startswith("otel_support.")
-            assert recorded["motif.agent_id"] in {"top", "middle", "leaf"}
+        if recorded["tystio.unit"] != "run":
+            assert recorded["tystio.node_id"].startswith("otel_support.")
+            assert recorded["tystio.agent_id"] in {"top", "middle", "leaf"}
     delegate = by_unit(h.spans("ids"), "delegate")
     assert delegate.name == f"agent.delegate {attributes(delegate)['agent.attr.delegate']}"
 
@@ -107,12 +107,12 @@ async def test_the_release_decision_is_a_span_event_with_its_reason_and_dimensio
     leaf = by_node(h.spans("released"), "leaf", "agent")
     [release] = [e for e in leaf.events if e.name == "release.decided"]
     recorded = dict(release.attributes or {})
-    assert recorded["motif.decision"] == "release"
-    assert recorded["motif.reason_code"] == "ok"
-    assert recorded["motif.required_dimensions"] == "tree.ok"
-    assert attributes(leaf)["motif.release_decision"] == "release"
+    assert recorded["tystio.decision"] == "release"
+    assert recorded["tystio.reason_code"] == "ok"
+    assert recorded["tystio.required_dimensions"] == "tree.ok"
+    assert attributes(leaf)["tystio.release_decision"] == "release"
     run = by_unit(h.spans("released"), "run")
-    assert attributes(run)["motif.release_decision"] == "release"
+    assert attributes(run)["tystio.release_decision"] == "release"
     assert run.status.status_code is StatusCode.OK
 
 
@@ -125,20 +125,20 @@ async def test_a_blocked_run_is_an_error_trace_with_the_verifier_and_diagnostic_
     run = by_unit(spans, "run")
     assert run.status.status_code is StatusCode.ERROR
     assert run.status.description == "block"
-    assert attributes(run)["motif.release_decision"] == "block"
-    assert attributes(run)["motif.release_reason_code"] == "failed:tree.ok"
+    assert attributes(run)["tystio.release_decision"] == "block"
+    assert attributes(run)["tystio.release_reason_code"] == "failed:tree.ok"
     verification = [s for s in spans if s.name.startswith("agent.verification")]
     assert len(verification) == 3
     for span in verification:
         recorded = attributes(span)
-        assert recorded["motif.verifier_id"] == "tree-ok"
-        assert recorded["motif.decision"] == "fail"
-        assert recorded["motif.diagnostic_codes"] == "too_rude,too_loud"
+        assert recorded["tystio.verifier_id"] == "tree-ok"
+        assert recorded["tystio.decision"] == "fail"
+        assert recorded["tystio.diagnostic_codes"] == "too_rude,too_loud"
         assert span.status.status_code is StatusCode.ERROR
         assert span.status.description == "too_rude,too_loud"
     root = by_node(spans, "top", "agent")
     [release] = [e for e in root.events if e.name == "release.decided"]
-    assert dict(release.attributes or {})["motif.decision"] == "block"
+    assert dict(release.attributes or {})["tystio.decision"] == "block"
 
 
 async def test_a_passing_verification_records_the_verifier_and_the_verdict() -> None:
@@ -147,8 +147,8 @@ async def test_a_passing_verification_records_the_verifier_and_the_verdict() -> 
         await top(ctx)
     for span in h.named("agent.verification"):
         recorded = attributes(span)
-        assert recorded["motif.verifier_id"] == "tree-ok"
-        assert recorded["motif.decision"] == "pass"
+        assert recorded["tystio.verifier_id"] == "tree-ok"
+        assert recorded["tystio.decision"] == "pass"
         assert span.status.status_code is StatusCode.OK
 
 
@@ -183,7 +183,7 @@ async def test_a_refused_delegation_is_an_error_operation_with_its_reason_code()
     denied = [s for s in h.spans("refused") if s.name.startswith("agent.operation")]
     [refusal] = [s for s in denied if s.status.status_code is StatusCode.ERROR]
     assert refusal.status.description == "delegation_not_declared"
-    assert attributes(refusal)["motif.reason_code"] == "delegation_not_declared"
+    assert attributes(refusal)["tystio.reason_code"] == "delegation_not_declared"
 
 
 async def test_a_delegated_run_links_back_to_the_delegate_span_and_its_parent_run() -> None:
@@ -192,14 +192,14 @@ async def test_a_delegated_run_links_back_to_the_delegate_span_and_its_parent_ru
         await top(ctx)
     delegate = by_unit(h.spans("parent"), "delegate")
     child = by_unit(h.spans("parent~leaf.1"), "run")
-    assert attributes(child)["motif.parent_run"] == "parent"
+    assert attributes(child)["tystio.parent_run"] == "parent"
     [link] = child.links
     assert link.context.span_id == delegate.context.span_id
     assert link.context.trace_id == delegate.context.trace_id
     assert child.parent is None
     assert child.context.trace_id != delegate.context.trace_id
     parent_run = by_unit(h.spans("parent"), "run")
-    assert "motif.parent_run" not in attributes(parent_run)
+    assert "tystio.parent_run" not in attributes(parent_run)
     assert not parent_run.links
 
 

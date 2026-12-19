@@ -9,18 +9,18 @@ from typing import Any
 import pytest
 
 from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwargs
-from motif.agent import App
-from motif.agent._internal.runtime.effects.managed import ManagedEffect
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.kernel.audit import AuditEvent, AuditEventType
-from motif.agent.kernel.digest import UnverifiableValue, exact_json, snapshot_of
-from motif.agent.kernel.effects.errors import EffectRecordExists, IllegalTransition
-from motif.agent.kernel.effects.outcome import EffectOutcome
-from motif.agent.kernel.effects.state import EffectCertainty, RecoveryMode
-from motif.agent.kernel.operation import Operation
-from motif.agent.kernel.permission_value import Permission
-from motif.agent.ports.journal import EffectMeta, journal_traits
-from motif.agent.sdk import (
+from tystio.agent import App
+from tystio.agent._internal.runtime.effects.managed import ManagedEffect
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType
+from tystio.agent.kernel.digest import UnverifiableValue, exact_json, snapshot_of
+from tystio.agent.kernel.effects.errors import EffectRecordExists, IllegalTransition
+from tystio.agent.kernel.effects.outcome import EffectOutcome
+from tystio.agent.kernel.effects.state import EffectCertainty, RecoveryMode
+from tystio.agent.kernel.operation import Operation
+from tystio.agent.kernel.permission_value import Permission
+from tystio.agent.ports.journal import EffectMeta, journal_traits
+from tystio.agent.sdk import (
     MODEL_ACTION,
     AuditWriteFailed,
     Context,
@@ -39,10 +39,10 @@ from motif.agent.sdk import (
     effect_fields,
     register,
 )
-from motif.agent.sdk.errors import recorded_certainty, retry_safe_of_error
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.execution.runtime import services_of
-from motif.agent.sdk.execution.unaudited import EffectAuditWriteFailed, effect_unaudited
+from tystio.agent.sdk.errors import recorded_certainty, retry_safe_of_error
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.execution.unaudited import EffectAuditWriteFailed, effect_unaudited
 
 ROUTE = (OperationKind.TOOL_CALL, "crm", "update")
 FIXTURES = Path(__file__).parents[1] / "project" / "fixtures" / "v0_1_1"

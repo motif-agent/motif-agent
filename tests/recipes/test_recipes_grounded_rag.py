@@ -5,14 +5,14 @@ import pytest
 
 from block_fakes import EventLog, running, scripted
 from domain_blocks import keyword_search
-from motif.agent.blocks.answer import AnswerInvalid
-from motif.agent.blocks.generate import CitationVerifier, GroundingVerifier
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.repository.search import Document, SearchProvider
-from motif.agent.recipes.grounded_rag import answer_from_documents, answer_from_sources
-from motif.agent.recipes.hybrid_search import SourceFailure, hybrid_search
-from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, agent
 from recipe_fakes import FAQ, failing_source, quoting_model
+from tystio.agent.blocks.answer import AnswerInvalid
+from tystio.agent.blocks.generate import CitationVerifier, GroundingVerifier
+from tystio.agent.blocks.repository.model import ModelProvider, ModelRequest
+from tystio.agent.blocks.repository.search import Document, SearchProvider
+from tystio.agent.recipes.grounded_rag import answer_from_documents, answer_from_sources
+from tystio.agent.recipes.hybrid_search import SourceFailure, hybrid_search
+from tystio.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, agent
 
 CITED = "answer.cited"
 

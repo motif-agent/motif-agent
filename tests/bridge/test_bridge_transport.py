@@ -15,17 +15,17 @@ import httpx2
 import pytest
 
 from bridge_fakes import API, Inspections, Upstream, Wiretap, running, seam_for
-from motif.agent.bridge.contract import HTTP_ACTION, RequestRefused, header_bytes
-from motif.agent.bridge.transport import (
+from tystio.agent.bridge.contract import HTTP_ACTION, RequestRefused, header_bytes
+from tystio.agent.bridge.transport import (
     EnvironmentTransport,
     MediatedHttp,
     _described,
     _LoopTransports,
     origin_of,
 )
-from motif.agent.bridge.transport_httpx import HttpxBridge
-from motif.agent.kernel.operation import OperationKind
-from motif.agent.platform.ids import CountingIds, ids_from
+from tystio.agent.bridge.transport_httpx import HttpxBridge
+from tystio.agent.kernel.operation import OperationKind
+from tystio.agent.platform.ids import CountingIds, ids_from
 
 
 @pytest.mark.parametrize(
@@ -453,7 +453,7 @@ def test_a_provider_kind_other_than_model_or_service_is_refused(kind: Any) -> No
 
 
 def test_service_calls_disclose_data_like_model_calls() -> None:
-    from motif.agent.sdk.security.validation import DISCLOSURE_KINDS
+    from tystio.agent.sdk.security.validation import DISCLOSURE_KINDS
 
     assert OperationKind.SERVICE_CALL in DISCLOSURE_KINDS
     assert OperationKind.MODEL_CALL in DISCLOSURE_KINDS

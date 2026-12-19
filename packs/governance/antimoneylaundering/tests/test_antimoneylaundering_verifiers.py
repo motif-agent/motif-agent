@@ -2,9 +2,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent.sdk import Diagnostic, Verdict, VerificationResult, json_object
-from motif.agent.sdk.testing import verified
-from motif.packs.antimoneylaundering import CurrencyVerifier, currency
+from tystio.agent.sdk import Diagnostic, Verdict, VerificationResult, json_object
+from tystio.agent.sdk.testing import verified
+from tystio.packs.antimoneylaundering import CurrencyVerifier, currency
 
 
 def released() -> dict[str, Any]:

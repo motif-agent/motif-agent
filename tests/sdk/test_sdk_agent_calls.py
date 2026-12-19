@@ -2,13 +2,13 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.kernel.audit import AuditEventType
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.sdk import AssuranceRegistry, Context, Runtime, SdkError, SecurityConfig, agent
-from motif.agent.sdk.execution.limits import RuntimeLimits
-from motif.agent.sdk.execution.runtime import services_of
 from multi_agent_support import Recorded, node_id
+from tystio.agent.kernel.audit import AuditEventType
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.sdk import AssuranceRegistry, Context, Runtime, SdkError, SecurityConfig, agent
+from tystio.agent.sdk.execution.limits import RuntimeLimits
+from tystio.agent.sdk.execution.runtime import services_of
 
 
 @agent

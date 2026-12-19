@@ -2,9 +2,9 @@ import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from motif.agent.app import Ed25519Signer, Ed25519Verifier, generate_private_key
-from motif.agent.ext.trust.authoring import ApprovalIssuer
-from motif.agent.sdk import (
+from tystio.agent.app import Ed25519Signer, Ed25519Verifier, generate_private_key
+from tystio.agent.ext.trust.authoring import ApprovalIssuer
+from tystio.agent.sdk import (
     ApprovalLedger,
     ApprovalRequirement,
     ApprovalRequirements,

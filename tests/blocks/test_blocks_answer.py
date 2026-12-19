@@ -3,12 +3,12 @@ from typing import Any
 import pytest
 
 from block_fakes import EventLog, plain, running, scripted
-from motif.agent.blocks import json_value
-from motif.agent.blocks.answer import Answer, AnswerInvalid, Citation, Claim, answer
-from motif.agent.blocks.generate import CitationVerifier
-from motif.agent.blocks.repository.model import ModelRequest
-from motif.agent.blocks.repository.search import Document
-from motif.agent.sdk import ReleaseDecision, Runtime, Verdict, agent
+from tystio.agent.blocks import json_value
+from tystio.agent.blocks.answer import Answer, AnswerInvalid, Citation, Claim, answer
+from tystio.agent.blocks.generate import CitationVerifier
+from tystio.agent.blocks.repository.model import ModelRequest
+from tystio.agent.blocks.repository.search import Document
+from tystio.agent.sdk import ReleaseDecision, Runtime, Verdict, agent
 
 DOCUMENTS = (
     Document("faq-1", "환불은 결제 후 7일 이내에 가능합니다.", 0.9, {"page": 2}),

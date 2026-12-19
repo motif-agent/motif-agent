@@ -3,8 +3,8 @@ from typing import Any
 
 import pytest
 
-from motif.agent.sdk import Context, Runtime, agent
-from motif.agent.sdk.execution.frame import STATE_LIFETIMES, Frame, frame_of
+from tystio.agent.sdk import Context, Runtime, agent
+from tystio.agent.sdk.execution.frame import STATE_LIFETIMES, Frame, frame_of
 
 DERIVATIONS: dict[str, Callable[[Frame], Frame]] = {
     "scoped": lambda frame: frame.scoped("op-1", node_id="node-1"),

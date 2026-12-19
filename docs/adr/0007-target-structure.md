@@ -35,7 +35,7 @@
 
 의존 규칙은 네 가지이며 표준 라이브러리만 쓰는 `scripts/check_boundary.py`와 `scripts/check_structure.py`가 검사합니다.
 
-1. kernel은 다른 motif 패키지를 import하지 않습니다.
+1. kernel은 다른 tystio 패키지를 import하지 않습니다.
 2. runtime은 구체 adapter를 import하지 않습니다.
 3. adapter는 runtime 내부를 import하지 않습니다.
 4. assembly만 구체 구현과 실행 엔진을 함께 import하고 엔진을 만듭니다(`STR107`).
@@ -47,7 +47,7 @@
 - 규칙 하나는 kernel 함수 하나가 판정합니다. 상태를 바꾸는 쪽은 그 판정을 받아 잠금 안에서 원자적으로 적용합니다.
 - 계약은 Protocol 멤버로만 읽습니다. 선택 기능은 별도 Protocol이고, 조립할 때 무엇이 있는지 확인해 정책에 필요한 기능이 없으면 그때 거부합니다.
 - 입력 상한은 두 층입니다. 공통 상한(크기, 깊이, 항목 수)은 `@block`·`@tool` 진입에서 한 번, 변환에서 새로 생기는 비용(SQL 자릿수, 압축 해제 크기, 응답 누적량, 실행 예산)은 그 단계에서 검사합니다.
-- `_internal`과 `__all__`은 공개 여부를 정할 뿐 접근 통제가 아닙니다. 권한 판정은 runtime의 실행 경계가 강제하고, 믿을 수 없는 코드의 격리는 Motif가 보장하지 않습니다.
+- `_internal`과 `__all__`은 공개 여부를 정할 뿐 접근 통제가 아닙니다. 권한 판정은 runtime의 실행 경계가 강제하고, 믿을 수 없는 코드의 격리는 Tystio가 보장하지 않습니다.
 
 ## Complexity Cost
 

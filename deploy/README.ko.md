@@ -6,7 +6,7 @@
 
 | 단계 | 실행 방식 | 감사 | 효과 저널 | 스팬 | 위치 |
 |---|---|---|---|---|---|
-| 로컬 | Python CLI | `.motif/audit.jsonl` | 메모리 | `.motif/spans.jsonl` | [로컬](#로컬) |
+| 로컬 | Python CLI | `.tystio/audit.jsonl` | 메모리 | `.tystio/spans.jsonl` | [로컬](#로컬) |
 | Docker Compose | 컨테이너의 FastAPI | 볼륨의 JSON Lines | PostgreSQL | OTLP로 Collector를 거쳐 Jaeger | [`docker/`](docker) |
 
 클라우드 템플릿(EC2, ECS Fargate, Lambda, Bedrock AgentCore, EKS)은 이 저장소에 없습니다.
@@ -14,10 +14,10 @@
 ## 로컬
 
 ```bash
-python -m pip install "motif-agent[viewer,otel-file]==0.4.0"
+python -m pip install "tystio-agent[viewer,otel-file]==0.4.0"
 ```
 
-`App.development()`는 감사 이벤트를 `.motif/audit.jsonl`에 쓰고, `otel-file` extra가 있으면 스팬을 `.motif/spans.jsonl`에 씁니다. 실행 하나는 `motif-agent trace --spans .motif/spans.jsonl --run <run_id> --format tree`로 다시 읽습니다. `motif-agent dev --app module:factory`는 실행 버튼이 있는 뷰어를 `127.0.0.1`에서만 엽니다. 가이드의 시작하기 페이지가 여기서 출발합니다.
+`App.development()`는 감사 이벤트를 `.tystio/audit.jsonl`에 쓰고, `otel-file` extra가 있으면 스팬을 `.tystio/spans.jsonl`에 씁니다. 실행 하나는 `tystio-agent trace --spans .tystio/spans.jsonl --run <run_id> --format tree`로 다시 읽습니다. `tystio-agent dev --app module:factory`는 실행 버튼이 있는 뷰어를 `127.0.0.1`에서만 엽니다. 가이드의 시작하기 페이지가 여기서 출발합니다.
 
 ## Docker Compose
 
@@ -60,7 +60,7 @@ curl -i -X POST http://127.0.0.1:8000/refunds/A-100
 
 ```bash
 docker compose -f deploy/docker/compose.yaml exec agent-api \
-  motif-agent trace --audit /data/audit.jsonl --run <X-Run-Id> --format tree
+  tystio-agent trace --audit /data/audit.jsonl --run <X-Run-Id> --format tree
 ```
 
 - Jaeger: <http://127.0.0.1:16686>, 서비스 `support-agent`. 스팬에는 실행 ID, 경로, 판정이 담기고 인자, 모델 본문, 반환값은 담기지 않습니다.
@@ -79,11 +79,11 @@ docker compose -f deploy/docker/compose.yaml down -v
 
 ### 이 데모가 하지 않는 것
 
-- 개발 posture(`MOTIF_ENV=development`)로 실행합니다. 서명된 정책과 영수증 키가 없고 모든 요청이 기본 주체로 실행됩니다. 서비스로 쓰려면 가이드의 운영 런타임 페이지처럼 SECURE 앱을 만들고 `install`에 `principal=`을 넘깁니다.
+- 개발 posture(`TYSTIO_ENV=development`)로 실행합니다. 서명된 정책과 영수증 키가 없고 모든 요청이 기본 주체로 실행됩니다. 서비스로 쓰려면 가이드의 운영 런타임 페이지처럼 SECURE 앱을 만들고 `install`에 `principal=`을 넘깁니다.
 - 인증, TLS, 리버스 프록시가 없습니다. 포트를 루프백에 두거나 인증하는 프록시를 앞에 둡니다.
 - 데이터베이스 비밀번호는 데모 값입니다. 바꾸려면 처음 `up` 하기 전에 `POSTGRES_PASSWORD`를 설정합니다.
 - 감사 로그는 볼륨 하나의 파일이므로 감사 볼륨 하나에 `agent-api` 복제본 하나를 둡니다. 복제본을 늘리려면 복제본마다 자기 디스크에 `OutboxAuditSink`를 두고, 별도 작업으로 `OutboxShipper(path, insert)`를 돌려 PostgreSQL 같은 중앙 저장소로 기록을 옮깁니다.
-- `motif-agent dev`를 컨테이너에서 열지 않습니다. 그 페이지는 에이전트를 실행할 수 있어서 루프백에만 바인딩합니다. 이 묶음은 대신 정적 페이지를 엽니다.
+- `tystio-agent dev`를 컨테이너에서 열지 않습니다. 그 페이지는 에이전트를 실행할 수 있어서 루프백에만 바인딩합니다. 이 묶음은 대신 정적 페이지를 엽니다.
 - 메트릭, Prometheus, Grafana는 없습니다. 앱은 스팬만 보냅니다.
 
 ### 파일

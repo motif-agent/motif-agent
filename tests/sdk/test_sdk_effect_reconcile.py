@@ -4,11 +4,11 @@ from typing import Any
 import pytest
 
 from app_support import Recorded
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.kernel.audit import AuditEventType
-from motif.agent.kernel.effects.state import LookupResult, RecoveryMode
-from motif.agent.kernel.operation import Operation
-from motif.agent.sdk import (
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.kernel.audit import AuditEventType
+from tystio.agent.kernel.effects.state import LookupResult, RecoveryMode
+from tystio.agent.kernel.operation import Operation
+from tystio.agent.sdk import (
     EffectIdConflict,
     EffectState,
     OperationKind,
@@ -18,7 +18,7 @@ from motif.agent.sdk import (
     SdkError,
     SecurityConfig,
 )
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 
 ROUTE = (OperationKind.TOOL_CALL, "payment", "charge")
 CHARGE = {"payment_id": "P-7", "amount": 1200}

@@ -2,8 +2,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from motif.agent.kernel.audit import AuditEvent, AuditEventType
-from motif.agent.sdk.audit.emitter import AuditEmitter, AuditWriteFailed
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType
+from tystio.agent.sdk.audit.emitter import AuditEmitter, AuditWriteFailed
 
 T = AuditEventType
 

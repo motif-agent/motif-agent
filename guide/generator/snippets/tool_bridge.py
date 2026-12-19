@@ -1,8 +1,8 @@
 import asyncio
 
-from motif.agent.app import App
-from motif.agent.bridge.tools import ExternalTools, described_tools
-from motif.agent.sdk import Context
+from tystio.agent.app import App
+from tystio.agent.bridge.tools import ExternalTools, described_tools
+from tystio.agent.sdk import Context
 
 
 def no_root_paths(arguments: dict) -> None:

@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from motif.packs._shared import dates
+from tystio.packs._shared import dates
 
 
 @pytest.mark.parametrize(

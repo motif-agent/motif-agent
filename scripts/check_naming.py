@@ -14,24 +14,24 @@ from pathlib import Path
 from types import MappingProxyType, ModuleType
 from typing import Any
 
-from motif.agent.app.pack import Pack, find_packs, load_pack
-from motif.agent.blocks.catalog import standard_names
-from motif.agent.sdk.agents.nodes import node_spec_of
-from motif.agent.sdk.errors import SdkError
-from motif.agent.sdk.naming import PART, VERBS, split_name
-from motif.agent.sdk.profile import Profile, Setting
+from tystio.agent.app.pack import Pack, find_packs, load_pack
+from tystio.agent.blocks.catalog import standard_names
+from tystio.agent.sdk.agents.nodes import node_spec_of
+from tystio.agent.sdk.errors import SdkError
+from tystio.agent.sdk.naming import PART, VERBS, split_name
+from tystio.agent.sdk.profile import Profile, Setting
 from workspace import (
     GLOSSARY_GROUPS,
     ROOT,
     PackProject,
     Rule,
-    motif_roots,
     pack_projects,
     pack_sources,
     rule_table,
+    tystio_roots,
 )
 
-SOURCE = ROOT / "src" / "motif"
+SOURCE = ROOT / "src" / "tystio"
 PUBLIC_TREES = ("agent/blocks", "agent/contracts", "packs")
 NOUN_BLOCKS: Mapping[str, str] = MappingProxyType(
     {"guardrail": "released in 0.1 as a noun; renaming it would break every app that calls it"}
@@ -65,7 +65,7 @@ RESERVED_DIGESTS = frozenset(
     }
 )
 STANDARD_NUMBER = re.compile(r"^(base|crc|iso|md|sha|utf)\d+$")
-PACKS_PACKAGE = "motif.packs"
+PACKS_PACKAGE = "tystio.packs"
 MAX_WORDS = 3
 CODE = re.compile(r"^[a-z]{2}$")
 WORD = re.compile(r"[A-Z]+(?=[A-Z][a-z]|[0-9]|$)|[A-Z]?[a-z]+|[0-9]+")
@@ -73,9 +73,9 @@ GLOSSARY = "glossary.py"
 LOCALE_VERBS = frozenset(
     {"detect", "extract", "format", "mask", "match", "normalize", "parse", "resolve", "validate"}
 )
-BLOCKS_PACKAGE = "motif.agent.blocks"
-CONTRACTS_PACKAGE = "motif.agent.contracts"
-SDK_MODULES = ("motif.agent.sdk.naming", "motif.agent.sdk.profile")
+BLOCKS_PACKAGE = "tystio.agent.blocks"
+CONTRACTS_PACKAGE = "tystio.agent.contracts"
+SDK_MODULES = ("tystio.agent.sdk.naming", "tystio.agent.sdk.profile")
 
 
 @dataclass(frozen=True)
@@ -103,9 +103,9 @@ def part_problems(part: str) -> Iterator[str]:
         yield f"{part!r} has digits but is not a standard name such as iso20022"
 
 
-def module_parts(tree: Path, motif: Path) -> Iterator[tuple[str, str]]:
+def module_parts(tree: Path, tystio: Path) -> Iterator[tuple[str, str]]:
     for path in sorted(tree.rglob("*.py")):
-        relative = path.relative_to(motif).with_suffix("")
+        relative = path.relative_to(tystio).with_suffix("")
         parts = [part for part in relative.parts if part != "__init__"]
         for index, part in enumerate(parts):
             if part.startswith("_"):
@@ -115,16 +115,16 @@ def module_parts(tree: Path, motif: Path) -> Iterator[tuple[str, str]]:
 
 def path_problems(trees: Iterable[str] = PUBLIC_TREES) -> list[str]:
     problems: dict[str, str] = {}
-    for motif in motif_roots(ROOT, SOURCE):
+    for tystio in tystio_roots(ROOT, SOURCE):
         for tree in trees:
-            directory = motif / tree
+            directory = tystio / tree
             if not directory.is_dir():
                 continue
-            for dotted, part in module_parts(directory, motif):
+            for dotted, part in module_parts(directory, tystio):
                 if dotted in problems:
                     continue
                 for problem in part_problems(part):
-                    problems[dotted] = f"motif.{dotted}: {problem}"
+                    problems[dotted] = f"tystio.{dotted}: {problem}"
     return sorted(problems.values())
 
 

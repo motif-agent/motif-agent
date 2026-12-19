@@ -4,20 +4,25 @@ from pathlib import Path
 import pytest
 
 from app_support import BUNDLE_KEY, TEST_PRINCIPAL, Recorded, secure_kwargs, security_for
-from motif.agent import App
-from motif.agent._internal.runtime.policy.holder import PolicyHolder
-from motif.agent.ext.storage.state_log import FileStateLog
-from motif.agent.ext.trust.authoring import seal
-from motif.agent.kernel.dimensions import AssuranceRegistry
-from motif.agent.kernel.policy.bundle import BundleRejected, BundleRejection, PolicyBundle, RiskTier
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.kernel.policy.view import BundlePhase
-from motif.agent.kernel.release import ReleaseDecision
-from motif.agent.kernel.signing import HmacVerifier
-from motif.agent.ports.state_log import StateMode
-from motif.agent.sdk import Context, Runtime, Verdict
-from motif.agent.sdk.security.release_basis import RELEASE_POLICY_INVALID, HolderRelease
-from motif.agent.sdk.security.signing import HmacSigner
+from tystio.agent import App
+from tystio.agent._internal.runtime.policy.holder import PolicyHolder
+from tystio.agent.ext.storage.state_log import FileStateLog
+from tystio.agent.ext.trust.authoring import seal
+from tystio.agent.kernel.dimensions import AssuranceRegistry
+from tystio.agent.kernel.policy.bundle import (
+    BundleRejected,
+    BundleRejection,
+    PolicyBundle,
+    RiskTier,
+)
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.kernel.policy.view import BundlePhase
+from tystio.agent.kernel.release import ReleaseDecision
+from tystio.agent.kernel.signing import HmacVerifier
+from tystio.agent.ports.state_log import StateMode
+from tystio.agent.sdk import Context, Runtime, Verdict
+from tystio.agent.sdk.security.release_basis import RELEASE_POLICY_INVALID, HolderRelease
+from tystio.agent.sdk.security.signing import HmacSigner
 
 
 def bundle(version: int, required: set[str]) -> PolicyBundle:

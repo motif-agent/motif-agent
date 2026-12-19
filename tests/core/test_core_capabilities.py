@@ -3,29 +3,34 @@ from typing import Any
 
 import pytest
 
-from motif.agent._internal.runtime.policy.holder import register_execution_guard
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.kernel.checks import DeclarationError
-from motif.agent.kernel.effects.ids import call_effect_prefix, generation_id
-from motif.agent.kernel.effects.state import EffectState, RecoveryMode
-from motif.agent.kernel.operation import ExecutionGuard, OperationKind
-from motif.agent.kernel.permission import (
+from tystio.agent._internal.runtime.policy.holder import register_execution_guard
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.kernel.checks import DeclarationError
+from tystio.agent.kernel.effects.ids import call_effect_prefix, generation_id
+from tystio.agent.kernel.effects.state import EffectState, RecoveryMode
+from tystio.agent.kernel.operation import ExecutionGuard, OperationKind
+from tystio.agent.kernel.permission import (
     StaticDirectory,
     isolates_tenants,
     permissions_in_tenant,
     tenant_lookup,
 )
-from motif.agent.kernel.permission_value import Permission
-from motif.agent.kernel.principal import PrincipalRef, TenantId
-from motif.agent.kernel.receipts import (
+from tystio.agent.kernel.permission_value import Permission
+from tystio.agent.kernel.principal import PrincipalRef, TenantId
+from tystio.agent.kernel.receipts import (
     VerificationMethod,
     declared_evidence_use,
     declared_independence,
     declared_method,
 )
-from motif.agent.kernel.signing import HmacVerifier, is_symmetric, key_state_of
-from motif.agent.platform.state_log import is_anchored
-from motif.agent.ports.journal import EffectMeta, JournalContractError, JournalWrite, journal_traits
+from tystio.agent.kernel.signing import HmacVerifier, is_symmetric, key_state_of
+from tystio.agent.platform.state_log import is_anchored
+from tystio.agent.ports.journal import (
+    EffectMeta,
+    JournalContractError,
+    JournalWrite,
+    journal_traits,
+)
 
 
 class Plain:

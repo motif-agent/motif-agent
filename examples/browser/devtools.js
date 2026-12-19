@@ -1,4 +1,4 @@
-const MotifDevtools = (() => {
+const TystioDevtools = (() => {
   const runs = [];
   let options = null;
   const $ = (id) => document.getElementById(id);
@@ -24,7 +24,7 @@ const MotifDevtools = (() => {
     viewerOpened = true;
     const frame = $("viewer-frame");
     frame.addEventListener("load", () => bridge(frame));
-    frame.src = "viewer.html?manifest=manifest.json&run=__motif_run";
+    frame.src = "viewer.html?manifest=manifest.json&run=__tystio_run";
   }
 
   function bridge(frame) {
@@ -33,7 +33,7 @@ const MotifDevtools = (() => {
     const original = w.fetch.bind(w);
     w.fetch = async (url, init = {}) => {
       const target = new URL(String(url), w.location.href);
-      if ((init.method || "GET").toUpperCase() === "POST" && target.pathname.endsWith("/__motif_run")) {
+      if ((init.method || "GET").toUpperCase() === "POST" && target.pathname.endsWith("/__tystio_run")) {
         const request = JSON.parse(init.body || "{}");
         const response = await options.runAgent(request.agent, request.input || {});
         return new w.Response(JSON.stringify(response), { status: 200, headers: { "Content-Type": "application/json" } });

@@ -5,21 +5,21 @@ from dataclasses import dataclass
 from typing import Any
 
 from locale_fakes import PHONE_PATTERNS, WIDTH_STEPS
-from motif.agent.blocks import pii
-from motif.agent.blocks.classify import Classification, Label, classify
-from motif.agent.blocks.guardrail import (
+from tystio.agent.blocks import pii
+from tystio.agent.blocks.classify import Classification, Label, classify
+from tystio.agent.blocks.guardrail import (
     Ask,
     GuardrailCheck,
     GuardrailDecision,
     GuardrailFinding,
     Stage,
 )
-from motif.agent.blocks.normalize import normalize
-from motif.agent.blocks.pii import Masked
-from motif.agent.blocks.repository.model import ModelProvider
-from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
-from motif.agent.blocks.route import RouteRule, RoutingResult, route
-from motif.agent.sdk import (
+from tystio.agent.blocks.normalize import normalize
+from tystio.agent.blocks.pii import Masked
+from tystio.agent.blocks.repository.model import ModelProvider
+from tystio.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
+from tystio.agent.blocks.route import RouteRule, RoutingResult, route
+from tystio.agent.sdk import (
     Context,
     Diagnostic,
     Snapshot,

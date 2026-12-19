@@ -6,7 +6,7 @@ The agent code stays the same from a laptop to a container stack. What changes i
 
 | Level | Runs as | Audit | Effect journal | Spans | Here |
 |---|---|---|---|---|---|
-| Local | Python CLI | `.motif/audit.jsonl` | in memory | `.motif/spans.jsonl` | [Local](#local) |
+| Local | Python CLI | `.tystio/audit.jsonl` | in memory | `.tystio/spans.jsonl` | [Local](#local) |
 | Docker Compose | FastAPI in a container | JSON Lines on a volume | PostgreSQL | OTLP to a Collector, then Jaeger | [`docker/`](docker) |
 
 Cloud templates (EC2, ECS Fargate, Lambda, Bedrock AgentCore, EKS) are not in this repository.
@@ -14,10 +14,10 @@ Cloud templates (EC2, ECS Fargate, Lambda, Bedrock AgentCore, EKS) are not in th
 ## Local
 
 ```bash
-python -m pip install "motif-agent[viewer,otel-file]==0.4.0"
+python -m pip install "tystio-agent[viewer,otel-file]==0.4.0"
 ```
 
-`App.development()` writes audit events to `.motif/audit.jsonl` and, with the `otel-file` extra, spans to `.motif/spans.jsonl`. Read a run back with `motif-agent trace --spans .motif/spans.jsonl --run <run_id> --format tree`. `motif-agent dev --app module:factory` serves the viewer with a run button on `127.0.0.1` only. The guide's getting-started page starts from here.
+`App.development()` writes audit events to `.tystio/audit.jsonl` and, with the `otel-file` extra, spans to `.tystio/spans.jsonl`. Read a run back with `tystio-agent trace --spans .tystio/spans.jsonl --run <run_id> --format tree`. `tystio-agent dev --app module:factory` serves the viewer with a run button on `127.0.0.1` only. The guide's getting-started page starts from here.
 
 ## Docker Compose
 
@@ -60,7 +60,7 @@ Every response carries `X-Run-Id`. Read that run from the audit log:
 
 ```bash
 docker compose -f deploy/docker/compose.yaml exec agent-api \
-  motif-agent trace --audit /data/audit.jsonl --run <X-Run-Id> --format tree
+  tystio-agent trace --audit /data/audit.jsonl --run <X-Run-Id> --format tree
 ```
 
 - Jaeger: <http://127.0.0.1:16686>, service `support-agent`. Spans carry run IDs, routes and decisions, not arguments, model bodies or return values.
@@ -79,11 +79,11 @@ Spans go through a batch exporter. When the Collector is down (`docker compose s
 
 ### What this demo leaves out
 
-- It runs in the development posture (`MOTIF_ENV=development`): no signed policy, no receipt keys, and every request uses the default principal. For a service, build a SECURE app as in the guide's production page and pass `principal=` to `install`.
+- It runs in the development posture (`TYSTIO_ENV=development`): no signed policy, no receipt keys, and every request uses the default principal. For a service, build a SECURE app as in the guide's production page and pass `principal=` to `install`.
 - There is no authentication, TLS or reverse proxy. Keep the ports on loopback, or put an authenticating proxy in front.
 - The database password is a demo value. Set `POSTGRES_PASSWORD` before the first `up` to change it.
 - The audit log is a file on one volume, so run one `agent-api` replica per audit volume. To run more replicas, give each one an `OutboxAuditSink` on its own disk and run `OutboxShipper(path, insert)` as a separate job that copies the records into a central store such as PostgreSQL.
-- Do not serve `motif-agent dev` from a container. Its page can run agents, so it binds loopback only; this stack serves the static page instead.
+- Do not serve `tystio-agent dev` from a container. Its page can run agents, so it binds loopback only; this stack serves the static page instead.
 - There are no metrics, Prometheus or Grafana. The app sends spans only.
 
 ### Files

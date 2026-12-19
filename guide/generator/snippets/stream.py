@@ -1,7 +1,7 @@
 import asyncio
 
-from motif.agent.app import App
-from motif.agent.sdk import Context, ListSink, VerifiedStream
+from tystio.agent.app import App
+from tystio.agent.sdk import Context, ListSink, VerifiedStream
 
 app = App.development(audit=None, banner=False, summary=False, trace=False)
 

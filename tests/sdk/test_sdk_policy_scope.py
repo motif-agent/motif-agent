@@ -5,9 +5,9 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.kernel.audit import AuditEvent, AuditEventType
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.sdk import (
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.sdk import (
     AssuranceRegistry,
     Context,
     ReleaseDecision,

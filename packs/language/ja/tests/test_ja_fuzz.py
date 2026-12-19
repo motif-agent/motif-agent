@@ -4,8 +4,8 @@ from decimal import Decimal
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs.ja import date as dates
-from motif.packs.ja import number, period, quantity, text
+from tystio.packs.ja import date as dates
+from tystio.packs.ja import number, period, quantity, text
 
 FUZZ = settings(max_examples=200, derandomize=True, database=None, deadline=None)
 REPRODUCIBLE = settings(derandomize=True, database=None, deadline=None)

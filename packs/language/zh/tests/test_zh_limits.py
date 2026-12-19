@@ -5,9 +5,9 @@ from types import ModuleType
 
 import pytest
 
-from motif.agent.sdk.testing import LINEAR_LIMIT, text_growth
-from motif.packs.zh import _tools, number, period, quantity
-from motif.packs.zh import date as dates
+from tystio.agent.sdk.testing import LINEAR_LIMIT, text_growth
+from tystio.packs.zh import _tools, number, period, quantity
+from tystio.packs.zh import date as dates
 
 TODAY = date(2026, 12, 6)
 THIRTY_DIGITS = "1" + "0" * 29

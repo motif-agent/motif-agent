@@ -4,16 +4,16 @@ from typing import Any, cast
 import pytest
 
 from block_fakes import FakeCalls, codes, running, verified
-from motif.agent.blocks import entity
-from motif.agent.blocks.entity import Linked, MasterCodeVerifier
-from motif.agent.blocks.repository.master import (
+from tystio.agent.blocks import entity
+from tystio.agent.blocks.entity import Linked, MasterCodeVerifier
+from tystio.agent.blocks.repository.master import (
     MASTER_ACTION,
     MasterProvider,
     MasterQuery,
     MasterRecord,
     MasterResponseInvalid,
 )
-from motif.agent.sdk import ReleaseDecision, Verdict, agent
+from tystio.agent.sdk import ReleaseDecision, Verdict, agent
 
 
 class Master:

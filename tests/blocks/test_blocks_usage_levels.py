@@ -9,7 +9,7 @@ from typing import Any, Literal
 import pytest
 
 from block_fakes import FakeCalls, running, verified
-from motif.agent.blocks import (
+from tystio.agent.blocks import (
     batch,
     context,
     document,
@@ -21,22 +21,22 @@ from motif.agent.blocks import (
     template,
     tool,
 )
-from motif.agent.blocks import date as dates
-from motif.agent.blocks import state as states
-from motif.agent.blocks.answer import answer
-from motif.agent.blocks.assurance import InjectionVerifier
-from motif.agent.blocks.calculate import calculate
-from motif.agent.blocks.chunk import chunk
-from motif.agent.blocks.clarify import Slot, clarify
-from motif.agent.blocks.classify import Classification, ClassificationInvalid, classify
-from motif.agent.blocks.document import ParserProvider
-from motif.agent.blocks.extract import extract
-from motif.agent.blocks.generate import GroundingVerifier, generate
-from motif.agent.blocks.guardrail import LengthCheck, ModelCheck, guardrail
-from motif.agent.blocks.normalize import normalize
-from motif.agent.blocks.output import SchemaVerifier
-from motif.agent.blocks.repository.master import MasterProvider, MasterQuery, MasterRecord
-from motif.agent.blocks.repository.model import (
+from tystio.agent.blocks import date as dates
+from tystio.agent.blocks import state as states
+from tystio.agent.blocks.answer import answer
+from tystio.agent.blocks.assurance import InjectionVerifier
+from tystio.agent.blocks.calculate import calculate
+from tystio.agent.blocks.chunk import chunk
+from tystio.agent.blocks.clarify import Slot, clarify
+from tystio.agent.blocks.classify import Classification, ClassificationInvalid, classify
+from tystio.agent.blocks.document import ParserProvider
+from tystio.agent.blocks.extract import extract
+from tystio.agent.blocks.generate import GroundingVerifier, generate
+from tystio.agent.blocks.guardrail import LengthCheck, ModelCheck, guardrail
+from tystio.agent.blocks.normalize import normalize
+from tystio.agent.blocks.output import SchemaVerifier
+from tystio.agent.blocks.repository.master import MasterProvider, MasterQuery, MasterRecord
+from tystio.agent.blocks.repository.model import (
     ModelProvider,
     ModelRequest,
     ModelResponseInvalid,
@@ -44,16 +44,16 @@ from motif.agent.blocks.repository.model import (
     chat_prompt,
     reply_object,
 )
-from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
-from motif.agent.blocks.repository.sql import Rows, SqlProvider, SqlQuery
-from motif.agent.blocks.rerank import RerankProvider, rerank
-from motif.agent.blocks.retrieve import retrieve
-from motif.agent.blocks.route import route
-from motif.agent.blocks.sql import SqlPolicy
-from motif.agent.blocks.state import DialogueState
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import Verdict, block
-from motif.agent.sdk.schema import schema_of
+from tystio.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
+from tystio.agent.blocks.repository.sql import Rows, SqlProvider, SqlQuery
+from tystio.agent.blocks.rerank import RerankProvider, rerank
+from tystio.agent.blocks.retrieve import retrieve
+from tystio.agent.blocks.route import route
+from tystio.agent.blocks.sql import SqlPolicy
+from tystio.agent.blocks.state import DialogueState
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import Verdict, block
+from tystio.agent.sdk.schema import schema_of
 
 type Chat = Callable[[str], Awaitable[str]]
 

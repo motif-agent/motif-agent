@@ -34,7 +34,7 @@
         },
         {
           "id": "adoption",
-          "en": "Adopt Motif step by step",
+          "en": "Adopt Tystio step by step",
           "ko": "단계별로 도입하기",
           "icon": "layers",
           "source": "guide/content/{lang}/adoption.html"
@@ -81,8 +81,8 @@
       "items": [
         {
           "id": "integration",
-          "en": "Integrate Motif into an application",
-          "ko": "애플리케이션에 Motif 적용하기",
+          "en": "Integrate Tystio into an application",
+          "ko": "애플리케이션에 Tystio 적용하기",
           "icon": "plug",
           "source": "guide/content/{lang}/integration.html"
         },
@@ -143,8 +143,8 @@
       "items": [
         {
           "id": "extensions",
-          "en": "Extend Motif",
-          "ko": "Motif 확장하기",
+          "en": "Extend Tystio",
+          "ko": "Tystio 확장하기",
           "icon": "wheel",
           "source": "guide/content/{lang}/extensions.html"
         }

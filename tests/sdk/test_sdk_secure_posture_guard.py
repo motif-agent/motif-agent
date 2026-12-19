@@ -5,11 +5,11 @@ from typing import Any
 import pytest
 
 from app_support import Recorded, secure_kwargs, security_for
-from motif.agent import App
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.kernel.dimensions import AssuranceRegistry
-from motif.agent.sdk import Runtime, SdkWarning
-from motif.agent.sdk.security.config import SecurityConfigurationError, require_secure_posture
+from tystio.agent import App
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.kernel.dimensions import AssuranceRegistry
+from tystio.agent.sdk import Runtime, SdkWarning
+from tystio.agent.sdk.security.config import SecurityConfigurationError, require_secure_posture
 
 
 def test_development_runtime_is_refused() -> None:
@@ -43,15 +43,15 @@ def test_object_without_report_is_refused() -> None:
 
 @pytest.mark.parametrize("value", ["prod", "PRD", " live "])
 def test_production_like_environment_warns(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
-    monkeypatch.setenv("MOTIF_ENV", value)
-    with pytest.warns(SdkWarning, match="MOTIF_ENV"):
+    monkeypatch.setenv("TYSTIO_ENV", value)
+    with pytest.warns(SdkWarning, match="TYSTIO_ENV"):
         Runtime.development()
 
 
 def test_server_launcher_warns_without_declared_environment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("MOTIF_ENV", raising=False)
+    monkeypatch.delenv("TYSTIO_ENV", raising=False)
     monkeypatch.setattr("sys.argv", ["/srv/venv/bin/gunicorn", "app:api"])
     with pytest.warns(SdkWarning, match="server"):
         assert App.development(summary=False).runtime is not None
@@ -60,14 +60,14 @@ def test_server_launcher_warns_without_declared_environment(
 def test_declared_development_environment_does_not_warn(
     monkeypatch: pytest.MonkeyPatch, recwarn: pytest.WarningsRecorder
 ) -> None:
-    monkeypatch.setenv("MOTIF_ENV", "development")
+    monkeypatch.setenv("TYSTIO_ENV", "development")
     monkeypatch.setattr("sys.argv", ["/srv/venv/bin/uvicorn", "app:api"])
     Runtime.development()
     assert not [w for w in recwarn if issubclass(w.category, SdkWarning)]
 
 
 def test_production_still_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MOTIF_ENV", "production")
+    monkeypatch.setenv("TYSTIO_ENV", "production")
     with pytest.raises(SecurityConfigurationError):
         Runtime.development()
 
@@ -106,9 +106,9 @@ def test_a_journal_that_does_not_say_whether_it_is_durable_is_refused(tmp_path: 
 
 
 def test_only_the_secure_posture_needs_a_waiver_for_a_volatile_journal(tmp_path: Path) -> None:
-    from motif.agent.ext.storage.journal import FileEffectJournal
-    from motif.agent.sdk.security.config import SecurityConfig
-    from motif.agent.sdk.security.validation import validate_settings
+    from tystio.agent.ext.storage.journal import FileEffectJournal
+    from tystio.agent.sdk.security.config import SecurityConfig
+    from tystio.agent.sdk.security.validation import validate_settings
 
     durable = FileEffectJournal(tmp_path / "effects.log")
     try:

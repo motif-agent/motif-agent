@@ -5,15 +5,15 @@ from pathlib import Path
 import pytest
 
 from devtools_support import ModuleWriter, module_writer
-from motif.agent.cli.commands import main
-from motif.agent.devtools.app import load_app
-from motif.viewer.schema import validate_manifest
+from tystio.agent.cli.commands import main
+from tystio.agent.devtools.app import load_app
+from tystio.viewer.schema import validate_manifest
 
 APP_MODULE = """
 import os
 
-from motif.agent import App
-from motif.agent.sdk import Context, ReleaseResult
+from tystio.agent import App
+from tystio.agent.sdk import Context, ReleaseResult
 
 app = App.development(audit=os.environ["APP_AUDIT"], banner=False, summary=False)
 

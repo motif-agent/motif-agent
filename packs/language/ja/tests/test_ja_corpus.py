@@ -4,7 +4,7 @@ import pytest
 
 import golden_corpus
 from golden_corpus import Line
-from motif.packs.ja import number, quantity
+from tystio.packs.ja import number, quantity
 
 CORPUS = Path(__file__).parent / "corpus"
 NUMBERS = CORPUS / "number_extract.tsv"

@@ -12,8 +12,8 @@ from cryptography.hazmat.primitives.serialization import (
     PublicFormat,
 )
 
-from motif.agent.ext.trust import asymmetric
-from motif.agent.ext.trust.asymmetric import (
+from tystio.agent.ext.trust import asymmetric
+from tystio.agent.ext.trust.asymmetric import (
     DOMAIN_PREFIX,
     ED25519_V1,
     AsymmetricUnavailable,
@@ -80,7 +80,7 @@ def test_missing_cryptography_raises_unavailable_with_install_hint(
         return real_import(name, *args, **kwargs)  # type: ignore[arg-type]
 
     monkeypatch.setattr(builtins, "__import__", blocked)
-    with pytest.raises(AsymmetricUnavailable, match=r"motif-agent\[asymmetric\]"):
+    with pytest.raises(AsymmetricUnavailable, match=r"tystio-agent\[asymmetric\]"):
         asymmetric.generate_private_key()
 
 

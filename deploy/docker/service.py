@@ -11,10 +11,10 @@ from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
-from motif.agent.app import App
-from motif.agent.ext.integrations.fastapi import install, release_response
-from motif.agent.ext.storage.postgres import PostgresEffectJournal
-from motif.agent.sdk import MODEL_ACTION, Context, OperationKind, ReleaseResult
+from tystio.agent.app import App
+from tystio.agent.ext.integrations.fastapi import install, release_response
+from tystio.agent.ext.storage.postgres import PostgresEffectJournal
+from tystio.agent.sdk import MODEL_ACTION, Context, OperationKind, ReleaseResult
 
 AUDIT_PATH = Path("/data/audit.jsonl")
 FAQ = {

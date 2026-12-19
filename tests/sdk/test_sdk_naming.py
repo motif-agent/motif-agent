@@ -1,7 +1,7 @@
 import pytest
 
-from motif.agent.sdk import SdkError
-from motif.agent.sdk.naming import (
+from tystio.agent.sdk import SdkError
+from tystio.agent.sdk.naming import (
     VERBS,
     decode,
     encode,

@@ -3,7 +3,7 @@ import zlib
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs.pdf import form, metadata, outline, text
+from tystio.packs.pdf import form, metadata, outline, text
 
 FUZZ = settings(max_examples=150, derandomize=True, database=None, deadline=None)
 PIECES = st.sampled_from(

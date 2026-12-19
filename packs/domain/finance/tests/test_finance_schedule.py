@@ -2,8 +2,8 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.sdk import json_value
-from motif.packs.finance.loan import repayment, schedule
+from tystio.agent.sdk import json_value
+from tystio.packs.finance.loan import repayment, schedule
 
 SCHEDULE = "packs/finance/loan/schedule.py"
 

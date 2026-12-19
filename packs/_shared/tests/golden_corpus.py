@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from motif.agent.contracts import ParsedNumber, ParsedQuantity
+from tystio.agent.contracts import ParsedNumber, ParsedQuantity
 
 NOTHING = "-"
 REFUSED = "!"

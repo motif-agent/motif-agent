@@ -11,35 +11,35 @@ from typing import Any
 import pytest
 
 from forking_support import FORKING, in_forked_child
-from motif.agent._internal.runtime.effects.managed import ManagedEffect
-from motif.agent._internal.runtime.mediation import Kernel
-from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
-from motif.agent.ext.storage.anchor import FileHeadAnchor
-from motif.agent.ext.storage.chainlog import AnchorStatus
-from motif.agent.ext.storage.errors import (
+from tystio.agent._internal.runtime.effects.managed import ManagedEffect
+from tystio.agent._internal.runtime.mediation import Kernel
+from tystio.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from tystio.agent.ext.storage.anchor import FileHeadAnchor
+from tystio.agent.ext.storage.chainlog import AnchorStatus
+from tystio.agent.ext.storage.errors import (
     JournalClosed,
     JournalCorrupt,
     JournalLocked,
     TailTruncated,
 )
-from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.ext.storage.ledger import FileRecordingLedger
-from motif.agent.kernel.digest import canonical_json, digest_of_bytes, snapshot_of
-from motif.agent.kernel.effects.errors import (
+from tystio.agent.ext.storage.journal import FileEffectJournal
+from tystio.agent.ext.storage.ledger import FileRecordingLedger
+from tystio.agent.kernel.digest import canonical_json, digest_of_bytes, snapshot_of
+from tystio.agent.kernel.effects.errors import (
     EffectAlreadyRecorded,
     IllegalTransition,
     JournalUnavailable,
 )
-from motif.agent.kernel.effects.state import EffectState, RecoveryMode
-from motif.agent.kernel.operation import Operation, OperationKind
-from motif.agent.platform.offload import (
+from tystio.agent.kernel.effects.state import EffectState, RecoveryMode
+from tystio.agent.kernel.operation import Operation, OperationKind
+from tystio.agent.platform.offload import (
     SerialThread,
     WorkAbandoned,
     serial_thread_for,
 )
-from motif.agent.ports.journal import EffectMeta, JournalWrite
-from motif.agent.sdk.execution.development import VirtualClock
-from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from tystio.agent.ports.journal import EffectMeta, JournalWrite
+from tystio.agent.sdk.execution.development import VirtualClock
+from tystio.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from waiting import run_ready_tasks
 
 ROUTE = (OperationKind.TOOL_CALL, "mail", "send")

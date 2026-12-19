@@ -4,11 +4,11 @@ import unicodedata
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks.chunk import chunk
-from motif.agent.blocks.chunk.service import chunks_of
-from motif.agent.blocks.document import ParsedDocument, ParsedPage
-from motif.agent.blocks.repository.search import Document
-from motif.agent.sdk.testing import LINEAR_LIMIT, text_growth
+from tystio.agent.blocks.chunk import chunk
+from tystio.agent.blocks.chunk.service import chunks_of
+from tystio.agent.blocks.document import ParsedDocument, ParsedPage
+from tystio.agent.blocks.repository.search import Document
+from tystio.agent.sdk.testing import LINEAR_LIMIT, text_growth
 
 ARTICLE = (
     "환불 규정\n\n"

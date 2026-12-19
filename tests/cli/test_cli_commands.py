@@ -12,15 +12,15 @@ import pytest
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
 from golden import assert_golden
-from motif.agent.cli import _viewer as cli_viewer
-from motif.agent.cli import run as cli
-from motif.agent.cli.commands import main
-from motif.agent.ext.audit.jsonl import JsonlAuditSink
-from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
-from motif.agent.platform.ids import CountingIds, ids_from
-from motif.agent.sdk import Protection, Runtime, SecurityPosture
-from motif.viewer.schema import validate_manifest, validate_run_response
-from motif.viewer.server import RunCommand
+from tystio.agent.cli import _viewer as cli_viewer
+from tystio.agent.cli import run as cli
+from tystio.agent.cli.commands import main
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink
+from tystio.agent.kernel.release import ReleaseDecision, ReleaseResult
+from tystio.agent.platform.ids import CountingIds, ids_from
+from tystio.agent.sdk import Protection, Runtime, SecurityPosture
+from tystio.viewer.schema import validate_manifest, validate_run_response
+from tystio.viewer.server import RunCommand
 
 
 @pytest.fixture
@@ -45,10 +45,10 @@ import os
 from datetime import timedelta
 from typing import Any
 
-from motif.agent.kernel.labels import Destination, SecurityLabel
-from motif.agent.devtools.app import AgentApp
-from motif.agent.ext.replay.recording import FileRecordVault, Recorder, RecordingLedger
-from motif.agent.sdk import (
+from tystio.agent.kernel.labels import Destination, SecurityLabel
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.ext.replay.recording import FileRecordVault, Recorder, RecordingLedger
+from tystio.agent.sdk import (
     MODEL_ACTION,
     AssuranceRegistry,
     Context,
@@ -121,8 +121,8 @@ def labelled() -> AgentApp:
 WITHHELD_APP = """
 from typing import Any
 
-from motif.agent.devtools.app import AgentApp
-from motif.agent.sdk import (
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.sdk import (
     Context,
     Diagnostic,
     ReleaseResult,
@@ -164,7 +164,7 @@ def run_chat(app: str, run_id: str, *extra: str) -> int:
 def test_help_names_every_command(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--help"]) == 0
     out = capsys.readouterr().out
-    assert out.startswith("usage: motif-agent")
+    assert out.startswith("usage: tystio-agent")
     for command in ("manifest", "trace", "run", "dev"):
         assert command in out
 
@@ -172,7 +172,7 @@ def test_help_names_every_command(capsys: pytest.CaptureFixture[str]) -> None:
 @pytest.mark.parametrize("command", ["manifest", "trace", "run", "dev"])
 def test_each_command_has_help(command: str, capsys: pytest.CaptureFixture[str]) -> None:
     assert main([command, "--help"]) == 0
-    assert capsys.readouterr().out.startswith(f"usage: motif-agent {command}")
+    assert capsys.readouterr().out.startswith(f"usage: tystio-agent {command}")
 
 
 def test_a_missing_command_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
@@ -192,23 +192,23 @@ def test_an_unknown_trace_format_is_a_usage_error(capsys: pytest.CaptureFixture[
 
 def test_the_module_entry_point_prints_usage() -> None:
     completed = subprocess.run(
-        [sys.executable, "-m", "motif.agent.cli", "--help"],
+        [sys.executable, "-m", "tystio.agent.cli", "--help"],
         capture_output=True,
         text=True,
         timeout=60,
         check=False,
     )
     assert completed.returncode == 0
-    assert completed.stdout.startswith("usage: motif-agent")
+    assert completed.stdout.startswith("usage: tystio-agent")
 
 
 def test_the_module_entry_point_exits_with_the_cli_status(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(sys, "argv", ["motif-agent", "trace"])
-    monkeypatch.delitem(sys.modules, "motif.agent.devtools.__main__", raising=False)
+    monkeypatch.setattr(sys, "argv", ["tystio-agent", "trace"])
+    monkeypatch.delitem(sys.modules, "tystio.agent.devtools.__main__", raising=False)
     with pytest.raises(SystemExit) as exit_request:
-        runpy.run_module("motif.agent.cli", run_name="__main__")
+        runpy.run_module("tystio.agent.cli", run_name="__main__")
     assert exit_request.value.code == 2
     assert "--run is required" in capsys.readouterr().err
 
@@ -350,7 +350,7 @@ def test_run_points_at_the_trace_command_when_the_app_has_an_audit_log(
     assert run_chat(f"{chat_app}:audited", "r-audit") == 0
     out = capsys.readouterr().out
     assert out.splitlines()[-1] == (
-        f"view the run: motif-agent trace --audit {audit_file} --run r-audit"
+        f"view the run: tystio-agent trace --audit {audit_file} --run r-audit"
     )
     assert audit_file.is_file()
 
@@ -673,8 +673,8 @@ def test_run_json_carries_withheld_decisions_and_diagnostics(
 
 
 PRINTING_APP = """
-from motif.agent.devtools.app import AgentApp
-from motif.agent.sdk import Context, Runtime, agent
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.sdk import Context, Runtime, agent
 
 
 @agent
@@ -737,7 +737,7 @@ def test_manifest_keeps_what_the_app_prints_on_import_off_standard_output(
     ("request_text", "message"),
     [
         ("{not json", "cli/run.py: run: --json: invalid JSON: "),
-        ('{"agent": "chat"}', "motif/viewer/schema.py: run request: input must be a JSON object"),
+        ('{"agent": "chat"}', "tystio/viewer/schema.py: run request: input must be a JSON object"),
         (
             '{"agent": "nobody", "input": {}}',
             "cli/common.py: run: --agent: unknown agent 'nobody'; ",
@@ -988,18 +988,18 @@ def test_dev_commands_build_the_manifest_and_run_agents_in_subprocesses(
 
 
 PACK_MODULE = """
-from motif.agent import Pack
+from tystio.agent import Pack
 
 pack = Pack("ko", group="language", languages=["ko"], license="Apache-2.0")
 wrong = Pack("zh", group="language")
 """
 
 NEEDS_EXTRA_MODULE = """
-import motif_test_absent_dependency
+import tystio_test_absent_dependency
 """
 
 BROKEN_MODULE = """
-import motif.agent.motif_test_absent_module
+import tystio.agent.tystio_test_absent_module
 """
 
 
@@ -1008,12 +1008,12 @@ def test_pack_list_shows_installed_packs_and_loads_them_only_when_asked(
 ) -> None:
     from importlib.metadata import EntryPoint
 
-    from motif.agent.app import pack as pack_module
+    from tystio.agent.app import pack as pack_module
 
     name = modules.write(PACK_MODULE, "pack")
     points = (
-        EntryPoint("ko", f"{name}:pack", "motif.packs"),
-        EntryPoint("ja", f"{name}:wrong", "motif.packs"),
+        EntryPoint("ko", f"{name}:pack", "tystio.packs"),
+        EntryPoint("ja", f"{name}:wrong", "tystio.packs"),
     )
     monkeypatch.setattr(pack_module, "entry_points", lambda group: points)
 
@@ -1033,35 +1033,35 @@ def test_pack_list_reports_a_missing_extra_without_failing(
 ) -> None:
     from importlib.metadata import EntryPoint
 
-    from motif.agent.app import pack as pack_module
+    from tystio.agent.app import pack as pack_module
 
     extra = modules.write(NEEDS_EXTRA_MODULE, "extra")
     broken = modules.write(BROKEN_MODULE, "broken")
-    points = (EntryPoint("pdf", f"{extra}:pack", "motif.packs"),)
+    points = (EntryPoint("pdf", f"{extra}:pack", "tystio.packs"),)
     monkeypatch.setattr(pack_module, "entry_points", lambda group: points)
     assert main(["pack", "list", "--load", "--format", "json"]) == 0
     [pdf] = json.loads(capsys.readouterr().out)
-    assert "motif_test_absent_dependency" in pdf["missing"] and "error" not in pdf
+    assert "tystio_test_absent_dependency" in pdf["missing"] and "error" not in pdf
     assert main(["pack", "list", "--load"]) == 0
     assert "NEEDS EXTRA" in capsys.readouterr().out
 
-    points = (EntryPoint("ko", f"{broken}:pack", "motif.packs"),)
+    points = (EntryPoint("ko", f"{broken}:pack", "tystio.packs"),)
     monkeypatch.setattr(pack_module, "entry_points", lambda group: points)
     assert main(["pack", "list", "--load", "--format", "json"]) == 1
     [ko] = json.loads(capsys.readouterr().out)
-    assert "motif.agent.motif_test_absent_module" in ko["error"]
+    assert "tystio.agent.tystio_test_absent_module" in ko["error"]
 
 
 def test_pack_list_without_packs_says_how_to_install_them(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from motif.agent.app import pack as pack_module
+    from tystio.agent.app import pack as pack_module
 
     monkeypatch.setattr(pack_module, "entry_points", lambda group: ())
     assert main(["pack", "list"]) == 0
     assert capsys.readouterr().out == (
         "no packs installed; install the packs you use as extras of the core, "
-        "such as pip install 'motif-agent[ko,pdf]' or 'motif-agent[all]'\n"
+        "such as pip install 'tystio-agent[ko,pdf]' or 'tystio-agent[all]'\n"
     )
 
 
@@ -1071,8 +1071,8 @@ from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 
-from motif.agent.devtools.app import AgentApp
-from motif.agent.sdk import Context, Runtime, agent
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.sdk import Context, Runtime, agent
 
 
 class Status(Enum):
@@ -1112,8 +1112,8 @@ def test_run_json_writes_dates_enums_and_dataclasses_in_their_json_form(
 
 
 NUMBERS_APP = """
-from motif.agent.devtools.app import AgentApp
-from motif.agent.sdk import Context, Runtime, agent
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.sdk import Context, Runtime, agent
 
 
 @agent
@@ -1169,10 +1169,10 @@ from typing import Any
 
 import httpx2
 
-from motif.agent.bridge.transport import MediatedHttp
-from motif.agent.devtools.app import AgentApp
-from motif.agent.ext.replay.recording import FileRecordVault, Recorder, RecordingLedger
-from motif.agent.sdk import Context, Runtime, agent, wall_clock
+from tystio.agent.bridge.transport import MediatedHttp
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.ext.replay.recording import FileRecordVault, Recorder, RecordingLedger
+from tystio.agent.sdk import Context, Runtime, agent, wall_clock
 
 API = "https://api.example.test"
 
@@ -1267,7 +1267,7 @@ def test_version_names_the_installed_distribution(capsys: pytest.CaptureFixture[
     from importlib.metadata import version
 
     assert main(["--version"]) == 0
-    assert capsys.readouterr().out == f"motif-agent {version('motif-agent')}\n"
+    assert capsys.readouterr().out == f"tystio-agent {version('tystio-agent')}\n"
 
 
 def test_pack_list_fails_when_two_distributions_declare_one_pack_name(
@@ -1275,13 +1275,13 @@ def test_pack_list_fails_when_two_distributions_declare_one_pack_name(
 ) -> None:
     from importlib.metadata import EntryPoint
 
-    from motif.agent.app import pack as pack_module
+    from tystio.agent.app import pack as pack_module
 
     name = modules.write(PACK_MODULE, "pack")
     points = (
-        EntryPoint("ko", f"{name}:pack", "motif.packs"),
-        EntryPoint("ko", f"{name}:other", "motif.packs"),
-        EntryPoint("ja", f"{name}:pack", "motif.packs"),
+        EntryPoint("ko", f"{name}:pack", "tystio.packs"),
+        EntryPoint("ko", f"{name}:other", "tystio.packs"),
+        EntryPoint("ja", f"{name}:pack", "tystio.packs"),
     )
     monkeypatch.setattr(pack_module, "entry_points", lambda group: points)
 

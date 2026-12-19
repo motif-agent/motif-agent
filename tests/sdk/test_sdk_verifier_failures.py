@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.sdk import OutputGate, Verdict
+from tystio.agent.sdk import OutputGate, Verdict
 
 
 class Raising:

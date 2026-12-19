@@ -6,11 +6,11 @@ from typing import Any
 
 import pytest
 
-from motif.agent._internal.runtime.effects.managed import ManagedEffect
-from motif.agent._internal.runtime.labels import LabelAuthority
-from motif.agent._internal.runtime.mediation import Kernel
-from motif.agent._internal.runtime.policy.holder import PolicyHolder
-from motif.agent._internal.runtime.runs.run_identity import (
+from tystio.agent._internal.runtime.effects.managed import ManagedEffect
+from tystio.agent._internal.runtime.labels import LabelAuthority
+from tystio.agent._internal.runtime.mediation import Kernel
+from tystio.agent._internal.runtime.policy.holder import PolicyHolder
+from tystio.agent._internal.runtime.runs.run_identity import (
     MAX_SEQUENCE,
     AdmittedRun,
     ExternalRunId,
@@ -18,13 +18,13 @@ from motif.agent._internal.runtime.runs.run_identity import (
     RunIdentity,
     RunSequence,
 )
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.ext.storage.state_log import FileStateLog
-from motif.agent.kernel.digest import JsonRefused, exact_json, snapshot_of, strict_json
-from motif.agent.kernel.effects.errors import JournalUnavailable
-from motif.agent.kernel.effects.state import EffectState
-from motif.agent.kernel.environment import EnvironmentEvidence, EnvironmentVerifier
-from motif.agent.kernel.labels import (
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.ext.storage.state_log import FileStateLog
+from tystio.agent.kernel.digest import JsonRefused, exact_json, snapshot_of, strict_json
+from tystio.agent.kernel.effects.errors import JournalUnavailable
+from tystio.agent.kernel.effects.state import EffectState
+from tystio.agent.kernel.environment import EnvironmentEvidence, EnvironmentVerifier
+from tystio.agent.kernel.labels import (
     ClassificationLevel,
     DeclassificationGrant,
     Declassifier,
@@ -32,21 +32,21 @@ from motif.agent.kernel.labels import (
     SecurityLabel,
     declassification_payload,
 )
-from motif.agent.kernel.operation import MediationDenied, Operation, OperationKind
-from motif.agent.kernel.permission_value import Permission
-from motif.agent.kernel.policy.bundle import (
+from tystio.agent.kernel.operation import MediationDenied, Operation, OperationKind
+from tystio.agent.kernel.permission_value import Permission
+from tystio.agent.kernel.policy.bundle import (
     BundleRejected,
     BundleRejection,
     PolicyBundle,
     RelaxationApproval,
 )
-from motif.agent.kernel.policy.codec import decode_bundle, encode_bundle, signed_bytes
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
-from motif.agent.kernel.reasons import RefusalReason
-from motif.agent.kernel.signing import HmacVerifier, hmac_tag
-from motif.agent.kernel.text import shortened
-from motif.agent.platform.authorization import (
+from tystio.agent.kernel.policy.codec import decode_bundle, encode_bundle, signed_bytes
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.kernel.principal import PrincipalContext, PrincipalRef
+from tystio.agent.kernel.reasons import RefusalReason
+from tystio.agent.kernel.signing import HmacVerifier, hmac_tag
+from tystio.agent.kernel.text import shortened
+from tystio.agent.platform.authorization import (
     ApprovalError,
     ApprovalLedger,
     ApprovalRequirement,
@@ -54,7 +54,7 @@ from motif.agent.platform.authorization import (
     Decision,
     grant_payload,
 )
-from motif.agent.ports.state_log import StateMode
+from tystio.agent.ports.state_log import StateMode
 
 KEY = b"k" * 32
 START = datetime(2026, 1, 1, tzinfo=UTC)

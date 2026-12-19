@@ -3,19 +3,19 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from motif.agent._internal.runtime.receipts import ReceiptAuthority
-from motif.agent._internal.runtime.release import ReleaseGate, _Evaluation, _strongest
-from motif.agent._internal.runtime.runs.run_identity import OpenRuns
-from motif.agent.kernel.digest import snapshot_of
-from motif.agent.kernel.receipts import Receipt, Verdict, VerificationMethod, signed_receipt_bytes
-from motif.agent.kernel.release import (
+from tystio.agent._internal.runtime.receipts import ReceiptAuthority
+from tystio.agent._internal.runtime.release import ReleaseGate, _Evaluation, _strongest
+from tystio.agent._internal.runtime.runs.run_identity import OpenRuns
+from tystio.agent.kernel.digest import snapshot_of
+from tystio.agent.kernel.receipts import Receipt, Verdict, VerificationMethod, signed_receipt_bytes
+from tystio.agent.kernel.release import (
     ReasonKind,
     ReleaseDecision,
     ReleasePolicy,
     Requirement,
     is_shortfall_reason,
 )
-from motif.agent.kernel.signing import HmacVerifier, hmac_tag
+from tystio.agent.kernel.signing import HmacVerifier, hmac_tag
 
 KEY = b"k" * 32
 START = datetime(2026, 1, 1, tzinfo=UTC)

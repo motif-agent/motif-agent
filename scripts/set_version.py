@@ -1,4 +1,4 @@
-"""Set the version of motif-agent and motif-packs where it is written, and check that they agree."""
+"""Set the tystio-agent and tystio-packs version where it is written; check that they agree."""
 
 import argparse
 import re
@@ -15,7 +15,7 @@ PACK_PREFIX = "motif-pack-"
 PACKS_PYPROJECT = Path("packs") / "pyproject.toml"
 VERSION = re.compile(r"^\d+(?:\.\d+)*(?:(?:a|b|rc)\d+)?(?:\.post\d+)?(?:\.dev\d+)?$")
 VERSION_LINE = re.compile(r'^version = "[^"]*"$', re.MULTILINE)
-PIN = re.compile(r"(motif-(?:agent|packs)(?:\[[A-Za-z0-9,_-]+\])?==)([0-9][0-9A-Za-z.]*[0-9])")
+PIN = re.compile(r"(tystio-(?:agent|packs)(?:\[[A-Za-z0-9,_-]+\])?==)([0-9][0-9A-Za-z.]*[0-9])")
 TAG = re.compile(r"(\bv)(\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?(?:\.post\d+)?(?:\.dev\d+)?)\b")
 PINNED = (
     "pyproject.toml",
@@ -77,7 +77,7 @@ def requirements(loaded: dict[str, Any]) -> Iterator[str]:
 
 
 def version_problems(root: Path = ROOT) -> list[str]:
-    """A release version, stated alike everywhere; packs ship only in motif-packs."""
+    """A release version, stated alike everywhere; packs ship only in tystio-packs."""
     loaded = pyproject(root)
     version = str(loaded["project"]["version"])
     found: list[str] = []
@@ -88,7 +88,7 @@ def version_problems(root: Path = ROOT) -> list[str]:
         named = requirement_name(requirement)
         if named is not None and named.startswith(PACK_PREFIX):
             found.append(
-                f"pyproject.toml: {requirement!r}: packs ship in motif-packs, "
+                f"pyproject.toml: {requirement!r}: packs ship in tystio-packs, "
                 "so nothing requires a motif-pack-* distribution"
             )
     packs = root / PACKS_PYPROJECT
@@ -105,7 +105,7 @@ def version_problems(root: Path = ROOT) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="set the version of motif-agent and motif-packs")
+    parser = argparse.ArgumentParser(description="set the version of tystio-agent and tystio-packs")
     parser.add_argument("version", nargs="?", help="the new version; omit to only check")
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--no-lock", action="store_true", help="do not run uv lock afterwards")
@@ -130,7 +130,9 @@ def main(argv: list[str] | None = None) -> int:
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     if not failures:
-        print("ok  one release version everywhere it is stated, and packs ship only in motif-packs")
+        print(
+            "ok  one release version everywhere it is stated, and packs ship only in tystio-packs"
+        )
     return 1 if failures else 0
 
 

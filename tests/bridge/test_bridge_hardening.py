@@ -6,16 +6,16 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from motif.agent.blocks.sql import SqlPolicy
-from motif.agent.blocks.sql.policy import violations
-from motif.agent.bridge.contract import RequestRefused
-from motif.agent.bridge.proxy import model_proxy
-from motif.agent.bridge.ruleset import Endpoint, Ruleset
-from motif.agent.bridge.ruleset_json import ruleset_from_json
-from motif.agent.bridge.ruleset_recorder import RuleRecorder
-from motif.agent.bridge.tools import mediated_function
-from motif.agent.bridge.transport import MediatedHttp, _LoopTransports
-from motif.agent.sdk import Runtime, register
+from tystio.agent.blocks.sql import SqlPolicy
+from tystio.agent.blocks.sql.policy import violations
+from tystio.agent.bridge.contract import RequestRefused
+from tystio.agent.bridge.proxy import model_proxy
+from tystio.agent.bridge.ruleset import Endpoint, Ruleset
+from tystio.agent.bridge.ruleset_json import ruleset_from_json
+from tystio.agent.bridge.ruleset_recorder import RuleRecorder
+from tystio.agent.bridge.tools import mediated_function
+from tystio.agent.bridge.transport import MediatedHttp, _LoopTransports
+from tystio.agent.sdk import Runtime, register
 
 ROOT = Path(__file__).resolve().parents[2]
 ANTHROPIC = "https://api.anthropic.com"

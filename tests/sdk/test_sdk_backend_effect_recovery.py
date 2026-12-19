@@ -2,11 +2,11 @@ from typing import Any
 
 import pytest
 
-from motif.agent import App
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.kernel.effects.errors import IllegalTransition
-from motif.agent.kernel.effects.state import EffectState, RecoveryMode
-from motif.agent.sdk import (
+from tystio.agent import App
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.kernel.effects.errors import IllegalTransition
+from tystio.agent.kernel.effects.state import EffectState, RecoveryMode
+from tystio.agent.sdk import (
     AgentRegistry,
     Context,
     EffectIdConflict,
@@ -19,10 +19,10 @@ from motif.agent.sdk import (
     SecurityConfig,
     register,
 )
-from motif.agent.sdk.agents.tool_keys import key_digest
-from motif.agent.sdk.execution.backend import RunRecord, RunState
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.agents.tool_keys import key_digest
+from tystio.agent.sdk.execution.backend import RunRecord, RunState
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution.runtime import services_of
 
 S = EffectState
 charges: list[str] = []

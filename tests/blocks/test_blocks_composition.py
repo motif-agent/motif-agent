@@ -16,27 +16,27 @@ from domain_blocks import (
     triage,
 )
 from locale_fakes import PHONE_PATTERNS, resolve_day_words
-from motif.agent.blocks import context, document, json_value, ranking, sql, template
-from motif.agent.blocks import date as dates
-from motif.agent.blocks import state as states
-from motif.agent.blocks.answer import answer
-from motif.agent.blocks.calculate import CalculationVerifier, calculate
-from motif.agent.blocks.chunk import chunk
-from motif.agent.blocks.clarify import Slot, clarify
-from motif.agent.blocks.date import DateVerifier
-from motif.agent.blocks.document import ParseRequest, ParserProvider
-from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier, extract
-from motif.agent.blocks.generate import CitationVerifier, generate
-from motif.agent.blocks.guardrail import LengthCheck, guardrail
-from motif.agent.blocks.pii import PiiVerifier
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.repository.search import Document, SearchProvider
-from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
-from motif.agent.blocks.rerank import RerankProvider, rerank
-from motif.agent.blocks.retrieve import retrieve
-from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
-from motif.agent.blocks.state import DialogueState
-from motif.agent.sdk import NodeKind, ReleaseDecision, Runtime, Verdict, agent, node_spec_of
+from tystio.agent.blocks import context, document, json_value, ranking, sql, template
+from tystio.agent.blocks import date as dates
+from tystio.agent.blocks import state as states
+from tystio.agent.blocks.answer import answer
+from tystio.agent.blocks.calculate import CalculationVerifier, calculate
+from tystio.agent.blocks.chunk import chunk
+from tystio.agent.blocks.clarify import Slot, clarify
+from tystio.agent.blocks.date import DateVerifier
+from tystio.agent.blocks.document import ParseRequest, ParserProvider
+from tystio.agent.blocks.extract import EntityType, SpanInSourceVerifier, extract
+from tystio.agent.blocks.generate import CitationVerifier, generate
+from tystio.agent.blocks.guardrail import LengthCheck, guardrail
+from tystio.agent.blocks.pii import PiiVerifier
+from tystio.agent.blocks.repository.model import ModelProvider, ModelRequest
+from tystio.agent.blocks.repository.search import Document, SearchProvider
+from tystio.agent.blocks.repository.sql import SqlProvider, SqlQuery
+from tystio.agent.blocks.rerank import RerankProvider, rerank
+from tystio.agent.blocks.retrieve import retrieve
+from tystio.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
+from tystio.agent.blocks.state import DialogueState
+from tystio.agent.sdk import NodeKind, ReleaseDecision, Runtime, Verdict, agent, node_spec_of
 from waiting import park
 
 PAGES = [

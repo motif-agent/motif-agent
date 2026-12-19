@@ -2,9 +2,9 @@ import asyncio
 
 from openai import AsyncOpenAI
 
-from motif.agent.app import App
-from motif.agent.bridge import http
-from motif.agent.sdk import Context, ReleaseResult
+from tystio.agent.app import App
+from tystio.agent.bridge import http
+from tystio.agent.sdk import Context, ReleaseResult
 
 app = App.development(trace=False)
 app.provider("openai", origins=["https://api.openai.com"], kind="model")

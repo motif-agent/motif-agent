@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.kernel.values import Refused, json_object, json_value
+from tystio.agent.kernel.values import Refused, json_object, json_value
 
 
 def test_json_object_returns_the_object_form() -> None:

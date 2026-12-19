@@ -3,9 +3,9 @@ from typing import Any
 
 import pytest
 
-from motif.packs.antimoneylaundering import suspicious
-from motif.packs.antimoneylaundering._rules import Deadline, Effective
-from motif.packs.antimoneylaundering._rules.y2026 import suspicious as rules
+from tystio.packs.antimoneylaundering import suspicious
+from tystio.packs.antimoneylaundering._rules import Deadline, Effective
+from tystio.packs.antimoneylaundering._rules.y2026 import suspicious as rules
 
 
 @pytest.mark.parametrize(

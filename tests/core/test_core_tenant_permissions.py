@@ -4,20 +4,20 @@ from pathlib import Path
 import pytest
 
 from app_support import secure_kwargs
-from motif.agent import App
-from motif.agent.kernel.operation import ExecutionMode, Operation, OperationKind
-from motif.agent.kernel.permission import (
+from tystio.agent import App
+from tystio.agent.kernel.operation import ExecutionMode, Operation, OperationKind
+from tystio.agent.kernel.permission import (
     SHARED_TENANT,
     PermissionRule,
     ServicePurpose,
     StaticDirectory,
     isolates_tenants,
 )
-from motif.agent.kernel.permission_value import Permission
-from motif.agent.kernel.policy.layers import PolicyLayer, combine
-from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
-from motif.agent.sdk import Context
-from motif.agent.sdk.security.config import Protection
+from tystio.agent.kernel.permission_value import Permission
+from tystio.agent.kernel.policy.layers import PolicyLayer, combine
+from tystio.agent.kernel.principal import PrincipalContext, PrincipalRef
+from tystio.agent.sdk import Context
+from tystio.agent.sdk.security.config import Protection
 
 SEARCH = Permission("documents", "search")
 BOT = PrincipalRef("agent", "bot")

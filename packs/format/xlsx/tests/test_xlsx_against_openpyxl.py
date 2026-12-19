@@ -9,7 +9,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs.xlsx import sheet
+from tystio.packs.xlsx import sheet
 
 openpyxl = pytest.importorskip("openpyxl")
 

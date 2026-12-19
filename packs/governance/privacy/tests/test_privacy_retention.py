@@ -3,11 +3,11 @@ from typing import Any
 
 import pytest
 
-from motif.packs.privacy import retention
-from motif.packs.privacy._checks import period_end
-from motif.packs.privacy._rules import Effective
-from motif.packs.privacy._rules.y2026 import retention as rules
-from motif.packs.privacy.retention import Obligation
+from tystio.packs.privacy import retention
+from tystio.packs.privacy._checks import period_end
+from tystio.packs.privacy._rules import Effective
+from tystio.packs.privacy._rules.y2026 import retention as rules
+from tystio.packs.privacy.retention import Obligation
 
 
 def judged(starts: dict[str, Any], on: str, **options: Any) -> tuple[str, str | None, list[str]]:

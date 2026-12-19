@@ -3,13 +3,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from app_support import BUNDLE_KEY, MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwargs
-from motif.agent import App
-from motif.agent.ext.trust.authoring import seal
-from motif.agent.kernel.audit import AuditEventType
-from motif.agent.kernel.policy.bundle import PolicyBundle, RiskTier
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult
-from motif.agent.sdk.security.signing import HmacSigner
+from tystio.agent import App
+from tystio.agent.ext.trust.authoring import seal
+from tystio.agent.kernel.audit import AuditEventType
+from tystio.agent.kernel.policy.bundle import PolicyBundle, RiskTier
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.sdk import Context, ReleaseDecision, ReleaseResult
+from tystio.agent.sdk.security.signing import HmacSigner
 
 
 def successor(version: int) -> PolicyBundle:

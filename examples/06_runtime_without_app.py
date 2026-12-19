@@ -1,7 +1,7 @@
 import asyncio
 from typing import Any
 
-from motif.agent.sdk import (
+from tystio.agent.sdk import (
     MODEL_ACTION,
     Context,
     MediationDenied,
@@ -59,7 +59,7 @@ async def main() -> None:
         except MediationDenied as denied:
             print("req-2 denied:", denied.reason)
         print("tickets deleted by the tool:", DELETED)
-        print("customer lookups outside Motif:", CUSTOMER_LOOKUPS)
+        print("customer lookups outside Tystio:", CUSTOMER_LOOKUPS)
     finally:
         await runtime.aclose()
     try:

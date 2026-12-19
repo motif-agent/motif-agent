@@ -3,11 +3,11 @@ from typing import Any
 import pytest
 
 from block_fakes import codes, running, verified
-from motif.agent.blocks import pii
-from motif.agent.blocks.common import MAX_TEXT_CHARS
-from motif.agent.blocks.pii import DEFAULT_PATTERNS, Masked, PiiFinding, PiiVerifier
-from motif.agent.blocks.pii.service import masked_text
-from motif.agent.sdk import Verdict
+from tystio.agent.blocks import pii
+from tystio.agent.blocks.common import MAX_TEXT_CHARS
+from tystio.agent.blocks.pii import DEFAULT_PATTERNS, Masked, PiiFinding, PiiVerifier
+from tystio.agent.blocks.pii.service import masked_text
+from tystio.agent.sdk import Verdict
 
 TEXT = "Pay 4111 1111 1111 1111 or mail kim@example.com"
 

@@ -1,13 +1,13 @@
-# motif.packs.dart
+# tystio.packs.dart
 
-OpenDART integration pack for [motif-agent](https://github.com/motif-agent/motif-agent): filings, financial statements and amounts from OpenDART.
+OpenDART integration pack for [tystio-agent](https://github.com/motif-agent/motif-agent): filings, financial statements and amounts from OpenDART.
 
 ```bash
-pip install "motif-agent[dart]"
+pip install "tystio-agent[dart]"
 ```
 
 ```python
-from motif.packs import dart
+from tystio.packs import dart
 ```
 
-The pack ships in `motif-packs`; the `dart` extra installs it and its third-party packages.
+The pack ships in `tystio-packs`; the `dart` extra installs it and its third-party packages.

@@ -6,9 +6,9 @@ from typing import Any
 import pytest
 
 from devtools_support import ModuleWriter, module_writer
-from motif.agent.devtools.app import AgentApp
-from motif.agent.devtools.manifest import build_manifest
-from motif.viewer.schema import validate_manifest
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.devtools.manifest import build_manifest
+from tystio.viewer.schema import validate_manifest
 
 
 @pytest.fixture
@@ -19,8 +19,8 @@ def modules(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[ModuleW
 HEADER = """
 from typing import Any
 
-from motif.agent import App
-from motif.agent.sdk import Context, ReleaseResult, agent
+from tystio.agent import App
+from tystio.agent.sdk import Context, ReleaseResult, agent
 
 app = App.development(audit=None, banner=False)
 
@@ -231,8 +231,8 @@ async def fan(ctx: Context, pending: list[Any]) -> ReleaseResult:
 DELEGATION = """
 from typing import Any
 
-from motif.agent.devtools.app import AgentApp
-from motif.agent.sdk import Context, ReleaseResult, Runtime, agent
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.sdk import Context, ReleaseResult, Runtime, agent
 
 
 @agent

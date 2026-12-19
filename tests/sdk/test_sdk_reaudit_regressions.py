@@ -6,16 +6,16 @@ import httpx
 import pytest
 from fastapi import Depends, FastAPI
 
-from motif.agent import App
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.ext.integrations.fastapi import install, motif_context
-from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.kernel.effects.errors import JournalUnavailable
-from motif.agent.kernel.effects.state import EffectState as S
-from motif.agent.kernel.permission import StaticDirectory, permissions_in_tenant
-from motif.agent.kernel.permission_value import Permission
-from motif.agent.kernel.principal import PrincipalRef, TenantId
-from motif.agent.sdk import (
+from tystio.agent import App
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.ext.integrations.fastapi import install, tystio_context
+from tystio.agent.ext.storage.journal import FileEffectJournal
+from tystio.agent.kernel.effects.errors import JournalUnavailable
+from tystio.agent.kernel.effects.state import EffectState as S
+from tystio.agent.kernel.permission import StaticDirectory, permissions_in_tenant
+from tystio.agent.kernel.permission_value import Permission
+from tystio.agent.kernel.principal import PrincipalRef, TenantId
+from tystio.agent.sdk import (
     Context,
     EffectIdConflict,
     PolicyLayer,
@@ -23,10 +23,10 @@ from motif.agent.sdk import (
     SdkError,
     SecurityConfig,
 )
-from motif.agent.sdk.agents.registered import register
-from motif.agent.sdk.errors import effect_fields
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.agents.registered import register
+from tystio.agent.sdk.errors import effect_fields
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution.runtime import services_of
 
 calls: list[str] = []
 fail_adapter = False
@@ -131,7 +131,7 @@ async def test_n3_a_request_that_reached_another_effect_is_not_retry_safe() -> N
     install(api, runtime)
 
     @api.post("/order")
-    async def order(ctx: Context = Depends(motif_context)) -> Any:  # noqa: B008
+    async def order(ctx: Context = Depends(tystio_context)) -> Any:  # noqa: B008
         await ctx.tool(charge, "o1")
         journal.fail_on = frozenset({S.AUTHORIZED})
         return await ctx.tool(send, "o1")
@@ -207,7 +207,7 @@ def test_r1_a_subclass_override_of_permissions_of_is_honoured() -> None:
 async def test_dx015_health_reports_an_audit_path_that_cannot_be_written(tmp_path: Path) -> None:
     blocker = tmp_path / "not-a-dir"
     blocker.write_text("")
-    from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink
+    from tystio.agent.ext.audit.asynchronous import AsyncJsonlAuditSink
 
     sink = AsyncJsonlAuditSink(blocker / "audit.jsonl")
     runtime = Runtime.development(audit=sink)

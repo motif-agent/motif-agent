@@ -2,7 +2,7 @@ from datetime import date, datetime
 
 import pytest
 
-from motif.packs.ko.date import resolve
+from tystio.packs.ko.date import resolve
 
 TODAY = date(2024, 1, 31)
 
@@ -189,7 +189,7 @@ def test_counted_words_that_are_ambiguous_are_left_to_the_model(expression: str)
 
 
 def test_date_tables_are_read_only() -> None:
-    from motif.packs.ko import date as dates
+    from tystio.packs.ko import date as dates
 
     with pytest.raises(TypeError):
         dates.DAY_OFFSETS["오늘"] = 1  # type: ignore[index]

@@ -3,7 +3,7 @@ import time
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs.xlsx import sheet, table
+from tystio.packs.xlsx import sheet, table
 from xlsx_support import strings, styles, workbook
 
 FUZZ = settings(max_examples=150, derandomize=True, database=None, deadline=None)

@@ -12,7 +12,7 @@ from importlib.abc import MetaPathFinder
 
 class NoViewer(MetaPathFinder):
     def find_spec(self, name, path=None, target=None):
-        if name == "motif.viewer" or name.startswith("motif.viewer."):
+        if name == "tystio.viewer" or name.startswith("tystio.viewer."):
             raise ModuleNotFoundError(f"No module named {name!r}", name=name)
         return None
 
@@ -24,9 +24,9 @@ SECURE_RUN = """
 import contextlib, io, json, tempfile
 from pathlib import Path
 from app_support import TEST_PRINCIPAL, secure_kwargs
-from motif.agent import App
-from motif.agent.cli.commands import main
-from motif.agent.sdk import Context, ReleaseResult
+from tystio.agent import App
+from tystio.agent.cli.commands import main
+from tystio.agent.sdk import Context, ReleaseResult
 
 with tempfile.TemporaryDirectory() as directory:
     app = App.secure(**secure_kwargs(Path(directory)), summary=False)
@@ -36,9 +36,9 @@ with tempfile.TemporaryDirectory() as directory:
         return await ctx.release(7)
 
     value = app.run(plain, principal=TEST_PRINCIPAL).value
-loaded = sorted(name for name in sys.modules if name.startswith("motif.viewer"))
+loaded = sorted(name for name in sys.modules if name.startswith("tystio.viewer"))
 try:
-    import motif.agent.devtools.manifest
+    import tystio.agent.devtools.manifest
     manifest = "imported"
 except ModuleNotFoundError as missing:
     manifest = str(missing)
@@ -50,7 +50,7 @@ print(json.dumps({"value": value, "loaded": loaded, "manifest": manifest,
 """
 
 
-def test_a_secure_app_runs_without_motif_viewer() -> None:
+def test_a_secure_app_runs_without_tystio_viewer() -> None:
     result = subprocess.run(
         [sys.executable, "-c", WITHOUT_VIEWER + SECURE_RUN],
         capture_output=True,
@@ -62,14 +62,14 @@ def test_a_secure_app_runs_without_motif_viewer() -> None:
     report = json.loads(result.stdout.strip().splitlines()[-1])
     assert report["value"] == 7
     assert report["loaded"] == []
-    assert "pip install 'motif-agent[viewer]'" in report["manifest"]
+    assert "pip install 'tystio-agent[viewer]'" in report["manifest"]
     assert report["code"] == 2
-    assert "needs motif-viewer, which is not installed" in report["cli"]
+    assert "needs tystio-viewer, which is not installed" in report["cli"]
 
 
 APP_COMMANDS = """
 import contextlib, io, json
-from motif.agent.cli.commands import main
+from tystio.agent.cli.commands import main
 
 found = []
 for argv in (
@@ -96,4 +96,4 @@ def test_commands_that_load_an_app_name_the_missing_viewer_extra() -> None:
     )
     for code, errors in json.loads(result.stdout.strip().splitlines()[-1]):
         assert code == 2
-        assert "pip install 'motif-agent[viewer]'" in errors
+        assert "pip install 'tystio-agent[viewer]'" in errors

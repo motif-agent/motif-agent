@@ -3,8 +3,8 @@ import threading
 
 import pytest
 
-from motif.agent.sdk import SdkError
-from motif.agent.sdk.execution.sync_loop import SyncLoop
+from tystio.agent.sdk import SdkError
+from tystio.agent.sdk.execution.sync_loop import SyncLoop
 
 
 async def current_loop() -> asyncio.AbstractEventLoop:
@@ -92,7 +92,7 @@ def test_a_failed_close_still_stops_the_thread_and_closes_the_loop() -> None:
     with pytest.raises(OSError, match="provider would not close"):
         sync.close(failing)
     assert first.is_closed()
-    assert not any(thread.name == "motif-sync:Owner" for thread in threading.enumerate())
+    assert not any(thread.name == "tystio-sync:Owner" for thread in threading.enumerate())
 
 
 def test_a_close_after_a_failed_one_runs_again_on_a_new_loop() -> None:

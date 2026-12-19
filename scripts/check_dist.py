@@ -17,8 +17,8 @@ from set_version import version_problems
 from workspace import (
     ROOT,
     SHARED,
-    SHARED_MOTIF,
     SHARED_SOURCE,
+    SHARED_TYSTIO,
     PackProject,
     Rule,
     pack_projects,
@@ -26,16 +26,16 @@ from workspace import (
     rule_table,
 )
 
-CORE_NAME = "motif-agent"
-PACKS_NAME = "motif-packs"
-STEM = "motif_agent"
-PACKS_STEM = "motif_packs"
+CORE_NAME = "tystio-agent"
+PACKS_NAME = "tystio-packs"
+STEM = "tystio_agent"
+PACKS_STEM = "tystio_packs"
 PACKS_FOLDER = "packs"
-PACK_ENTRY_POINTS = "motif.packs"
-CORE_PREFIX = "motif/agent/"
-NAMESPACE_MARKERS = ("motif/__init__.py", "motif/packs/__init__.py")
+PACK_ENTRY_POINTS = "tystio.packs"
+CORE_PREFIX = "tystio/agent/"
+NAMESPACE_MARKERS = ("tystio/__init__.py", "tystio/packs/__init__.py")
 SKIPPED_EXTRAS = frozenset({"docling"})
-INSTALL_HINT = "pip install 'motif-agent["
+INSTALL_HINT = "pip install 'tystio-agent["
 SDIST_REQUIRED = (
     "pyproject.toml",
     "README.md",
@@ -62,7 +62,7 @@ IMPORT_EVERY_MODULE = """
 import importlib, importlib.util, json, pkgutil, sys
 failures = {}
 count = 0
-spaces = [name for name in ("motif.agent", "motif.packs") if importlib.util.find_spec(name)]
+spaces = [name for name in ("tystio.agent", "tystio.packs") if importlib.util.find_spec(name)]
 trees = [(importlib.import_module(name).__path__, f"{name}.") for name in spaces]
 for path, prefix in trees:
     for found in pkgutil.walk_packages(path, prefix):
@@ -80,13 +80,13 @@ IMPORT_TIMING_RUNS = 3
 TIME_SDK_IMPORT = """
 import time
 started = time.perf_counter()
-import motif.agent.sdk
+import tystio.agent.sdk
 print(time.perf_counter() - started)
 """
 
 PROBE_PACKS = """
 import json
-from motif.agent.app.pack import find_packs, load_pack
+from tystio.agent.app.pack import find_packs, load_pack
 found = find_packs()
 errors = {}
 for pack in found:
@@ -159,14 +159,14 @@ def files_under(tree: Path) -> Iterator[Path]:
 
 
 def wheel_files(root: Path = ROOT) -> set[str]:
-    """What the core wheel must hold: motif/agent/ and nothing of the packs."""
+    """What the core wheel must hold: tystio/agent/ and nothing of the packs."""
     sources = root / "src"
-    return {path.relative_to(sources).as_posix() for path in files_under(sources / "motif")}
+    return {path.relative_to(sources).as_posix() for path in files_under(sources / "tystio")}
 
 
 def packs_wheel_files(root: Path = ROOT, packs: Iterable[PackProject] | None = None) -> set[str]:
-    """What the packs wheel must hold: each pack's motif/packs/<name>/ and the shared code."""
-    shared = root / SHARED_MOTIF
+    """What the packs wheel must hold: each pack's tystio/packs/<name>/ and the shared code."""
+    shared = root / SHARED_TYSTIO
     found = {path.relative_to(shared.parent).as_posix() for path in files_under(shared)}
     for project in pack_projects(root) if packs is None else packs:
         found |= {
@@ -177,7 +177,7 @@ def packs_wheel_files(root: Path = ROOT, packs: Iterable[PackProject] | None = N
 
 
 def pack_prefixes(packs: Iterable[PackProject]) -> tuple[str, ...]:
-    return (*(f"motif/packs/{project.name}/" for project in packs), "motif/packs/_shared/")
+    return (*(f"tystio/packs/{project.name}/" for project in packs), "tystio/packs/_shared/")
 
 
 def read_wheel(wheel: Path, stem: str, version: str) -> tuple[set[str], Message, str]:
@@ -266,7 +266,7 @@ def check_entry_points(
     for command, target in meta.get("scripts", {}).items():
         if groups.get("console_scripts", {}).get(command) != target:
             fail(f"{where} is missing the console script {command} = {target}")
-    expected = {project.name: f"motif.packs.{project.name}:pack" for project in packs}
+    expected = {project.name: f"tystio.packs.{project.name}:pack" for project in packs}
     found = groups.get(PACK_ENTRY_POINTS, {})
     if found != expected:
         fail(f"{where} must declare exactly the packs {sorted(expected)}, found {found}")
@@ -294,7 +294,7 @@ def sdist_files(root: Path = ROOT) -> list[str]:
     """What the core sdist must hold: the required files, the core source and its tests."""
     names = [*SDIST_REQUIRED]
     names += sorted(
-        path.relative_to(root).as_posix() for path in files_under(root / "src" / "motif")
+        path.relative_to(root).as_posix() for path in files_under(root / "src" / "tystio")
     )
     return names + collected_tests([root / "tests"], root)
 
@@ -393,11 +393,11 @@ def check_base_install(wheel: Path, python: str) -> str:
         report = probe(interpreter, workdir)
         if report["packs"] or report["listed"]:
             fail(f"the core alone must install no pack, found {report['packs']}")
-        command = interpreter.parent / "motif-agent"
+        command = interpreter.parent / "tystio-agent"
         usage = run([str(command), "--help"], cwd=workdir).stdout
-        if not usage.startswith("usage: motif-agent"):
-            fail(f"motif-agent --help printed {usage[:80]!r}")
-        run([str(interpreter), "-I", "-m", "motif.agent.cli", "--help"], cwd=workdir)
+        if not usage.startswith("usage: tystio-agent"):
+            fail(f"tystio-agent --help printed {usage[:80]!r}")
+        run([str(interpreter), "-I", "-m", "tystio.agent.cli", "--help"], cwd=workdir)
         printed = run([str(interpreter), "-I", "-c", quick_start()], cwd=workdir).stdout
         expected = quick_start("text")
         if printed != expected:
@@ -405,7 +405,7 @@ def check_base_install(wheel: Path, python: str) -> str:
     kibibytes = round(wheel.stat().st_size / 1024)
     return (
         f"core alone: {CORE_NAME} and no other distribution ({kibibytes} KiB wheel), "
-        f"{modules} modules, no pack, import motif.agent.sdk in {milliseconds} ms, "
+        f"{modules} modules, no pack, import tystio.agent.sdk in {milliseconds} ms, "
         "CLI and README quick start ok"
     )
 
@@ -420,13 +420,13 @@ def check_extras_install(wheel: Path, packs: Path, python: str, meta: dict[str, 
 
 
 def packs_extra(requirement: str) -> str | None:
-    """The motif-packs extra a core requirement names, such as ``pdf``; None for any other."""
+    """The tystio-packs extra a core requirement names, such as ``pdf``; None for any other."""
     found = re.match(rf"{PACKS_NAME}\[([a-z0-9-]+)\]", requirement.replace(" ", ""))
     return None if found is None else found.group(1)
 
 
 def outside_requirements(meta: dict[str, Any], packs_meta: dict[str, Any], extra: str) -> list[str]:
-    """What ``motif-agent[extra]`` needs from the package index: all but the two distributions."""
+    """What ``tystio-agent[extra]`` needs from the package index: all but the two distributions."""
     listed = [*meta["dependencies"], *(meta["optional-dependencies"][extra] if extra else ())]
     found = set()
     for requirement in listed:
@@ -440,7 +440,7 @@ def outside_requirements(meta: dict[str, Any], packs_meta: dict[str, Any], extra
 
 
 def needs_extra(packs_meta: dict[str, Any], pack: str, extra: str) -> bool:
-    """True when the pack's own extra lists something that ``motif-packs[extra]`` leaves out."""
+    """True when the pack's own extra lists something that ``tystio-packs[extra]`` leaves out."""
     extras = packs_meta["optional-dependencies"]
     installed = set(extras.get(extra, ()))
     return not set(extras[pack]) <= installed
@@ -449,7 +449,7 @@ def needs_extra(packs_meta: dict[str, Any], pack: str, extra: str) -> bool:
 def probe(interpreter: Path, workdir: str) -> dict[str, Any]:
     result = run([str(interpreter), "-I", "-c", PROBE_PACKS], cwd=workdir)
     report: dict[str, Any] = json.loads(result.stdout)
-    listed = run([str(interpreter.parent / "motif-agent"), "pack", "list"], cwd=workdir).stdout
+    listed = run([str(interpreter.parent / "tystio-agent"), "pack", "list"], cwd=workdir).stdout
     report["printed"] = listed.strip()
     report["listed"] = sorted(line.split()[0] for line in listed.splitlines() if "  " in line)
     return report
@@ -489,7 +489,7 @@ def load_problems(report: dict[str, Any], packs_meta: dict[str, Any], extra: str
     for pack, error in sorted(report["errors"].items()):
         if error is None:
             continue
-        hint = f"pip install 'motif-agent[{pack}]'"
+        hint = f"pip install 'tystio-agent[{pack}]'"
         missing_extra = extra != ALL_EXTRA and needs_extra(packs_meta, pack, extra)
         if not missing_extra or hint not in error:
             found.append(f"{pack}: {error}")
@@ -531,8 +531,8 @@ RULES = (
     ),
     Rule(
         "DST102",
-        "`packs/pyproject.toml`과 README·`docs/`·`guide/`의 버전 표기(`motif-agent==`, "
-        "`motif-packs==`, `guide/site/home.html`·`build.py`의 `v<버전>`)",
+        "`packs/pyproject.toml`과 README·`docs/`·`guide/`의 버전 표기(`tystio-agent==`, "
+        "`tystio-packs==`, `guide/site/home.html`·`build.py`의 `v<버전>`)",
         "루트 `pyproject.toml`의 버전과 다름",
     ),
     Rule(
@@ -553,38 +553,39 @@ RULES = (
     Rule(
         "DST106",
         "`dist/`",
-        "`motif_agent`와 `motif_packs`의 wheel(`.whl`)과 sdist(`.tar.gz`) 네 파일이 아님",
+        "`tystio_agent`와 `tystio_packs`의 wheel(`.whl`)과 sdist(`.tar.gz`) 네 파일이 아님",
     ),
     Rule(
         "DST107",
         "wheel 파일",
-        "`motif/__init__.py`나 `motif/packs/__init__.py`가 있거나, `motif-agent` wheel에 "
-        "`motif/agent/` 밖의 파일이, `motif-packs` wheel에 `motif/packs/<팩>/` 밖의 파일이 있거나, "
+        "`tystio/__init__.py`나 `tystio/packs/__init__.py`가 있거나, `tystio-agent` wheel에 "
+        "`tystio/agent/` 밖의 파일이, `tystio-packs` wheel에 `tystio/packs/<팩>/` 밖의 파일이 "
+        "있거나, "
         "파일 목록이 소스 트리(링크를 따라간 `_shared` 포함)와 다르거나, `LICENSE`가 없음",
     ),
     Rule(
         "DST108",
         "wheel 메타데이터",
         "이름, 버전, Python 범위, 라이선스, 의존성, extra가 각 `pyproject.toml`과 다르거나, "
-        "`motif-agent`의 entry point가 console script가 아니거나 팩을 등록하거나, "
-        "`motif-packs`의 `motif.packs` entry point가 `packs/`의 모든 팩이 아님",
+        "`tystio-agent`의 entry point가 console script가 아니거나 팩을 등록하거나, "
+        "`tystio-packs`의 `tystio.packs` entry point가 `packs/`의 모든 팩이 아님",
     ),
     Rule(
         "DST109",
         "sdist",
-        "`motif-agent` sdist에 `pyproject.toml`, `PKG-INFO`, 영어·한국어 README, recipes 문서, "
+        "`tystio-agent` sdist에 `pyproject.toml`, `PKG-INFO`, 영어·한국어 README, recipes 문서, "
         "`LICENSE`, `check_dist.py`, `tests/conftest.py`, 코어 소스, 모든 `test_*.py` 중 빠진 것이 "
-        "있거나, `motif-packs` sdist에 `pyproject.toml`, `PKG-INFO`, `README.md`, `LICENSE`, "
+        "있거나, `tystio-packs` sdist에 `pyproject.toml`, `PKG-INFO`, `README.md`, `LICENSE`, "
         "`conftest.py`, `_shared`, 팩마다 `pyproject.toml`·`README.md`·소스·모든 `test_*.py` 중 "
         "빠진 것이 있거나, 링크가 있음",
     ),
     Rule(
         "DST110",
-        "`motif-agent` wheel만 설치한 새 가상 환경",
-        "`motif-agent` 밖의 배포본이 설치되거나, `motif.agent.*` import가 "
-        "`pip install 'motif-agent[`를 안내하는 `ImportError` 밖의 이유로 실패하거나, "
-        "팩이 하나라도 보이거나, `motif-agent --help`가 `usage: motif-agent`로 "
-        "시작하지 않거나, `python -m motif.agent.cli --help`가 실패하거나, README Quick Start "
+        "`tystio-agent` wheel만 설치한 새 가상 환경",
+        "`tystio-agent` 밖의 배포본이 설치되거나, `tystio.agent.*` import가 "
+        "`pip install 'tystio-agent[`를 안내하는 `ImportError` 밖의 이유로 실패하거나, "
+        "팩이 하나라도 보이거나, `tystio-agent --help`가 `usage: tystio-agent`로 "
+        "시작하지 않거나, `python -m tystio.agent.cli --help`가 실패하거나, README Quick Start "
         "출력이 다름",
     ),
     Rule(
@@ -596,14 +597,15 @@ RULES = (
         "DST112",
         "`--install`: `dist/`에서만 `core`, `core[pdf]`, `core[all]`을 설치한 새 가상 환경",
         "`core`에 팩이 보이거나, `core[pdf]`·`core[all]`에서 모든 팩이 `find_packs()`와 "
-        "`motif-agent pack list`에 배포본 `motif-packs`로 나오지 않거나, `load_pack`이 설치하지 "
+        "`tystio-agent pack list`에 배포본 `tystio-packs`로 나오지 않거나, `load_pack`이 설치하지 "
         "않은 extra 안내 밖의 이유로 실패함(`core[all]`에서는 어떤 이유로든 실패함)",
     ),
     Rule(
         "DST113",
         "두 `pyproject.toml`의 extra",
-        "코어의 팩 extra가 `motif-packs[<팩>]==<버전>`이 아니거나, 코어 `all`이 "
-        "`motif-packs[all]==<버전>`이 아니거나, `motif-packs`에 팩 extra가 없거나, `motif-packs`의 "
+        "코어의 팩 extra가 `tystio-packs[<팩>]==<버전>`이 아니거나, 코어 `all`이 "
+        "`tystio-packs[all]==<버전>`이 아니거나, `tystio-packs`에 팩 extra가 없거나, "
+        "`tystio-packs`의 "
         "`all`이 어느 팩 extra의 요구사항을 빠뜨림",
     ),
 )
@@ -645,7 +647,7 @@ def main(argv: list[str] | None = None) -> int:
         uncovered = all_extra_problems(meta, packs_meta, pack_projects())
         if uncovered:
             fail("the pack extras are incomplete:\n" + "\n".join(f"  {i}" for i in uncovered))
-        print(f"ok  motif-agent and motif-packs have version {version}")
+        print(f"ok  tystio-agent and tystio-packs have version {version}")
         print(f"ok  each pack has an extra in both projects, and [{ALL_EXTRA}] holds every pack")
         built = artifacts(options.dist, version)
         wheel, sdist = built[STEM]
@@ -655,7 +657,7 @@ def main(argv: list[str] | None = None) -> int:
         check_packs_wheel(packs_wheel, packs_meta, version)
         check_sdist(packs_sdist, version, packs_sdist_files(), PACKS_STEM)
         count = len(pack_projects())
-        print(f"ok  {wheel.name} holds motif/agent/ alone; {packs_wheel.name} holds {count} packs")
+        print(f"ok  {wheel.name} holds tystio/agent/ alone; {packs_wheel.name} holds {count} packs")
         print("ok  both sdists carry their sources and tests")
         print(f"ok  {check_base_install(wheel, options.python)}")
         if options.extras:
@@ -666,7 +668,7 @@ def main(argv: list[str] | None = None) -> int:
             missing = sorted(name for name, error in report["errors"].items() if error)
             print(f"ok  install {label} ({report['requirement']}) from dist/")
             print(f"    packs that need their extra to load: {missing or 'none'}")
-            print("    motif-agent pack list:")
+            print("    tystio-agent pack list:")
             for line in report["printed"].splitlines():
                 print(f"      {line}")
     except CheckFailed as error:

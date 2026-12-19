@@ -2,12 +2,12 @@ from typing import Any
 
 import pytest
 
-from motif.agent import App
-from motif.agent.blocks import pii
-from motif.agent.blocks.pii import PiiVerifier
-from motif.agent.sdk import ReleaseDecision, Runtime, SdkError, Verdict, agent
-from motif.agent.sdk.testing import running, verified
-from motif.packs import kr
+from tystio.agent import App
+from tystio.agent.blocks import pii
+from tystio.agent.blocks.pii import PiiVerifier
+from tystio.agent.sdk import ReleaseDecision, Runtime, SdkError, Verdict, agent
+from tystio.agent.sdk.testing import running, verified
+from tystio.packs import kr
 
 
 def test_the_korea_profile_sets_the_pii_patterns() -> None:

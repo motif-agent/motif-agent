@@ -3,8 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.sdk import json_value
-from motif.packs.finance.loan import interest
+from tystio.agent.sdk import json_value
+from tystio.packs.finance.loan import interest
 
 
 def test_actual_365_interest_on_ten_million_for_half_a_year() -> None:

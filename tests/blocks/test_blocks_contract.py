@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
-import motif.agent.blocks as blocks_package
-from motif.agent.blocks import BlockInvalid, catalog
-from motif.agent.sdk import Context, NodeKind, SdkError, node_spec_of
+import tystio.agent.blocks as blocks_package
+from tystio.agent.blocks import BlockInvalid, catalog
+from tystio.agent.sdk import Context, NodeKind, SdkError, node_spec_of
 
 SHARED_PACKAGES = {"assurance", "repository"}
 BLOCKS = catalog.standard_blocks()
@@ -49,7 +49,7 @@ def test_a_block_is_a_described_coroutine_that_takes_the_context_first(
 
 def test_every_block_error_for_an_invalid_result_derives_from_block_invalid() -> None:
     offenders = []
-    for info in pkgutil.walk_packages(blocks_package.__path__, "motif.agent.blocks."):
+    for info in pkgutil.walk_packages(blocks_package.__path__, "tystio.agent.blocks."):
         try:
             module = importlib.import_module(info.name)
         except ModuleNotFoundError as error:

@@ -9,13 +9,13 @@ import httpx
 from fastapi import Depends, FastAPI, Request
 
 from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, secure_kwargs
-from motif.agent import App
-from motif.agent.ext.integrations.fastapi import install, motif_context
-from motif.agent.kernel.audit import AuditEvent
-from motif.agent.kernel.effects.errors import JournalUnavailable
-from motif.agent.kernel.permission_value import Permission
-from motif.agent.kernel.principal import PrincipalContext
-from motif.agent.sdk import Context, Runtime
+from tystio.agent import App
+from tystio.agent.ext.integrations.fastapi import install, tystio_context
+from tystio.agent.kernel.audit import AuditEvent
+from tystio.agent.kernel.effects.errors import JournalUnavailable
+from tystio.agent.kernel.permission_value import Permission
+from tystio.agent.kernel.principal import PrincipalContext
+from tystio.agent.sdk import Context, Runtime
 
 
 def client(api: FastAPI) -> httpx.AsyncClient:
@@ -54,7 +54,7 @@ async def test_an_audit_failure_after_the_effect_is_not_answered_as_retryable(
     install(api, app, principal=principal_of)
 
     @api.post("/search")
-    async def search_route(ctx: Annotated[Context, Depends(motif_context)]) -> Any:
+    async def search_route(ctx: Annotated[Context, Depends(tystio_context)]) -> Any:
         return await ctx.tool(search, "hi")
 
     async with client(api) as http:
@@ -79,7 +79,7 @@ async def test_a_request_after_the_runtime_closed_gets_503_with_retry_after() ->
     install(api, runtime)
 
     @api.get("/run")
-    async def run(ctx: Annotated[Context, Depends(motif_context)]) -> dict[str, str]:
+    async def run(ctx: Annotated[Context, Depends(tystio_context)]) -> dict[str, str]:
         return {"run_id": ctx.run_id}
 
     await runtime.aclose()

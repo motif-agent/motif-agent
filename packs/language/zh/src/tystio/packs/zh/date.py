@@ -1,0 +1,195 @@
+"""Chinese date rules for ``date.resolve``; ranges and deadlines go to the model."""
+
+import re
+from collections.abc import Callable, Mapping
+from datetime import date, timedelta
+from types import MappingProxyType
+
+from tystio.packs._shared.counts import whole_count
+from tystio.packs._shared.dates import day_in_month, in_week, shifted
+from tystio.packs._shared.limits import resolve_text
+from tystio.packs._shared.text import one_of
+from tystio.packs.zh import number
+
+MODULE = "packs/zh/date.py"
+DAY_WORDS = MappingProxyType(
+    {
+        "大前天": -3,
+        "前天": -2,
+        "昨天": -1,
+        "昨日": -1,
+        "今天": 0,
+        "今日": 0,
+        "明天": 1,
+        "明日": 1,
+        "后天": 2,
+        "後天": 2,
+        "大后天": 3,
+        "大後天": 3,
+    }
+)
+WEEKDAYS = MappingProxyType(
+    {"一": 0, "二": 1, "三": 2, "四": 3, "五": 4, "六": 5, "日": 6, "天": 6}
+)
+WEEK_OFFSETS = MappingProxyType(
+    {
+        "上": -1,
+        "上个": -1,
+        "上個": -1,
+        "本": 0,
+        "这": 0,
+        "這": 0,
+        "这个": 0,
+        "這個": 0,
+        "下": 1,
+        "下个": 1,
+        "下個": 1,
+    }
+)
+MONTH_OFFSETS = MappingProxyType(
+    {
+        "上个": -1,
+        "上個": -1,
+        "上": -1,
+        "本": 0,
+        "这个": 0,
+        "這個": 0,
+        "下个": 1,
+        "下個": 1,
+        "下": 1,
+    }
+)
+UNIT_DAYS = MappingProxyType(
+    {
+        "天": 1,
+        "日": 1,
+        "周": 7,
+        "週": 7,
+        "星期": 7,
+        "个星期": 7,
+        "個星期": 7,
+        "礼拜": 7,
+        "禮拜": 7,
+        "个礼拜": 7,
+        "個禮拜": 7,
+    }
+)
+UNIT_MONTHS = MappingProxyType({"个月": 1, "個月": 1, "年": 12})
+DIRECTIONS = MappingProxyType(
+    {
+        "后": 1,
+        "後": 1,
+        "以后": 1,
+        "以後": 1,
+        "之后": 1,
+        "之後": 1,
+        "前": -1,
+        "以前": -1,
+        "之前": -1,
+    }
+)
+
+
+WEEK = r"(?:周|週|星期|礼拜|禮拜)"
+DAY_SUFFIX = r"(?:日|号|號)"
+SMALL = r"(?:[0-9]{1,2}|[一二三四五六七八九十]{1,3})"
+YEAR = rf"(?:[0-9]{{4}}|[{''.join(number.POSITIONAL)}]{{4}})"
+PATTERNS = (
+    re.compile(
+        r"(?P<year>[0-9]{4})(?P<separator>[-/.])(?P<month_number>[0-9]{1,2})"
+        r"(?P=separator)(?P<day>[0-9]{1,2})"
+    ),
+    re.compile(
+        rf"(?:(?P<full_year>{YEAR})年)?(?P<month>{SMALL})月(?P<month_day>{SMALL}){DAY_SUFFIX}"
+    ),
+    re.compile(rf"(?P<day_word>{one_of(DAY_WORDS)})"),
+    re.compile(
+        rf"(?P<count>[0-9]+|[零〇一二两兩三四五六七八九十百]+)"
+        rf"(?P<unit>{one_of((*UNIT_DAYS, *UNIT_MONTHS))})(?P<direction>{one_of(DIRECTIONS)})"
+    ),
+    re.compile(rf"(?P<week>{one_of(WEEK_OFFSETS)}){WEEK}(?P<weekday>[{''.join(WEEKDAYS)}])"),
+    re.compile(
+        rf"(?P<month_offset>{one_of(MONTH_OFFSETS)})月"
+        rf"(?:(?P<offset_day>[0-9]{{1,2}}){DAY_SUFFIX}|(?P<month_end>底|末))"
+    ),
+    re.compile(r"(?P<this_month_end>月底|月末)"),
+)
+
+type Reader = Callable[[Mapping[str, str], date], date | None]
+
+
+def _year(text: str) -> int:
+    return int("".join(number.POSITIONAL.get(character, character) for character in text))
+
+
+def _small(text: str) -> int:
+    return int(number.parse(text).value)
+
+
+def _relative(found: Mapping[str, str], today: date) -> date:
+    count = whole_count(MODULE, number.parse, found["count"], found["count"])
+    amount = count * DIRECTIONS[found["direction"]]
+    unit = found["unit"]
+    if unit in UNIT_DAYS:
+        return today + timedelta(days=amount * UNIT_DAYS[unit])
+    return shifted(today, amount * UNIT_MONTHS[unit])
+
+
+def _numeric(found: Mapping[str, str], today: date) -> date:
+    return date(int(found["year"]), int(found["month_number"]), int(found["day"]))
+
+
+def _month_day(found: Mapping[str, str], today: date) -> date:
+    year = _year(found["full_year"]) if "full_year" in found else today.year
+    return date(year, _small(found["month"]), _small(found["month_day"]))
+
+
+def _day_word(found: Mapping[str, str], today: date) -> date:
+    return today + timedelta(days=DAY_WORDS[found["day_word"]])
+
+
+def _in_week(found: Mapping[str, str], today: date) -> date:
+    return in_week(today, WEEK_OFFSETS[found["week"]], WEEKDAYS[found["weekday"]])
+
+
+def _in_month(found: Mapping[str, str], today: date) -> date:
+    day = found.get("offset_day")
+    return day_in_month(
+        today, MONTH_OFFSETS[found["month_offset"]], None if day is None else int(day)
+    )
+
+
+READERS: tuple[tuple[str, Reader], ...] = (
+    ("year", _numeric),
+    ("month", _month_day),
+    ("day_word", _day_word),
+    ("count", _relative),
+    ("week", _in_week),
+    ("month_offset", _in_month),
+)
+
+
+def _read(found: Mapping[str, str], today: date) -> date | None:
+    for group, read in READERS:
+        if group in found:
+            return read(found, today)
+    return day_in_month(today, 0, None)
+
+
+def resolve(expression: str, today: date) -> date | None:
+    """The one date the whole expression names, or None to leave it to the model."""
+    checked = resolve_text(MODULE, expression, today)
+    if checked is None:
+        return None
+    text = "".join(checked.translate(number.HALF_WIDTH).split()).rstrip("。！？!?")
+    for pattern in PATTERNS:
+        found = pattern.fullmatch(text)
+        if found is not None:
+            try:
+                return _read({k: v for k, v in found.groupdict().items() if v}, today)
+            except (ValueError, OverflowError):
+                return None
+    return None
+
+
+__all__ = ["resolve"]

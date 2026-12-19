@@ -5,10 +5,10 @@ from typing import Any
 
 import httpx2
 
-from motif.agent.bridge.contract import Inspect
-from motif.agent.bridge.proxy import ProxyEndpoint, model_proxy
-from motif.agent.bridge.transport import MediatedHttp
-from motif.agent.sdk import Context, Runtime
+from tystio.agent.bridge.contract import Inspect
+from tystio.agent.bridge.proxy import ProxyEndpoint, model_proxy
+from tystio.agent.bridge.transport import MediatedHttp
+from tystio.agent.sdk import Context, Runtime
 
 API = "https://api.anthropic.com"
 REAL_KEY = "sk-real-upstream-key"

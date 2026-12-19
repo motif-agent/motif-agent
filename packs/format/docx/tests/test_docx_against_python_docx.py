@@ -7,8 +7,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs.docx import body
-from motif.packs.docx._walk import Paragraph
+from tystio.packs.docx import body
+from tystio.packs.docx._walk import Paragraph
 
 docx = pytest.importorskip("docx")
 

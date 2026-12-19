@@ -2,14 +2,14 @@ from functools import partial
 
 import pytest
 
-from motif.agent.blocks.sql import SqlPolicy
-from motif.agent.blocks.sql.policy import (
+from tystio.agent.blocks.sql import SqlPolicy
+from tystio.agent.blocks.sql.policy import (
     MAX_SQL_LENGTH,
     schema_of_policy,
     statement_violations,
     violations,
 )
-from motif.agent.sdk.testing import GROWTH, LINEAR_LIMIT, size_growth
+from tystio.agent.sdk.testing import GROWTH, LINEAR_LIMIT, size_growth
 
 FUNCTION_NOT_ALLOWED = "function_not_allowed"
 CHAINED_TABLES = 250

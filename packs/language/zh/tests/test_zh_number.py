@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from motif.packs.zh import number
+from tystio.packs.zh import number
 
 
 @pytest.mark.parametrize(

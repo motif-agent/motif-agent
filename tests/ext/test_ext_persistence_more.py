@@ -10,11 +10,11 @@ from typing import Any
 
 import pytest
 
-from motif.agent.ext.storage import chainlog
-from motif.agent.ext.storage.anchor import FileHeadAnchor
-from motif.agent.ext.storage.chainlog import GENESIS_HASH, Anchor, AnchorStatus
-from motif.agent.ext.storage.entries import checked_entry_fields
-from motif.agent.ext.storage.errors import (
+from tystio.agent.ext.storage import chainlog
+from tystio.agent.ext.storage.anchor import FileHeadAnchor
+from tystio.agent.ext.storage.chainlog import GENESIS_HASH, Anchor, AnchorStatus
+from tystio.agent.ext.storage.entries import checked_entry_fields
+from tystio.agent.ext.storage.errors import (
     AnchorCorrupt,
     AnchorMismatch,
     AnchorMissing,
@@ -25,10 +25,10 @@ from motif.agent.ext.storage.errors import (
     TailTruncated,
     TailUnauthenticated,
 )
-from motif.agent.ext.storage.journal import FileEffectJournal, decode_meta, encode_meta
-from motif.agent.ext.storage.ledger import FileRecordingLedger
-from motif.agent.ext.storage.records import InvalidRecordKey, JsonRecordStore, RecordCorrupt
-from motif.agent.ext.storage.state_log import (
+from tystio.agent.ext.storage.journal import FileEffectJournal, decode_meta, encode_meta
+from tystio.agent.ext.storage.ledger import FileRecordingLedger
+from tystio.agent.ext.storage.records import InvalidRecordKey, JsonRecordStore, RecordCorrupt
+from tystio.agent.ext.storage.state_log import (
     FileStateLog,
     StateLogClosed,
     StateLogCorrupt,
@@ -36,11 +36,11 @@ from motif.agent.ext.storage.state_log import (
     StateLogFailed,
     StateLogLocked,
 )
-from motif.agent.kernel.digest import canonical_json, digest_of_bytes
-from motif.agent.kernel.effects.errors import IllegalTransition
-from motif.agent.kernel.effects.state import EffectState, RecoveryMode
-from motif.agent.kernel.operation import OperationKind
-from motif.agent.ports.journal import EffectMeta
+from tystio.agent.kernel.digest import canonical_json, digest_of_bytes
+from tystio.agent.kernel.effects.errors import IllegalTransition
+from tystio.agent.kernel.effects.state import EffectState, RecoveryMode
+from tystio.agent.kernel.operation import OperationKind
+from tystio.agent.ports.journal import EffectMeta
 
 KEY = b"k" * 32
 META = EffectMeta((OperationKind.TOOL_CALL, "crm", "update"), "a" * 64, RecoveryMode.STATUS_LOOKUP)
@@ -587,7 +587,7 @@ def test_state_log_anchor_failure_marks_the_log_failed(tmp_path: Path) -> None:
 
 
 def test_writes_from_several_threads_keep_one_valid_chain(tmp_path: Path) -> None:
-    from motif.agent.ports.journal import JournalWrite
+    from tystio.agent.ports.journal import JournalWrite
 
     path = tmp_path / "journal.jsonl"
     journal = FileEffectJournal(path)
@@ -618,7 +618,7 @@ def test_writes_from_several_threads_keep_one_valid_chain(tmp_path: Path) -> Non
 def test_a_replaced_file_is_followed_by_a_directory_sync(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from motif.agent.ext import fileio
+    from tystio.agent.ext import fileio
 
     synced: list[Path] = []
     monkeypatch.setattr(fileio, "fsync_directory", synced.append)

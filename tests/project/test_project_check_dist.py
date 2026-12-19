@@ -43,8 +43,8 @@ def entry_points() -> str:
 
 
 def packs_entry_points() -> str:
-    packs = "".join(f"{p.name} = motif.packs.{p.name}:pack\n" for p in PACKS)
-    return f"[motif.packs]\n{packs}"
+    packs = "".join(f"{p.name} = tystio.packs.{p.name}:pack\n" for p in PACKS)
+    return f"[tystio.packs]\n{packs}"
 
 
 def wheel_files(meta: dict[str, Any] | None = None) -> Files:
@@ -93,18 +93,18 @@ def write_all(dist: Path) -> None:
     write_sdist(dist, checker.packs_sdist_files(ROOT), stem=checker.PACKS_STEM)
 
 
-def test_the_core_wheel_holds_motif_agent_alone() -> None:
+def test_the_core_wheel_holds_tystio_agent_alone() -> None:
     names = checker.wheel_files(ROOT)
-    assert "motif/agent/py.typed" in names
-    assert all(name.startswith("motif/agent/") for name in names)
+    assert "tystio/agent/py.typed" in names
+    assert all(name.startswith("tystio/agent/") for name in names)
 
 
 @REQUIRES_PACKS
 def test_the_packs_wheel_holds_every_pack_with_its_shared_code() -> None:
     names = checker.packs_wheel_files(ROOT)
-    assert "motif/packs/ko/py.typed" in names
+    assert "tystio/packs/ko/py.typed" in names
     assert {name.split("/")[2] for name in names} == {*(p.name for p in PACKS), "_shared"}
-    assert all(name.startswith("motif/packs/") for name in names)
+    assert all(name.startswith("tystio/packs/") for name in names)
 
 
 @REQUIRES_PACKS
@@ -137,13 +137,13 @@ def without_license(files: Files) -> None:
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        (without("motif/agent/py.typed"), "missing source files"),
-        (without("motif/agent/sdk/execution/runtime.py"), "missing source files"),
-        (adding("motif/__init__.py"), "namespace packages without motif/__init__.py"),
-        (adding("motif/packs/__init__.py"), "without motif/packs/__init__.py"),
-        (adding("motif/packs/ko/number.py"), "outside motif/agent/"),
-        (adding("tests/project/test_project_packaging.py"), "outside motif/agent/"),
-        (adding("motif/agent/notes.txt"), "not package sources"),
+        (without("tystio/agent/py.typed"), "missing source files"),
+        (without("tystio/agent/sdk/execution/runtime.py"), "missing source files"),
+        (adding("tystio/__init__.py"), "namespace packages without tystio/__init__.py"),
+        (adding("tystio/packs/__init__.py"), "without tystio/packs/__init__.py"),
+        (adding("tystio/packs/ko/number.py"), "outside tystio/agent/"),
+        (adding("tests/project/test_project_packaging.py"), "outside tystio/agent/"),
+        (adding("tystio/agent/notes.txt"), "not package sources"),
         (without_license, "LICENSE"),
     ],
 )
@@ -160,12 +160,12 @@ def test_a_core_wheel_with_the_wrong_contents_fails(
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        (without("motif/packs/ko/py.typed"), "missing source files"),
-        (without("motif/packs/_shared/archive.py"), "missing source files"),
-        (adding("motif/packs/sw/number.py"), "outside motif/packs/"),
-        (adding("motif/agent/py.typed"), "outside motif/packs/"),
-        (adding("motif/packs/ko/notes.txt"), "not package sources"),
-        (adding("motif/packs/__init__.py"), "without motif/packs/__init__.py"),
+        (without("tystio/packs/ko/py.typed"), "missing source files"),
+        (without("tystio/packs/_shared/archive.py"), "missing source files"),
+        (adding("tystio/packs/sw/number.py"), "outside tystio/packs/"),
+        (adding("tystio/agent/py.typed"), "outside tystio/packs/"),
+        (adding("tystio/packs/ko/notes.txt"), "not package sources"),
+        (adding("tystio/packs/__init__.py"), "without tystio/packs/__init__.py"),
         (without_license, "LICENSE"),
     ],
 )
@@ -198,7 +198,7 @@ def test_a_wheel_whose_metadata_drifts_from_pyproject_fails(
 
 @REQUIRES_PACKS
 def test_a_packs_wheel_that_does_not_pin_the_core_fails(tmp_path: Path) -> None:
-    files = packs_wheel_files({**PACKS_META, "dependencies": ["motif-agent>=0.1"]})
+    files = packs_wheel_files({**PACKS_META, "dependencies": ["tystio-agent>=0.1"]})
     path = write_wheel(tmp_path, files, checker.PACKS_STEM)
     with pytest.raises(checker.CheckFailed, match="requires"):
         checker.check_packs_wheel(path, PACKS_META, VERSION)
@@ -218,9 +218,9 @@ def test_the_core_wheel_names_the_command_and_registers_no_pack(tmp_path: Path) 
 @pytest.mark.parametrize(
     ("old", "new"),
     [
-        ("ko = motif.packs.ko:pack\n", ""),
-        ("ko = motif.packs.ko:pack\n", "ko = motif.packs.kr:pack\n"),
-        ("[motif.packs]\n", "[motif.packs]\nsw = motif.packs.sw:pack\n"),
+        ("ko = tystio.packs.ko:pack\n", ""),
+        ("ko = tystio.packs.ko:pack\n", "ko = tystio.packs.kr:pack\n"),
+        ("[tystio.packs]\n", "[tystio.packs]\nsw = tystio.packs.sw:pack\n"),
     ],
 )
 def test_the_packs_wheel_registers_exactly_the_packs(tmp_path: Path, old: str, new: str) -> None:
@@ -233,10 +233,10 @@ def test_the_packs_wheel_registers_exactly_the_packs(tmp_path: Path, old: str, n
 
 
 def test_entry_point_groups_are_read_per_section() -> None:
-    text = "[console_scripts]\nmotif-agent = a:b\n\n[motif.packs]\n ko = motif.packs.ko:pack \n"
+    text = "[console_scripts]\ntystio-agent = a:b\n\n[tystio.packs]\n ko = tystio.packs.ko:pack \n"
     assert checker.entry_point_groups(text) == {
-        "console_scripts": {"motif-agent": "a:b"},
-        "motif.packs": {"ko": "motif.packs.ko:pack"},
+        "console_scripts": {"tystio-agent": "a:b"},
+        "tystio.packs": {"ko": "tystio.packs.ko:pack"},
     }
 
 
@@ -258,13 +258,13 @@ def test_a_core_sdist_without_its_files_fails(tmp_path: Path, missing: str) -> N
     [
         "LICENSE",
         "conftest.py",
-        "_shared/src/motif/packs/_shared/archive.py",
+        "_shared/src/tystio/packs/_shared/archive.py",
         "_shared/tests/test_shared_archive.py",
         "language/ko/README.md",
         "language/ko/pyproject.toml",
         "language/ko/tests/test_ko_number.py",
         "language/ko/tests/shared/test_shared_dates.py",
-        "integration/dart/src/motif/packs/dart/transport.py",
+        "integration/dart/src/tystio/packs/dart/transport.py",
         "format/xlsx/tests/shared/test_shared_checks.py",
     ],
 )
@@ -291,7 +291,7 @@ def test_an_sdist_that_keeps_a_link_fails(tmp_path: Path) -> None:
 def test_dist_must_hold_exactly_the_two_wheels_and_sdists_of_one_version(tmp_path: Path) -> None:
     write_all(tmp_path)
     (tmp_path / checker.file_names(VERSION, checker.PACKS_STEM)[0]).unlink()
-    with pytest.raises(checker.CheckFailed, match="missing.*motif_packs.*py3-none-any.whl"):
+    with pytest.raises(checker.CheckFailed, match="missing.*tystio_packs.*py3-none-any.whl"):
         checker.artifacts(tmp_path, VERSION)
     write_all(tmp_path)
     (tmp_path / "motif_pack_ko-0.0.1-py3-none-any.whl").write_bytes(b"")
@@ -321,7 +321,7 @@ def test_only_requirements_outside_the_project_come_from_the_index() -> None:
     pdf = checker.outside_requirements(META, PACKS_META, "pdf")
     assert pdf == ["pypdf[crypto]>=7.3.1,<8"]
     viewer = checker.outside_requirements(META, PACKS_META, "viewer")
-    assert viewer == ["motif-viewer>=0.2,<0.3"]
+    assert viewer == ["tystio-viewer>=0.3,<0.4"]
     assert checker.outside_requirements(META, PACKS_META, "all") == [
         "httpx2>=2,<3",
         "pypdf[crypto]>=7.3.1,<8",
@@ -329,30 +329,30 @@ def test_only_requirements_outside_the_project_come_from_the_index() -> None:
 
 
 def test_a_packs_extra_is_read_from_a_core_requirement() -> None:
-    assert checker.packs_extra("motif-packs[pdf]==1.0.0") == "pdf"
-    assert checker.packs_extra("motif-viewer>=0.2,<0.3") is None
+    assert checker.packs_extra("tystio-packs[pdf]==1.0.0") == "pdf"
+    assert checker.packs_extra("tystio-viewer>=0.3,<0.4") is None
 
 
 @REQUIRES_PACKS
 def test_a_pack_may_fail_to_load_only_for_want_of_its_own_extra() -> None:
-    hint = "ModuleNotFoundError: x: pip install 'motif-agent[pdf]'"
+    hint = "ModuleNotFoundError: x: pip install 'tystio-agent[pdf]'"
     report: dict[str, Any] = {"errors": {"ko": None, "pdf": hint, "dart": None}}
     assert checker.needs_extra(PACKS_META, "pdf", "ko")
     assert not checker.needs_extra(PACKS_META, "pdf", "all")
     assert not checker.needs_extra(PACKS_META, "ko", "ko")
     assert checker.load_problems(report, PACKS_META, "ko") == []
     assert checker.load_problems(report, PACKS_META, "pdf") == [f"pdf: {hint}"]
-    report["errors"]["ko"] = "ImportError: no module named motif.packs._shared"
+    report["errors"]["ko"] = "ImportError: no module named tystio.packs._shared"
     assert checker.load_problems(report, PACKS_META, "ko")[0].startswith("ko: ImportError")
-    report["errors"] = {"dart": "ImportError: pip install 'motif-agent[pdf]'"}
+    report["errors"] = {"dart": "ImportError: pip install 'tystio-agent[pdf]'"}
     assert checker.load_problems(report, PACKS_META, "ko") == [
-        "dart: ImportError: pip install 'motif-agent[pdf]'"
+        "dart: ImportError: pip install 'tystio-agent[pdf]'"
     ]
 
 
 @REQUIRES_PACKS
 def test_with_the_all_extra_installed_no_pack_may_fail_to_load() -> None:
-    hint = "ModuleNotFoundError: x: pip install 'motif-agent[dart]'"
+    hint = "ModuleNotFoundError: x: pip install 'tystio-agent[dart]'"
     report: dict[str, Any] = {"errors": {"ko": None, "dart": hint}}
     assert checker.load_problems(report, PACKS_META, "all") == [f"dart: {hint}"]
 
@@ -377,25 +377,25 @@ def test_every_pack_extra_reaches_the_packs_and_all_covers_them() -> None:
         "packs/pyproject.toml: pack ko has no extra of its own"
     ]
     core_extras = META["optional-dependencies"]
-    loose = {**META, "optional-dependencies": {**core_extras, "ko": ["motif-packs[ko]>=0.1"]}}
+    loose = {**META, "optional-dependencies": {**core_extras, "ko": ["tystio-packs[ko]>=0.1"]}}
     assert checker.all_extra_problems(loose, PACKS_META, packs) == [
-        f"pyproject.toml: the ko extra must be ['motif-packs[ko]=={VERSION}']"
+        f"pyproject.toml: the ko extra must be ['tystio-packs[ko]=={VERSION}']"
     ]
     bare = {**META, "optional-dependencies": {**core_extras, "all": []}}
     assert checker.all_extra_problems(bare, PACKS_META, packs) == [
-        f"pyproject.toml: the all extra must be ['motif-packs[all]=={VERSION}']"
+        f"pyproject.toml: the all extra must be ['tystio-packs[all]=={VERSION}']"
     ]
 
 
 def test_requirements_compare_regardless_of_specifier_order() -> None:
-    assert checker._normalized("motif-viewer<0.2,>=0.1") == checker._normalized(
-        "motif-viewer >= 0.1, < 0.2"
+    assert checker._normalized("tystio-viewer<0.2,>=0.1") == checker._normalized(
+        "tystio-viewer >= 0.1, < 0.2"
     )
     assert checker._normalized("A>=1") != checker._normalized("a>=2")
 
 
 def test_only_import_errors_with_an_install_hint_count_as_missing_extras() -> None:
-    hint = "ImportError: x: package is not installed; pip install 'motif-agent[sql]'"
+    hint = "ImportError: x: package is not installed; pip install 'tystio-agent[sql]'"
     assert checker._missing_extra(hint)
     assert not checker._missing_extra("ModuleNotFoundError: No module named 'sqlglot'")
-    assert not checker._missing_extra("TypeError: pip install 'motif-agent[sql]'")
+    assert not checker._missing_extra("TypeError: pip install 'tystio-agent[sql]'")

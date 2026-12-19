@@ -1,6 +1,6 @@
 import pytest
 
-from motif.packs._shared import checks
+from tystio.packs._shared import checks
 
 
 def test_a_count_is_an_int_that_is_not_a_bool() -> None:

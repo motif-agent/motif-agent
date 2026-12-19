@@ -7,7 +7,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs.pptx import slide
+from tystio.packs.pptx import slide
 
 pptx = pytest.importorskip("pptx")
 util = pytest.importorskip("pptx.util")

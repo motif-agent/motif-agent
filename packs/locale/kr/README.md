@@ -1,13 +1,13 @@
-# motif.packs.kr
+# tystio.packs.kr
 
-Korea locale pack for [motif-agent](https://github.com/motif-agent/motif-agent): Korean identifiers, phone numbers and PII patterns.
+Korea locale pack for [tystio-agent](https://github.com/motif-agent/motif-agent): Korean identifiers, phone numbers and PII patterns.
 
 ```bash
-pip install "motif-agent[kr]"
+pip install "tystio-agent[kr]"
 ```
 
 ```python
-from motif.packs import kr
+from tystio.packs import kr
 ```
 
-The pack ships in `motif-packs`; the `kr` extra installs it and its third-party packages.
+The pack ships in `tystio-packs`; the `kr` extra installs it and its third-party packages.

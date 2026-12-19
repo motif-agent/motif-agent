@@ -1,5 +1,5 @@
-from motif.agent.app import App
-from motif.agent.sdk import MODEL_ACTION, Context, OperationKind, ReleaseResult
+from tystio.agent.app import App
+from tystio.agent.sdk import MODEL_ACTION, Context, OperationKind, ReleaseResult
 
 
 def build_app(model) -> App:

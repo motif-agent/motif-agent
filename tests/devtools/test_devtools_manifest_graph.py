@@ -6,12 +6,12 @@ from typing import Any
 import pytest
 
 from devtools_support import ModuleWriter, module_writer
-from motif.agent.devtools.app import AgentApp
-from motif.agent.devtools.manifest import build_manifest
-from motif.agent.devtools.manifest_graph import Builder, Graph
-from motif.agent.ext.analysis.facts import Certainty
-from motif.agent.sdk import OperationKind, Verdict, node_spec_of, verifier
-from motif.viewer.analysis import display_path
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.devtools.manifest import build_manifest
+from tystio.agent.devtools.manifest_graph import Builder, Graph
+from tystio.agent.ext.analysis.facts import Certainty
+from tystio.agent.sdk import OperationKind, Verdict, node_spec_of, verifier
+from tystio.viewer.analysis import display_path
 
 
 @pytest.fixture
@@ -22,8 +22,8 @@ def modules(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[ModuleW
 HEADER = """
 from typing import Any
 
-from motif.agent.devtools.app import AgentApp
-from motif.agent.sdk import (
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.sdk import (
     MODEL_ACTION,
     Context,
     OperationKind,

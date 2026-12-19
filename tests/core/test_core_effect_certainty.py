@@ -1,6 +1,6 @@
 from collections.abc import Iterator
 
-from motif.agent.kernel.effects.state import (
+from tystio.agent.kernel.effects.state import (
     LEGAL_TRANSITIONS,
     EffectCertainty,
     EffectState,

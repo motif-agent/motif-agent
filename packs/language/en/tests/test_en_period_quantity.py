@@ -1,8 +1,8 @@
 import pytest
 
-from motif.agent.contracts import ParsedNumber, ParsedQuantity
-from motif.agent.sdk import json_value
-from motif.packs.en import _tools, number, pack, period, quantity
+from tystio.agent.contracts import ParsedNumber, ParsedQuantity
+from tystio.agent.sdk import json_value
+from tystio.packs.en import _tools, number, pack, period, quantity
 
 
 @pytest.mark.parametrize(

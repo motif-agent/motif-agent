@@ -205,7 +205,7 @@
   function onRoute(view) {
     if (!ui.main) {
       activeView = undefined;
-      document.title = "Motif — Runtime for Python agents";
+      document.title = "Tystio — Runtime for Python agents";
       return;
     }
     const { page, anchor } = parseRoute();
@@ -235,7 +235,7 @@
       heading.textContent = title(page);
       heading.tabIndex = -1;
       ui.crumb.replaceChildren(element("span", "", meta.category[lang]), element("span", "docs-divider", "/"), element("strong", "", title(page)));
-      document.title = title(page) + " · motif-agent";
+      document.title = title(page) + " · tystio-agent";
       ui.main.dataset.lang = String(lang);
       updateOutline(view, page);
       updateFooter(view, page);
@@ -510,5 +510,5 @@
     setupDrawer();
   }
 
-  window.motifDocs = { init, parseRoute, onRoute };
+  window.tystioDocs = { init, parseRoute, onRoute };
 })();

@@ -4,14 +4,14 @@ from typing import Any
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks import pii
-from motif.agent.blocks.assurance import ComplianceVerifier, InjectionVerifier
-from motif.agent.blocks.classify import AllowedLabelVerifier, Choice, Classification, classify
-from motif.agent.blocks.extract import extract
-from motif.agent.blocks.pii import PiiVerifier
-from motif.agent.blocks.reconcile import ReconciliationVerifier
-from motif.agent.blocks.route import route
-from motif.agent.blocks.state import DialogueState, track
+from tystio.agent.blocks import pii
+from tystio.agent.blocks.assurance import ComplianceVerifier, InjectionVerifier
+from tystio.agent.blocks.classify import AllowedLabelVerifier, Choice, Classification, classify
+from tystio.agent.blocks.extract import extract
+from tystio.agent.blocks.pii import PiiVerifier
+from tystio.agent.blocks.reconcile import ReconciliationVerifier
+from tystio.agent.blocks.route import route
+from tystio.agent.blocks.state import DialogueState, track
 
 ONE_STRING = "not one string"
 

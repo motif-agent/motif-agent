@@ -1,4 +1,4 @@
-<p class="lead">Motif makes two decisions independently. Mediation authorizes a managed operation before it reaches the adapter. Release decides whether a specific candidate may leave the run.</p>
+<p class="lead">Tystio makes two decisions independently. Mediation authorizes a managed operation before it reaches the adapter. Release decides whether a specific candidate may leave the run.</p>
 
 <h2 id="architecture">Components and responsibilities</h2>
 %%DIAGRAM:architecture%%
@@ -12,7 +12,7 @@
 <p>Integrations connect the SDK to provider clients, web frameworks and storage. Extensions run with the privileges of the host application.</p>
 
 <h2 id="packages">Package layers</h2>
-<p>The code under <code>motif.agent</code> is split into layers. A layer imports only from layers below it, and <code>scripts/check_boundary.py</code> fails CI otherwise, so a change in an upper layer cannot change the behavior of a lower one.</p>
+<p>The code under <code>tystio.agent</code> is split into layers. A layer imports only from layers below it, and <code>scripts/check_boundary.py</code> fails CI otherwise, so a change in an upper layer cannot change the behavior of a lower one.</p>
 <table><thead><tr><th scope="col">Layer</th><th scope="col">Packages</th><th scope="col">What it holds</th></tr></thead><tbody>
 <tr><th scope="row">0</th><td><code>kernel</code></td><td>Values and decisions only, with no clock, file or network I/O, locks or asyncio: operations and routes, principals and grants, policy bundles, receipt and release-policy values, effect states and legal transitions, audit events, signed bytes.</td></tr>
 <tr><th scope="row">1</th><td><code>ports</code></td><td>The Protocols an outside implementation meets: effect journal (base contract and optional capabilities), audit sinks, verifiers, policy version sinks, state logs.</td></tr>
@@ -23,9 +23,9 @@
 <tr><th scope="row">6</th><td><code>blocks</code>, <code>bridge</code>, <code>ext</code></td><td>Standard blocks, SDK and HTTP bridges, storage, audit sinks, trust tools and framework integrations.</td></tr>
 <tr><th scope="row">7</th><td><code>devtools</code>, <code>recipes</code></td><td>Manifests and development tooling; recipes that combine blocks.</td></tr>
 <tr><th scope="row">8</th><td><code>app</code></td><td><code>App</code>, <code>Module</code>, <code>Pack</code>: the composition API most applications use.</td></tr>
-<tr><th scope="row">9</th><td><code>cli</code></td><td>The <code>motif-agent</code> command.</td></tr>
+<tr><th scope="row">9</th><td><code>cli</code></td><td>The <code>tystio-agent</code> command.</td></tr>
 </tbody></table>
-<p>Packs under <code>motif.packs</code> sit above all of these and import the core only through <code>contracts</code>, <code>sdk</code>, <code>blocks</code>, <code>bridge</code> and <code>Pack</code>. The core never imports a pack. Which modules are a supported contract is a separate question, answered by the stability tiers in <a href="#stability">API stability</a>.</p>
+<p>Packs under <code>tystio.packs</code> sit above all of these and import the core only through <code>contracts</code>, <code>sdk</code>, <code>blocks</code>, <code>bridge</code> and <code>Pack</code>. The core never imports a pack. Which modules are a supported contract is a separate question, answered by the stability tiers in <a href="#stability">API stability</a>.</p>
 
 <h2 id="flow">Follow a run</h2>
 %%DIAGRAM:run_lifecycle%%
@@ -35,7 +35,7 @@
 <tr><th scope="row">active</th><td>The run accepts calls and releases.</td><td>Use the context.</td></tr>
 <tr><th scope="row">closing</th><td>The run's body has returned. Leased work gets <code>closing_seconds</code> to finish, then the end is recorded.</td><td>New calls are refused with <code>RunNotActive</code>.</td></tr>
 <tr><th scope="row">closed</th><td>The end was recorded as <code>run.completed</code> or <code>run.failed</code>. The run ID is free.</td><td>Nothing.</td></tr>
-<tr><th scope="row">suspended</th><td>The audit sink could not record the run's end, so Motif cannot prove what the run did.</td><td>The ID is held and reusing it raises <code>RunIdActive</code>. <code>runtime.suspended_runs()</code> lists such IDs; after review, <code>runtime.abandon_suspended(run_id)</code> frees one.</td></tr>
+<tr><th scope="row">suspended</th><td>The audit sink could not record the run's end, so Tystio cannot prove what the run did.</td><td>The ID is held and reusing it raises <code>RunIdActive</code>. <code>runtime.suspended_runs()</code> lists such IDs; after review, <code>runtime.abandon_suspended(run_id)</code> frees one.</td></tr>
 <tr><th scope="row">recovery</th><td>A suspended run is being resumed by a backend.</td><td>Calls are refused until it is active again.</td></tr>
 </tbody></table>
 <p>Suspended runs count against <code>max_suspended_runs</code>, so an audit outage that lasts shows up as <code>RunCapacityExceeded</code> instead of runs whose record is lost.</p>
@@ -55,7 +55,7 @@
 
 <h2 id="boundaries">Trust and enforcement boundaries</h2>
 %%DIAGRAM:trust_boundary%%
-<table><thead><tr><th scope="col">Motif enforces</th><th scope="col">Application owns</th></tr></thead><tbody>
+<table><thead><tr><th scope="col">Tystio enforces</th><th scope="col">Application owns</th></tr></thead><tbody>
 <tr><td>Registered operations sent through the context or a configured bridge.</td><td>Direct SDK calls, arbitrary Python, process isolation, network access and credentials.</td></tr>
 <tr><td>Policy conditions on candidates submitted to the gate.</td><td>Whether every delivery path uses the gate and whether the selected verifiers cover the relevant risks.</td></tr>
 <tr><td>Recorded transitions for journaled tool calls.</td><td>Remote idempotency, reconciliation and any compensating action.</td></tr>

@@ -13,14 +13,14 @@ from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
-from motif.agent.blocks.generate import CitationVerifier
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
-from motif.agent.kernel.digest import Snapshot
-from motif.agent.kernel.operation import Operation, OperationKind
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.recipes.grounded_rag import answer_from_sources
-from motif.agent.sdk import (
+from tystio.agent.blocks.generate import CitationVerifier
+from tystio.agent.blocks.repository.model import ModelProvider, ModelRequest
+from tystio.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
+from tystio.agent.kernel.digest import Snapshot
+from tystio.agent.kernel.operation import Operation, OperationKind
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.recipes.grounded_rag import answer_from_sources
+from tystio.agent.sdk import (
     MODEL_ACTION,
     Context,
     ReleaseDecision,
@@ -34,9 +34,9 @@ from motif.agent.sdk import (
     agent,
     verifier,
 )
-from motif.agent.sdk.execution.development import declared_registry
-from motif.agent.sdk.execution.limits import RuntimeLimits
-from motif.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.execution.development import declared_registry
+from tystio.agent.sdk.execution.limits import RuntimeLimits
+from tystio.agent.sdk.execution.runtime import services_of
 
 JUDGE = "judge-model"
 JUDGE_ROUTE = (OperationKind.MODEL_CALL, JUDGE, MODEL_ACTION)
@@ -436,7 +436,7 @@ def failures(results: Sequence[dict[str, Any]]) -> list[str]:
 
 
 def main() -> int:
-    logging.getLogger("motif.agent.sdk.security.signing").setLevel(logging.CRITICAL)
+    logging.getLogger("tystio.agent.sdk.security.signing").setLevel(logging.CRITICAL)
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--json", type=Path)

@@ -252,7 +252,7 @@ async def test_a_write_past_the_timeout_never_releases(tmp_path: Path) -> None:
 async def test_a_start_record_past_the_timeout_refuses_the_run_before_any_step(
     tmp_path: Path,
 ) -> None:
-    harness, log, sink = faulty(tmp_path, write_timeout=0.05)
+    harness, log, sink = faulty(tmp_path, write_timeout=STALLED_WRITE_TIMEOUT_SECONDS)
 
     stalled = threading.Event()
 

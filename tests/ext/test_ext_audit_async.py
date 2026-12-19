@@ -578,8 +578,8 @@ async def test_a_waiting_caller_that_is_cancelled_leaves_no_event_behind() -> No
 async def test_a_write_timeout_fails_the_caller_but_the_write_still_lands() -> None:
     inner = RecordingInner()
     inner.gate.clear()
-    sink = ThreadedAuditSink(inner, write_timeout=0.05)
-    with pytest.raises(AuditUnavailable, match="did not finish within 0.05s"):
+    sink = ThreadedAuditSink(inner, write_timeout=0.5)
+    with pytest.raises(AuditUnavailable, match="did not finish within 0.5s"):
         await sink.append(event(1))
     inner.gate.set()
     await sink.aclose()

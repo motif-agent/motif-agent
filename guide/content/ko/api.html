@@ -70,7 +70,8 @@ await ctx.release(value: Any, evidence: Sequence[Any] = ()) -&gt; ReleaseResult<
 <h3 id="output-gate">OutputGate</h3>
 <pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import OutputGate
 OutputGate(*, verifiers=(), require=None, revisable=(), human_review=(),
-           mode=GateMode.ENFORCE, audit=None, normalize=None, runtime=None)
+           mode=GateMode.ENFORCE, audit=None, normalize=None, runtime=None,
+           profile=None)
 gate.check(value, *, evidence=(), run_id=None, principal=DEFAULT_PRINCIPAL) -&gt; GateResult
 await gate.acheck(value, *, evidence=(), run_id=None, principal=DEFAULT_PRINCIPAL) -&gt; GateResult</code></pre>
 <table><thead><tr><th scope="col">파라미터</th><th scope="col">타입</th><th scope="col">필수 여부 / 기본값</th><th scope="col">의미</th></tr></thead><tbody>
@@ -81,6 +82,7 @@ await gate.acheck(value, *, evidence=(), run_id=None, principal=DEFAULT_PRINCIPA
 <tr><th scope="row"><code>audit</code></th><td><code>AuditSink | None</code></td><td><code>None</code></td><td>독립 게이트의 선택 감사 싱크.</td></tr>
 <tr><th scope="row"><code>normalize</code></th><td><code>Callable[[Any], Any] | None</code></td><td><code>None</code></td><td>검사 전에 후보 결과와 각각의 근거를 JSON 호환 값으로 변환합니다.</td></tr>
 <tr><th scope="row"><code>runtime</code></th><td><code>Runtime | None</code></td><td><code>None</code></td><td>기존 런타임의 정책과 검증기를 사용합니다. 독립 게이트용 정책, 모드, 감사 설정을 함께 지정할 수 없습니다.</td></tr>
+<tr><th scope="row"><code>profile</code></th><td><code>Profile | None</code></td><td><code>None</code></td><td>게이트 검증기가 읽는 팩 기본값입니다. <code>Runtime.local(profile=)</code>과 같습니다. <code>runtime</code>과 함께 쓸 수 없습니다.</td></tr>
 </tbody></table>
 <p>두 검사 메서드에 <code>value</code>를 전달하고 필요에 따라 위의 <code>evidence</code>, <code>run_id</code>, <code>principal</code>을 지정합니다. 이벤트 루프 안에서 <code>check</code>를 호출하면 <code>SdkError</code>가 발생합니다. 비동기 코드에서는 <code>acheck</code>를 사용하세요.</p>
 <h3 id="stream">VerifiedStream.for_context</h3>

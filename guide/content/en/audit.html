@@ -11,12 +11,25 @@
 </tbody></table>
 <p>Correlate <code>run_id</code>, <code>operation_id</code> and <code>parent_operation_id</code>. Decision events can include <code>policy_version</code>, <code>decision</code> and <code>reason_code</code>. Treat request bodies and verifier diagnostics as sensitive data.</p>
 
-<h2 id="storage">Configure audit storage</h2>
+<h2 id="storage">Choose where audit events are stored</h2>
 <pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App, JsonlAuditSink
 
 app = App.development(audit=JsonlAuditSink(&quot;audit.jsonl&quot;))</code></pre>
-<p>Use <code>JsonlAuditSink</code> for a JSON Lines file. Configure permissions, log retention and transport to suit your deployment. An observer notification is separate from a durable write. For example, a run-termination event that could not be recorded can reach an observer with <code>audit.unrecorded=true</code>.</p>
-<p>When audit is fail-closed, a write failure can stop a managed call or withhold a release with <code>audit_unavailable</code>. A failure after tool dispatch needs effect-aware handling. Audit logs support inspection. Tamper resistance depends on the storage and controls you deploy.</p>
+<p>Every store below accepts the same <code>AuditEvent</code> and goes where <code>audit=</code> takes a sink. Each one writes only to regular files owned by the caller.</p>
+<table><thead><tr><th scope="col">Store</th><th scope="col">Use it when</th></tr></thead><tbody>
+<tr><th scope="row"><code>JsonlAuditSink(path, *, durable=True)</code></th><td>Events are appended to a JSON Lines file. Processes on one host can share the file, since each write takes a file lock. <code>durable=False</code> skips the fsync after each write. Read the file back with <code>read_audit_log(path)</code> or <code>events_for_run(path, run_id)</code> from <code>motif.agent.ext.audit.jsonl</code>.</td></tr>
+<tr><th scope="row"><code>SqliteAuditSink(path)</code></th><td>You look up a run with <code>events_for_run(run_id)</code> through an index instead of reading a whole file. The database runs in WAL mode with <code>synchronous=FULL</code>, and a repeated <code>event_id</code> raises <code>AuditUnavailable</code>. It refuses a database or sidecar file that the group or other users can access. Module <code>motif.agent.ext.audit.sqlite</code>.</td></tr>
+<tr><th scope="row"><code>OutboxAuditSink(log, *, max_pending_bytes)</code></th><td>Events must reach a central store, but a call must not wait for the network. It appends to a local log such as <code>JsonlAuditSink</code> and refuses with <code>AuditUnavailable</code> once the unshipped bytes reach <code>max_pending_bytes</code>. Module <code>motif.agent.ext.audit.outbox</code>.</td></tr>
+<tr><th scope="row"><code>AsyncJsonlAuditSink</code>, <code>AsyncSqliteAuditSink</code>, <code>AsyncOutboxAuditSink</code></th><td>File writes must not block the event loop. They take the same arguments as the stores above plus <code>max_pending</code> (1,024 writes), <code>write_timeout</code> (30 seconds) and <code>max_batch</code> (256 events per write). <code>append</code> still returns only after the event is stored. A write that misses the timeout raises <code>AuditUnavailable</code>, and a failed writer thread refuses every later write. <code>ThreadedAuditSink(inner)</code> wraps any other sink the same way. Module <code>motif.agent.ext.audit.asynchronous</code>.</td></tr>
+</tbody></table>
+<div class="snip"><div class="snip-head"><span>audit_storage.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%AUDIT_STORAGE_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python audit_storage.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>sqlite [&#x27;run.started&#x27;, &#x27;block.started&#x27;, &#x27;release.decided&#x27;, &#x27;block.completed&#x27;, &#x27;run.completed&#x27;]
+waiting to ship True
+shipped 5 left 0
+central [&#x27;request-2&#x27;]</code></pre>
+<p>Run <code>OutboxShipper(path, insert).ship_once()</code> from a separate job. It passes up to <code>batch_size</code> records (500) to <code>insert</code>, then records how far it shipped in a file named after the log with <code>.shipped</code> appended. A line that is not an audit record goes to the same name with <code>.quarantine</code>. Once everything is shipped and the log reaches <code>rotate_bytes</code> (16 MiB), it empties the log. A crash after <code>insert</code> and before the offset is recorded ships those records again, so make <code>insert</code> ignore an <code>event_id</code> it already holds.</p>
+<p>An observer notification is separate from a durable write. For example, a run-termination event that could not be recorded can reach an observer with <code>audit.unrecorded=true</code>. When audit is fail-closed, a write failure can stop a managed call or withhold a release with <code>audit_unavailable</code>. A failure after tool dispatch needs effect-aware handling. Audit logs support inspection. Tamper resistance depends on the storage and controls you deploy.</p>
 
 <h2 id="tracing">Export traces without exposing inputs</h2>
 <pre class="code" data-language="python" tabindex="0"><code>from motif.agent.ext.integrations.otel import span_file_provider
@@ -28,4 +41,4 @@ app = App.development(trace=span_file_provider(&quot;spans.jsonl&quot;))</code><
 <h2 id="cli">Inspect an execution locally</h2>
 <p>Generate a manifest with <code>motif-agent manifest --app module:factory</code> or open the development viewer with <code>motif-agent dev --app module:factory</code>. The factory returns an <code>AgentApp</code>, which <code>App.agent_app()</code> can produce. Use the viewer’s local development runtime for trial runs.</p>
 <pre class="code" data-language="bash" tabindex="0"><code>motif-agent trace --audit audit.jsonl --run first-run --format tree</code></pre>
-<p>Use <code>--spans</code> for recorded spans and <code>--execution</code> to select an execution if a run ID was used more than once. Trace reconstruction reads records. Replaying calls uses a separate recorder and replayer with route-scoped identities.</p>
+<p>Use <code>--spans</code> for recorded spans and <code>--execution</code> to select an execution if a run ID was used more than once. Trace reconstruction reads records. Replaying calls uses a separate recorder and replayer; see <a href="#testing/replay">Record model calls and replay them</a>.</p>

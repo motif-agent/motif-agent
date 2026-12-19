@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 from typing import Any
 
+from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.kernel.digest import canonical_bytes
 
 MODULE = "kernel/labels.py"
@@ -40,6 +41,9 @@ class Destination:
     destination_id: str
     clearance: SecurityLabel
 
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "destination_id", self.destination_id)
+
 
 @dataclass(frozen=True)
 class Declassifier:
@@ -47,6 +51,9 @@ class Declassifier:
     max_input: SecurityLabel
     output: SecurityLabel
     transform: Callable[[Any], Any] | None = None
+
+    def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "declassifier_id", self.declassifier_id)
 
 
 @dataclass(frozen=True)

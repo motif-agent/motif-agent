@@ -8,11 +8,17 @@ from motif.agent.kernel.effects.errors import (
 )
 from motif.agent.kernel.effects.outcome import EffectOutcome
 from motif.agent.kernel.effects.state import EffectCertainty, EffectState
+from motif.agent.kernel.labels import ClassificationLevel, Declassifier, Destination, SecurityLabel
 from motif.agent.kernel.operation import Adapter, MediationDenied, Operation, OperationKind
 from motif.agent.kernel.policy.layers import PolicyLayer
 from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
-from motif.agent.kernel.receipts import Diagnostic, Verdict, VerificationResult
-from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
+from motif.agent.kernel.receipts import (
+    Diagnostic,
+    Verdict,
+    VerificationMethod,
+    VerificationResult,
+)
+from motif.agent.kernel.release import AllOf, AnyOf, ReleaseDecision, ReleaseResult, Requirement
 from motif.agent.kernel.values import json_object, json_value
 from motif.agent.platform.clock import wall_clock
 from motif.agent.ports.audit import AsyncAuditSink, AuditSink, EventObserver, TraceLink
@@ -60,6 +66,7 @@ from motif.agent.sdk.execution.context import Context
 from motif.agent.sdk.execution.development import FaultProfile, VirtualClock
 from motif.agent.sdk.execution.health import RuntimeHealth
 from motif.agent.sdk.execution.lifecycle import RunNotActive
+from motif.agent.sdk.execution.limits import RuntimeLimits
 from motif.agent.sdk.execution.runtime import Runtime, RuntimeInventory
 from motif.agent.sdk.profile import Profile, Setting
 from motif.agent.sdk.release.gate import GateMode, GateResult, OutputGate
@@ -86,6 +93,14 @@ from motif.agent.sdk.security.config import (
 
 __all__ = [
     "Adapter",
+    "AllOf",
+    "AnyOf",
+    "ClassificationLevel",
+    "Declassifier",
+    "Destination",
+    "Requirement",
+    "SecurityLabel",
+    "VerificationMethod",
     "AssuranceRegistry",
     "DefinitelyNotExecuted",
     "EffectCertainty",
@@ -117,6 +132,7 @@ __all__ = [
     "RuntimeInventory",
     "RuntimeClosed",
     "RuntimeHealth",
+    "RuntimeLimits",
     "EffectError",
     "EffectIdConflict",
     "EffectKeyRequired",

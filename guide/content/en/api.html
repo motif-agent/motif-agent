@@ -70,7 +70,8 @@ await ctx.release(value: Any, evidence: Sequence[Any] = ()) -&gt; ReleaseResult<
 <h3 id="output-gate">OutputGate</h3>
 <pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import OutputGate
 OutputGate(*, verifiers=(), require=None, revisable=(), human_review=(),
-           mode=GateMode.ENFORCE, audit=None, normalize=None, runtime=None)
+           mode=GateMode.ENFORCE, audit=None, normalize=None, runtime=None,
+           profile=None)
 gate.check(value, *, evidence=(), run_id=None, principal=DEFAULT_PRINCIPAL) -&gt; GateResult
 await gate.acheck(value, *, evidence=(), run_id=None, principal=DEFAULT_PRINCIPAL) -&gt; GateResult</code></pre>
 <table><thead><tr><th scope="col">Parameter</th><th scope="col">Type</th><th scope="col">Required / default</th><th scope="col">Meaning</th></tr></thead><tbody>
@@ -81,6 +82,7 @@ await gate.acheck(value, *, evidence=(), run_id=None, principal=DEFAULT_PRINCIPA
 <tr><th scope="row"><code>audit</code></th><td><code>AuditSink | None</code></td><td><code>None</code></td><td>Optional audit sink for a standalone gate.</td></tr>
 <tr><th scope="row"><code>normalize</code></th><td><code>Callable[[Any], Any] | None</code></td><td><code>None</code></td><td>Convert the candidate and each evidence item to JSON-compatible values before checking.</td></tr>
 <tr><th scope="row"><code>runtime</code></th><td><code>Runtime | None</code></td><td><code>None</code></td><td>Use an existing runtime’s policy and verifiers. Provide no standalone policy, mode or audit overrides.</td></tr>
+<tr><th scope="row"><code>profile</code></th><td><code>Profile | None</code></td><td><code>None</code></td><td>Pack defaults for the gate’s verifiers, as <code>Runtime.local(profile=)</code> takes them. Not with <code>runtime</code>.</td></tr>
 </tbody></table>
 <p>For both check methods, supply <code>value</code> and optional <code>evidence</code>, <code>run_id</code> and <code>principal</code> as above. <code>check</code> raises <code>SdkError</code> inside a running event loop. In async code use <code>acheck</code>.</p>
 <h3 id="stream">VerifiedStream.for_context</h3>

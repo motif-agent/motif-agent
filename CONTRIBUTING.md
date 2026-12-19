@@ -6,7 +6,7 @@ By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Report vu
 
 ## Set up
 
-You need Python 3.12 or later, [uv](https://docs.astral.sh/uv/) and `make`. Linux and macOS are tested.
+You need Python 3.12 or later, [uv](https://docs.astral.sh/uv/) and `make`. CI runs on Linux.
 
 ```bash
 git clone https://github.com/motif-agent/motif-agent.git

@@ -88,7 +88,7 @@ PR을 열기 전에 `make quality`를 실행합니다. 팩을 바꿨다면 `uv r
 README의 빠른 시작(`Runtime.development` → `runtime.run` → `ctx.model` → `ctx.release` → `aclose`)이 거치는 객체와 상태입니다. 경로는 `src/motif/agent/` 기준이고, 이름으로 찾습니다(줄 번호는 적지 않습니다).
 
 1. **조립** `sdk/execution/runtime.py`의 `Runtime.development`가 `SecurityConfig.development()`, `quote.in_source`를 요구하는 정책 층, 개발용 모델 어댑터를 만들고 `Runtime.local`을 부릅니다. `local`은 인자를 고정된 `RuntimeConfig`(`sdk/execution/config.py`)로 묶어 `assemble_runtime`(`sdk/execution/assembly.py`)에 넘깁니다. 실행 엔진은 이 조립 모듈에서만 만듭니다(`STR107`). 조립은 먼저 `resolve_local_settings`(`sdk/execution/wiring.py`)로 기본값과 검사를 끝낸 뒤 이 순서로 만듭니다: `AuditEmitter` → `SecurityAssembly`(`sdk/security/assembly.py`, 설정 검사는 `sdk/security/validation.py`, `MOTIF_ENV=production`이면 개발 자세를 거부) → 영수증 발급자 → `assemble_mediation`이 만드는 레이블 서비스, `LabelTracker`, `Kernel`(어댑터, `assembly.rules()`, 가드) → `assembly.bind(kernel)` → `RuntimeParts`로 `Runtime`. 런타임이 실행에 주는 부품과 기능(`ReleaseGate`, `ManagedEffect`, `RunAdmission`, 영수증·레이블 발급, 실행 열기·닫기)은 `RuntimeServices`(`sdk/execution/services.py`)가 가지며, 다른 모듈은 `services_of(runtime)`이나 컨텍스트의 프레임으로 받습니다. 한 컨텍스트의 상태와 내부 동작은 `Frame`(`sdk/execution/frame.py`)에 있고 `frame_of(ctx)`로 받습니다. 실행이 소유하는 상태(신원, 수명, 공개 판단 이력, 위임)는 `RunScope`(`sdk/execution/scopes.py`) 하나에 있고 파생 컨텍스트가 모두 공유합니다. 도구 경로가 없으면 효과 저널은 `ClosedEffectJournal`입니다.
-2. **실행 시작** `runtime.run`이 `RuntimeServices.claim_run`으로 principal과 저널을 확인하고, `RunAdmission.admit`과 `OpenRuns.admit`(`_internal/runtime/runs/run_identity.py`)이 `RunIdentity`를 냅니다. `Context`가 만들어지고 `RunLifecycle`(`_internal/runtime/runs/run_lifecycle.py`)은 `ACTIVE`입니다. `Frame.open_run`이 감사 이벤트 `RUN_STARTED`를 쓴 뒤에야 컨텍스트 변수가 설정됩니다.
+2. **실행 시작** `runtime.run`이 `RuntimeServices.claim_run`으로 principal과 저널을 확인하고, `RunAdmission.admit`과 `OpenRuns.admit`(`_internal/runtime/runs/run_identity.py`)이 `RunIdentity`를 냅니다. `Context`가 만들어지고 `RunLifecycle`(`sdk/execution/lifecycle.py`)의 단계 `RunPhase`(`_internal/runtime/runs/run_lifecycle.py`)는 `ACTIVE`입니다. `Frame.open_run`이 감사 이벤트 `RUN_STARTED`를 쓴 뒤에야 컨텍스트 변수가 설정됩니다.
 3. **연산** `ctx.model`은 `invoke`로 갑니다. `@leased`가 실행의 임대를 하나 잡고, `Operation`을 만든 뒤 `kernel.authorize`(`_internal/runtime/mediation.py`)가 경로, 규칙, 실행이 열려 있는지를 보고 `Permit`을 냅니다. `kernel.execute`가 실행 가드를 거쳐 어댑터를 부르고, 컨텍스트가 `OPERATION_COMPLETED`(또는 `OPERATION_DENIED`·`OPERATION_FAILED`)를 씁니다.
 4. **공개 판단** `ctx.release`가 `judge_release`(`sdk/execution/receipts.py`)로 영수증이 없는 검증기를 돌려 `VERIFICATION_COMPLETED`를 쓰고, 영수증을 봉인해 `ReleaseGate.release_sealed`(`_internal/runtime/release.py`)에 넘깁니다. 결과는 `RELEASE_DECIDED`로 남고 `last_release`에 저장됩니다.
 5. **종료** `async with`를 나가면 `RuntimeServices.claimed_run`이 `drain_run`과 `end_run`으로 `CLOSING`으로 바꾸고 남은 임대를 기다린 뒤 `RUN_COMPLETED`(마지막 공개 판단의 결정) 또는 `RUN_FAILED`를 씁니다. 그다음 `CLOSED`가 되고 `OpenRuns.retire`를 부릅니다. 감사 기록이 실패하면 `SUSPENDED`가 되고 `OpenRuns.suspend`를 부릅니다. 마지막으로 실행 자원을 닫고 `RunAdmission.release`를 부릅니다.
@@ -182,7 +182,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `__init__.py`: 정렬된 `__all__`로 공개 이름을 다시 내보냄
   - 블록 경로와 이름 규칙은 2절에 있습니다.
 - **코어의 나머지 부분**(`kernel`, `ports`, `platform`, `adapters`, `_internal`, `sdk`, `ext`, `bridge`, `devtools`)은 `__init__.py`를 비워 두고, 각 모듈이 자기 `__all__`을 가집니다. 공개 진입점은 `motif.agent`, `motif.agent.sdk`, `motif.agent.app`이 내보냅니다(그래서 `sdk/__init__.py`는 비어 있지 않습니다).
-  - 예외: 한 모듈을 패키지로 나눴으면 그 패키지의 `__init__.py`가 사용자가 쓰는 공개 이름을 정렬된 `__all__`로 다시 내보내고, 문서는 패키지 경로로 import합니다(지금은 `core.effects`, `ext.integrations.otel`). `src` 안의 코드는 순환 import를 피하려고 이름을 정의한 하위 모듈에서 가져옵니다.
+  - 예외: 한 모듈을 패키지로 나눴으면 그 패키지의 `__init__.py`가 사용자가 쓰는 공개 이름을 정렬된 `__all__`로 다시 내보내고, 문서는 패키지 경로로 import합니다(지금은 `ext.integrations.otel`). `src` 안의 코드는 순환 import를 피하려고 이름을 정의한 하위 모듈에서 가져옵니다.
 - **팩**은 `packs/<그룹>/<팩>/`에 두고, 주제당 모듈 하나를 둡니다.
   - 모든 팩에 있는 것: `pyproject.toml`(저장소 도구가 읽는 pytest 설정과 `[tool.motif]`. 배포본이 아닙니다, 9.4절), `README.md`, `src/motif/packs/<팩>/__init__.py`(Pack 정의와 도구 등록), `py.typed`, `tests/`
   - 주제 모듈 외에 둘 수 있는 것:
@@ -238,7 +238,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 코드에서 지키는 이름 관례:
   - 고정 상한은 `MAX_*`, 바꿀 수 있는 기본값은 `DEFAULT_*`
   - 인자 검사 함수는 `require_*(module, field, value)`. 코어 어디서나 쓰는 검사는 `kernel/checks.py`(`is_count`, `require_count`, `require_text`, `require_flag`) 하나에 두고 같은 검사를 모듈마다 다시 만들지 않습니다. 블록끼리만 쓰는 것은 `blocks/common.py`에 둡니다
-  - 여러 곳이 쓰는 도구도 한 곳에만 둡니다: 소유자만 읽는 파일에 추가 쓰기 `ext/fileio.append_owned`(그룹·기타 사용자에게 열린 파일은 거부하고, `tighten_exposed=True`면 0600으로 바로잡은 뒤 씀. outbox 격리 파일이 이렇게 씀), 이벤트 루프마다 하나인 값(semaphore, lock) `_internal/runtime/runs/loops.PerLoop`, 말줄임 자르기 `kernel/text.shortened`, `scheme://host[:port]` 검사 `bridge/transport.bare_origin`, 여러 실패 중 첫 실패에 나머지를 적기 `sdk/execution/parallel._noting_the_rest`
+  - 여러 곳이 쓰는 도구도 한 곳에만 둡니다: 소유자만 읽는 파일에 추가 쓰기 `ext/fileio.append_owned`(그룹·기타 사용자에게 열린 파일은 거부하고, `tighten_exposed=True`면 0600으로 바로잡은 뒤 씀. outbox 격리 파일이 이렇게 씀), 이벤트 루프마다 하나인 값(semaphore, lock) `platform/loops.PerLoop`, 말줄임 자르기 `kernel/text.shortened`, `scheme://host[:port]` 검사 `bridge/transport.bare_origin`, 여러 실패 중 첫 실패에 나머지를 적기 `sdk/execution/parallel._noting_the_rest`
   - 오류 경로 상수는 `MODULE`
   - 락은 `self._lock` 또는 `self._<대상>_lock`
 - 예외 이름은 무엇이 일어났는지로 짓습니다. 자주 쓰는 접미사:
@@ -624,7 +624,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `audit` | 모든 PR, `main` push | `uv export`로 잠긴 서드파티 의존성 전체(모든 extra와 그룹)를 뽑아 `pip-audit --strict`로 알려진 취약점을 검사. `motif-viewer`도 PyPI 배포본으로 잠가 함께 검사합니다 |
 | `bench` | 모든 PR, `main` push | `make bench` |
 | `dist` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `make dist-check` |
-| `guide`(`.github/workflows/guide.yml`) | `guide/`, `src/`, 의존성이 바뀐 PR과 `main` push | `build.py --check`(생성물이 최신), `dg.assets --check`(README 그림), `check_sources.py`(감사 이벤트·런타임 한도·이전 안내의 옮긴 import 경로), `guide/generator/snippets`와 `start/demo.py` 실행. `v*` 태그에서는 GitHub Pages로 배포 |
+| `guide`(`.github/workflows/guide.yml`) | `guide/`, `src/`, 의존성이 바뀐 PR과 `main` push | `build.py --check`(생성물이 최신), `dg.assets --check`(README 그림), `check_sources.py`(감사 이벤트·런타임 한도·이전 안내의 옮긴 import 경로, 가이드와 예제의 import가 Public·Extension 모듈인지), `guide/generator/snippets`와 `start/demo.py` 실행. `v*` 태그에서는 GitHub Pages로 배포 |
 | `pack-list` → `packs` | 모든 PR, `main` push | `test_pack.py --list`로 팩 목록을 만들고, 팩과 Python 3.12·3.13·3.14의 조합마다 `test_pack.py --python <버전> <팩>`(하나가 실패해도 나머지는 계속) |
 
 | 배포 작업(`.github/workflows/publish.yml`) | 하는 일 |

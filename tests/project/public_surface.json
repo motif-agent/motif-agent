@@ -292,6 +292,12 @@
    ".permissions_of:method(self:positional_or_keyword,principal:positional_or_keyword)",
    ".tenant_scoped:property"
   ],
+  "decode_bundle": [
+   "raw:positional_or_keyword"
+  ],
+  "encode_bundle": [
+   "bundle:positional_or_keyword"
+  ],
   "generate_private_key": [],
   "private_key_from_pem": [
    "pem:positional_or_keyword"
@@ -871,6 +877,76 @@
    "key:keyword_only",
    "fields:keyword_only=",
    "tolerance:keyword_only="
+  ]
+ },
+ "motif.agent.blocks.repository": {
+  "Document": [
+   "id:positional_or_keyword",
+   "text:positional_or_keyword",
+   "score:positional_or_keyword=",
+   "metadata:positional_or_keyword=",
+   ".score:NoneType"
+  ],
+  "ModelProvider": [
+   "name:positional_or_keyword",
+   "complete:positional_or_keyword",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".kind:OperationKind",
+   ".module:str",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
+  ],
+  "ModelRequest": [
+   "instruction:positional_or_keyword",
+   "input:positional_or_keyword",
+   "parameters:positional_or_keyword=",
+   "response_schema:positional_or_keyword=",
+   ".response_schema:NoneType"
+  ],
+  "Rows": [
+   "columns:positional_or_keyword",
+   "rows:positional_or_keyword"
+  ],
+  "SearchProvider": [
+   "name:positional_or_keyword",
+   "search:positional_or_keyword",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".kind:OperationKind",
+   ".module:str",
+   ".probe:method(self:positional_or_keyword,request:positional_or_keyword)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
+  ],
+  "SearchRequest": [
+   "query:positional_or_keyword",
+   "limit:positional_or_keyword",
+   "parameters:positional_or_keyword="
+  ],
+  "SqlProvider": [
+   "name:positional_or_keyword",
+   "query:positional_or_keyword",
+   ".action:str",
+   ".adapter:property",
+   ".answer_as_runtime:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".kind:OperationKind",
+   ".module:str",
+   ".probe:method(self:positional_or_keyword,query:positional_or_keyword)",
+   ".respond:method(self:positional_or_keyword,payload:positional_or_keyword)",
+   ".route:property"
+  ],
+  "SqlQuery": [
+   "sql:positional_or_keyword",
+   "maximum_rows:positional_or_keyword",
+   "parameters:positional_or_keyword="
+  ],
+  "chat_model": [
+   "name:positional_or_keyword",
+   "chat:positional_or_keyword"
   ]
  },
  "motif.agent.blocks.rerank": {
@@ -3075,6 +3151,12 @@
    ".get:method(self:positional_or_keyword,name:positional_or_keyword)",
    ".register:method(self:positional_or_keyword,name:positional_or_keyword,agent:positional_or_keyword)"
   ],
+  "AllOf": [
+   "items:positional_or_keyword"
+  ],
+  "AnyOf": [
+   "items:positional_or_keyword"
+  ],
   "AssuranceRegistry": [
    ".allows_not_applicable:method(self:positional_or_keyword,dimension_id:positional_or_keyword)",
    ".known_dimensions:method(self:positional_or_keyword)",
@@ -3149,6 +3231,13 @@
    ".RESUMABLE:member"
   ],
   "BackendError": "callable",
+  "ClassificationLevel": [
+   "values:var_positional",
+   ".CONFIDENTIAL:member",
+   ".INTERNAL:member",
+   ".PUBLIC:member",
+   ".RESTRICTED:member"
+  ],
   "Context": [
    "runtime:positional_or_keyword",
    "identity:positional_or_keyword",
@@ -3178,7 +3267,18 @@
    ".tool:method(self:positional_or_keyword,registered:positional_or_keyword,args:var_positional,effect_id:keyword_only=,kwargs:var_keyword)",
    ".verify:method(self:positional_or_keyword,dimension_id:positional_or_keyword,value:positional_or_keyword,evidence:positional_or_keyword=,verifier_id:keyword_only=)"
   ],
+  "Declassifier": [
+   "declassifier_id:positional_or_keyword",
+   "max_input:positional_or_keyword",
+   "output:positional_or_keyword",
+   "transform:positional_or_keyword=",
+   ".transform:NoneType"
+  ],
   "DefinitelyNotExecuted": "callable",
+  "Destination": [
+   "destination_id:positional_or_keyword",
+   "clearance:positional_or_keyword"
+  ],
   "Diagnostic": [
    "code:positional_or_keyword",
    "target:positional_or_keyword=",
@@ -3486,6 +3586,16 @@
    ".unenforced:NoneType",
    ".value:property"
   ],
+  "Requirement": [
+   "dimension:positional_or_keyword",
+   "methods:positional_or_keyword=",
+   "require_independent:positional_or_keyword=",
+   "max_age:positional_or_keyword=",
+   ".max_age:NoneType",
+   ".methods:frozenset",
+   ".require_independent:bool",
+   ".requires_human:property"
+  ],
   "ResultKind": [
    "values:var_positional",
    ".BLOCK:member",
@@ -3593,6 +3703,24 @@
    "release_basis:positional_or_keyword",
    "analysis:positional_or_keyword"
   ],
+  "RuntimeLimits": [
+   "max_open_runs:positional_or_keyword=",
+   "max_suspended_runs:positional_or_keyword=",
+   "max_outstanding_permits:positional_or_keyword=",
+   "max_evidence_records:positional_or_keyword=",
+   "max_agent_depth:positional_or_keyword=",
+   "max_parallel_verifications:positional_or_keyword=",
+   "max_verifications_in_flight:positional_or_keyword=",
+   "max_release_records:positional_or_keyword=",
+   ".max_agent_depth:int",
+   ".max_evidence_records:int",
+   ".max_open_runs:int",
+   ".max_outstanding_permits:int",
+   ".max_parallel_verifications:int",
+   ".max_release_records:int",
+   ".max_suspended_runs:int",
+   ".max_verifications_in_flight:int"
+  ],
   "SdkError": "callable",
   "SdkWarning": "callable",
   "SecurityConfig": [
@@ -3657,6 +3785,14 @@
    ".receipt_verifier:NoneType"
   ],
   "SecurityConfigurationError": "callable",
+  "SecurityLabel": [
+   "classification:positional_or_keyword=",
+   "compartments:positional_or_keyword=",
+   ".classification:ClassificationLevel",
+   ".compartments:frozenset",
+   ".dominates:method(self:positional_or_keyword,other:positional_or_keyword)",
+   ".join:method(self:positional_or_keyword,other:positional_or_keyword)"
+  ],
   "SecurityPosture": [
    "values:var_positional",
    ".DEVELOPMENT:member",
@@ -3749,6 +3885,12 @@
    "dimension:positional_or_keyword",
    "verdict:positional_or_keyword",
    "reason_codes:positional_or_keyword"
+  ],
+  "VerificationMethod": [
+   "values:var_positional",
+   ".DETERMINISTIC:member",
+   ".HUMAN:member",
+   ".MODEL_BASED:member"
   ],
   "VerificationResult": [
    "verdict:positional_or_keyword",

@@ -31,7 +31,7 @@ python3 -m dg.assets
 python3 -m dg.assets --check
 ```
 
-Compare the documented audit event names and runtime limits with the source, and run the guide examples against this checkout. `tests/project/test_project_guide_examples.py` (part of `make test-docs`) also checks that each snippet prints the output shown under its `python <file>` command in both languages.
+Compare the documented audit event names and runtime limits with the source, check that every documented `from motif.agent... import` names a Public or Extension module (`src/motif/agent/_surface.py`), and run the guide examples against this checkout. `tests/project/test_project_guide_examples.py` (part of `make test-docs`) also checks that each snippet prints the output shown under its `python <file>` command in both languages.
 
 ```bash
 python3 guide/generator/check_sources.py
@@ -46,4 +46,4 @@ The `guide` workflow runs these checks on pull requests and deploys the site to 
 
 기술 다이어그램은 `generator/dg`에서 직접 그리는 SVG입니다. 페이지에는 `%%DIAGRAM:이름%%`으로 넣고, 영어와 한국어 라벨은 `specs.py`의 한 함수에서 함께 관리합니다. README용 라이트·다크 SVG는 `guide/generator`에서 `python3 -m dg.assets`로 `.github/assets`에 만들고, `--check`로 차이를 확인합니다.
 
-문서 제목과 탐색 순서, 이전 URL의 별칭은 `generator/sitemap.json`에서 관리합니다. 변경한 뒤 위 명령으로 독립 가이드와 Pages 미리보기를 만드세요. `guide` 워크플로가 PR마다 위 검사를 실행하고, `v*` 태그를 push하면 사이트를 배포하므로 공개 문서는 릴리스된 버전을 설명합니다. `make test-docs`의 `tests/project/test_project_guide_examples.py`는 `generator/snippets`의 예제가 두 언어 본문에서 `python <파일>` 아래 적힌 출력을 그대로 내는지 확인합니다. `guide/index.html`은 생성 결과이므로 본문을 고치려면 해당 원본을 수정합니다.
+문서 제목과 탐색 순서, 이전 URL의 별칭은 `generator/sitemap.json`에서 관리합니다. 변경한 뒤 위 명령으로 독립 가이드와 Pages 미리보기를 만드세요. `guide` 워크플로가 PR마다 위 검사를 실행하고, `v*` 태그를 push하면 사이트를 배포하므로 공개 문서는 릴리스된 버전을 설명합니다. `make test-docs`의 `tests/project/test_project_guide_examples.py`는 `generator/snippets`의 예제가 두 언어 본문에서 `python <파일>` 아래 적힌 출력을 그대로 내는지 확인합니다. `check_sources.py`는 본문과 예제의 `from motif.agent... import`가 Public이나 Extension 모듈(`src/motif/agent/_surface.py`)을 가리키는지도 확인합니다. `guide/index.html`은 생성 결과이므로 본문을 고치려면 해당 원본을 수정합니다.

@@ -12,6 +12,7 @@ from motif.agent.app import (
     PrincipalRef,
     SigningKeys,
     StaticDirectory,
+    decode_bundle,
     private_key_from_pem,
     require_secure_posture,
 )
@@ -61,7 +62,6 @@ def build_app(
 
 
 def load_policy(bundle_bytes: bytes, public_key_pem: bytes) -> PolicyHolder:
-    from motif.agent.kernel.policy.codec import decode_bundle
     from motif.agent.ext.trust.asymmetric import public_key_from_pem
 
     trusted_key = public_key_from_pem(public_key_pem)

@@ -64,6 +64,8 @@ def build(*, embed_code_styles=True):
         "AUDIT_SINK": HERE / "snippets/audit_sink.py",
         "AUDIT_STORAGE": HERE / "snippets/audit_storage.py",
         "RECORD_REPLAY": HERE / "snippets/record_replay.py",
+        "POLICY_STATE": HERE / "snippets/policy_state.py",
+        "DELEGATION": HERE / "snippets/delegation.py",
         "CUSTOM_PACK": HERE / "snippets/custom_pack.py",
         "ANTHROPIC_AGENT": HERE / "models/anthropic_agent.py",
         "OPENAI_AGENT": HERE / "models/openai_agent.py",

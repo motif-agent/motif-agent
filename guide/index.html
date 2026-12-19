@@ -3861,7 +3861,184 @@ central [&#x27;request-2&#x27;]</code></pre>
 
 <h2 id="v-production-storage">워커 구성에 맞는 저장소 선택하기</h2>
 <p>단일 프로세스에서는 파일 저널을, 여러 워커나 레플리카에서는 <code>PostgresEffectJournal</code>을 사용합니다. <code>postgres</code> 추가 의존성을 설치한 뒤 워커를 시작하기 전에 <code>motif.agent.ext.storage.postgres.create_schema(dsn)</code>을 호출합니다. 기존 스키마를 업그레이드할 때도 이 단계가 필요합니다. 리스는 동시에 진행되는 복구 시도를 제어합니다. <code>max_dispatch_seconds</code>의 기본값은 <code>lease_seconds</code>이며, 후자의 기본값은 30초입니다. 디스패치 기한을 넘기면 실행 여부를 확정할 수 없습니다.</p>
-<p>감사 기록과 정책 상태 저장소는 저널과 별도로 구성합니다. 배포 환경에 맞춰 파일 경로와 정책 롤백 하한을 정하세요. 부모 프로세스에서 연 파일 저널을 fork한 워커에서 재사용하면 안 됩니다.</p>
+<p>감사 기록과 정책 상태 저장소는 저널과 별도로 구성합니다. 배포 환경에 맞춰 파일 경로와 정책 롤백 하한을 정하세요. <a href="#production/policy-state">정책 상태 보존과 키 교체</a>를 참고하고, 감사 저장소는 <a href="#audit/storage">감사 이벤트 저장소 고르기</a>에서 고르세요. 부모 프로세스에서 연 파일 저널을 fork한 워커에서 재사용하면 안 됩니다.</p>
+
+<h2 id="v-production-policy-state">정책 상태 보존과 키 교체</h2>
+<p>상태 로그를 단 <code>PolicyHolder</code>는 받아들인 번들을 기억하므로, 재시작해도 옛 버전으로 돌아가지 않습니다. <code>KeyRing</code>을 쓰면 정책 키를 교체하는 동안 여러 키를 함께 유효하게 둘 수 있습니다.</p>
+<div class="snip"><div class="snip-head"><span>policy_state.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">import</span> tempfile</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> datetime <span class="syntax-keyword">import</span> <span class="syntax-symbol">UTC</span>, datetime, timedelta</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> pathlib <span class="syntax-keyword">import</span> <span class="syntax-symbol">Path</span></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> (</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">Ed25519Signer</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">FileStateLog</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">Permission</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">PolicyBundle</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">PolicyHolder</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">PolicyLayer</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">StateMode</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>generate_private_key,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>seal,</span>
+<span class="syntax-line" style="--syntax-indent:0">)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.ext.trust.asymmetric <span class="syntax-keyword">import</span> <span class="syntax-symbol">KeyRing</span>, <span class="syntax-symbol">KeyRingVerifier</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.ext.trust.authoring <span class="syntax-keyword">import</span> approve_relaxation</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.kernel.policy.bundle <span class="syntax-keyword">import</span> <span class="syntax-symbol">BundleRejected</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">MODEL_ACTION</span></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">CHAT</span> <span class="syntax-option">=</span> <span class="syntax-symbol">Permission</span>(<span class="syntax-string">&quot;chat&quot;</span>, <span class="syntax-symbol">MODEL_ACTION</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">SEARCH</span> <span class="syntax-option">=</span> <span class="syntax-symbol">Permission</span>(<span class="syntax-string">&quot;search&quot;</span>, <span class="syntax-string">&quot;query&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">now</span>() <span class="syntax-option">-&gt;</span> datetime:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> datetime.now(<span class="syntax-symbol">UTC</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">bundle</span>(version: int, allowed: frozenset[<span class="syntax-symbol">Permission</span>]) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">PolicyBundle</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>issued <span class="syntax-option">=</span> now()</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> <span class="syntax-symbol">PolicyBundle</span>(</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>bundle_id<span class="syntax-option">=</span><span class="syntax-string">&quot;support&quot;</span>,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>version<span class="syntax-option">=</span>version,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>issued_at<span class="syntax-option">=</span>issued,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>soft_expires_at<span class="syntax-option">=</span>issued + timedelta(days<span class="syntax-option">=</span><span class="syntax-number">7</span>),</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>hard_expires_at<span class="syntax-option">=</span>issued + timedelta(days<span class="syntax-option">=</span><span class="syntax-number">8</span>),</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>layers<span class="syntax-option">=</span>(<span class="syntax-symbol">PolicyLayer</span>(<span class="syntax-string">&quot;support&quot;</span>, allowed_permissions<span class="syntax-option">=</span>allowed),),</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0">old_key, new_key, relax_key <span class="syntax-option">=</span> (generate_private_key() <span class="syntax-keyword">for</span> _ <span class="syntax-keyword">in</span> range(<span class="syntax-number">3</span>))</span>
+<span class="syntax-line" style="--syntax-indent:0">ring <span class="syntax-option">=</span> <span class="syntax-symbol">KeyRing</span>()</span>
+<span class="syntax-line" style="--syntax-indent:0">ring.add(<span class="syntax-string">&quot;policy-1&quot;</span>, old_key.public_key(), not_before<span class="syntax-option">=</span>now() - timedelta(days<span class="syntax-option">=</span><span class="syntax-number">30</span>))</span>
+<span class="syntax-line" style="--syntax-indent:0">ring.add(<span class="syntax-string">&quot;policy-2&quot;</span>, new_key.public_key(), not_before<span class="syntax-option">=</span>now() - timedelta(minutes<span class="syntax-option">=</span><span class="syntax-number">1</span>))</span>
+<span class="syntax-line" style="--syntax-indent:0">ring.retire(<span class="syntax-string">&quot;policy-1&quot;</span>, not_after<span class="syntax-option">=</span>now() + timedelta(days<span class="syntax-option">=</span><span class="syntax-number">1</span>))</span>
+<span class="syntax-line" style="--syntax-indent:0">policy_keys <span class="syntax-option">=</span> <span class="syntax-symbol">KeyRingVerifier</span>(ring, now)</span>
+<span class="syntax-line" style="--syntax-indent:0">relax_ring <span class="syntax-option">=</span> <span class="syntax-symbol">KeyRing</span>()</span>
+<span class="syntax-line" style="--syntax-indent:0">relax_ring.add(<span class="syntax-string">&quot;relax-1&quot;</span>, relax_key.public_key(), not_before<span class="syntax-option">=</span>now() - timedelta(minutes<span class="syntax-option">=</span><span class="syntax-number">1</span>))</span>
+<span class="syntax-line" style="--syntax-indent:0">relaxations <span class="syntax-option">=</span> <span class="syntax-symbol">KeyRingVerifier</span>(relax_ring, now)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0">signer <span class="syntax-option">=</span> <span class="syntax-symbol">Ed25519Signer</span>(<span class="syntax-string">&quot;policy-2&quot;</span>, new_key)</span>
+<span class="syntax-line" style="--syntax-indent:0">relaxer <span class="syntax-option">=</span> <span class="syntax-symbol">Ed25519Signer</span>(<span class="syntax-string">&quot;relax-1&quot;</span>, relax_key)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">open_holder</span>(log: <span class="syntax-symbol">FileStateLog</span>, mode: <span class="syntax-symbol">StateMode</span>) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">PolicyHolder</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> <span class="syntax-symbol">PolicyHolder</span>(</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>policy_keys,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>relaxation_verifier<span class="syntax-option">=</span>relaxations,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>minimum_version<span class="syntax-option">=</span><span class="syntax-number">1</span>,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>state_log<span class="syntax-option">=</span>log,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>state_mode<span class="syntax-option">=</span>mode,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">with</span> tempfile.<span class="syntax-symbol">TemporaryDirectory</span>() <span class="syntax-keyword">as</span> directory:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>path <span class="syntax-option">=</span> <span class="syntax-symbol">Path</span>(directory) / <span class="syntax-string">&quot;policy.state&quot;</span></span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>first <span class="syntax-option">=</span> seal(signer, bundle(<span class="syntax-number">1</span>, frozenset({<span class="syntax-symbol">CHAT</span>})))</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>second <span class="syntax-option">=</span> seal(signer, bundle(<span class="syntax-number">2</span>, frozenset({<span class="syntax-symbol">CHAT</span>})))</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">with</span> <span class="syntax-symbol">FileStateLog</span>(path) <span class="syntax-keyword">as</span> log:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>holder <span class="syntax-option">=</span> open_holder(log, <span class="syntax-symbol">StateMode</span>.<span class="syntax-symbol">BOOTSTRAP</span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>holder.offer(first)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>holder.offer(second)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">with</span> <span class="syntax-symbol">FileStateLog</span>(path) <span class="syntax-keyword">as</span> log:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>restarted <span class="syntax-option">=</span> open_holder(log, <span class="syntax-symbol">StateMode</span>.<span class="syntax-symbol">RESTORE</span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;restored version&quot;</span>, restarted.current.version)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">try</span>:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>restarted.offer(first)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">except</span> <span class="syntax-symbol">BundleRejected</span> <span class="syntax-keyword">as</span> rejected:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>print(<span class="syntax-string">&quot;older bundle:&quot;</span>, rejected.reason)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>wider <span class="syntax-option">=</span> seal(signer, bundle(<span class="syntax-number">3</span>, frozenset({<span class="syntax-symbol">CHAT</span>, <span class="syntax-symbol">SEARCH</span>})))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">try</span>:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>restarted.offer(wider)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">except</span> <span class="syntax-symbol">BundleRejected</span> <span class="syntax-keyword">as</span> rejected:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>print(<span class="syntax-string">&quot;wider bundle:&quot;</span>, rejected.reason)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>restarted.offer(wider, approve_relaxation(relaxer, second, wider))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;active version&quot;</span>, restarted.current.version)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>ring.revoke(<span class="syntax-string">&quot;policy-2&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">try</span>:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>restarted.offer(seal(signer, bundle(<span class="syntax-number">4</span>, frozenset({<span class="syntax-symbol">CHAT</span>}))))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">except</span> <span class="syntax-symbol">BundleRejected</span> <span class="syntax-keyword">as</span> rejected:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>print(<span class="syntax-string">&quot;revoked key:&quot;</span>, rejected.reason)</span></code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> policy_state.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>restored version 2
+older bundle: rollback
+wider bundle: relaxation_not_approved
+active version 3
+revoked key: forged</code></pre>
+<table><thead><tr><th scope="col">이름</th><th scope="col">하는 일</th></tr></thead><tbody>
+<tr><th scope="row"><code>FileStateLog(path, *, anchor=None)</code></th><td>해시로 이어진 로그이며 한 번에 한 프로세스만 열 수 있습니다. 두 번째로 열면 <code>StateLogLocked</code>가 납니다. 처음 시작할 때는 <code>StateMode.BOOTSTRAP</code>, 그 뒤로는 <code>StateMode.RESTORE</code>로 열어서 비었거나 없는 로그를 첫 시작으로 착각하지 않게 합니다. SECURE 구성은 모드 없이 연 영속 상태를 거부합니다.</td></tr>
+<tr><th scope="row"><code>minimum_version</code> 또는 <code>anchor=FileHeadAnchor(path, key)</code></th><td>SECURE 구성이 요구하는 롤백 하한입니다. 이것이 없으면 옛 로그 사본으로 현재 로그를 바꿔치기할 수 있습니다. 정책 로그는 <code>minimum_version</code>으로 충분하고, 다른 상태 로그는 <code>motif.agent.ext.storage.anchor</code>의 <code>FileHeadAnchor</code>(키 32바이트 이상)나 <code>security_options={"allow_unanchored_state": True}</code>가 필요합니다.</td></tr>
+<tr><th scope="row"><code>KeyRing</code>, <code>KeyRingVerifier(ring, clock)</code></th><td>키마다 <code>not_before</code>부터 <code>not_after</code> 사이에 만든 서명을 받아들입니다. <code>retire(key_id, not_after)</code>는 정한 시각에 키를 끝내고, <code>revoke(key_id)</code>는 바로 끝냅니다. 받아들이지 않는 키의 서명은 <code>forged</code>로 보고됩니다. 모듈은 <code>motif.agent.ext.trust.asymmetric</code>입니다.</td></tr>
+<tr><th scope="row"><code>approve_relaxation(signer, previous, bundle)</code></th><td>새 권한을 주거나 요구사항을 빼는 것처럼 현재 번들보다 더 허용하는 번들에 필요한 승인을 서명합니다. 짝이 되는 키를 홀더의 <code>relaxation_verifier</code>로 주고, 정책 키와는 따로 관리하세요. 모듈은 <code>motif.agent.ext.trust.authoring</code>입니다.</td></tr>
+</tbody></table>
+<p><code>holder.offer</code>는 <code>motif.agent.kernel.policy.bundle</code>의 <code>BundleRejected</code>를 일으키고, <code>reason</code>이 걸린 규칙을 알려 줍니다. <code>rollback</code>, <code>forged</code>, <code>expired</code>, <code>revoked</code>, <code>relaxation_not_approved</code> 등이 있습니다. 이미 받아들인 번들은 <code>holder.revoke(bundle_id, version)</code>로 철회합니다.</p>
+
+<h2 id="v-production-delegation">다른 에이전트가 위임한 작업 받기</h2>
+<p>한 에이전트가 다른 에이전트에게 요청을 넘기면, <code>PrincipalContext</code>에 에이전트 사슬과 단계마다 서명된 증명이 하나씩 실립니다. 게이트웨이처럼 증명을 서명하는 쪽은 <code>DelegationIssuer</code>를 쓰고, 런타임은 <code>DelegationProofVerifier</code>로 확인합니다.</p>
+<div class="snip"><div class="snip-head"><span>delegation.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">import</span> tempfile</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> datetime <span class="syntax-keyword">import</span> <span class="syntax-symbol">UTC</span>, datetime, timedelta</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> pathlib <span class="syntax-keyword">import</span> <span class="syntax-symbol">Path</span></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> (</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">Ed25519Signer</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">Ed25519Verifier</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">FileStateLog</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">Permission</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">PrincipalContext</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">PrincipalRef</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">StateMode</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>generate_private_key,</span>
+<span class="syntax-line" style="--syntax-indent:0">)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.ext.replay.guard <span class="syntax-keyword">import</span> <span class="syntax-symbol">FileReplayGuard</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.ext.trust.authoring <span class="syntax-keyword">import</span> <span class="syntax-symbol">DelegationIssuer</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.kernel.principal <span class="syntax-keyword">import</span> <span class="syntax-symbol">DelegationProofVerifier</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">MODEL_ACTION</span></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">now</span>() <span class="syntax-option">-&gt;</span> datetime:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> datetime.now(<span class="syntax-symbol">UTC</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">USER</span> <span class="syntax-option">=</span> <span class="syntax-symbol">PrincipalRef</span>(<span class="syntax-string">&quot;user&quot;</span>, <span class="syntax-string">&quot;reader&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">PLANNER</span> <span class="syntax-option">=</span> <span class="syntax-symbol">PrincipalRef</span>(<span class="syntax-string">&quot;agent&quot;</span>, <span class="syntax-string">&quot;planner&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">WRITER</span> <span class="syntax-option">=</span> <span class="syntax-symbol">PrincipalRef</span>(<span class="syntax-string">&quot;agent&quot;</span>, <span class="syntax-string">&quot;writer&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">CHAT</span> <span class="syntax-option">=</span> frozenset({<span class="syntax-symbol">Permission</span>(<span class="syntax-string">&quot;chat&quot;</span>, <span class="syntax-symbol">MODEL_ACTION</span>)})</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0">key <span class="syntax-option">=</span> generate_private_key()</span>
+<span class="syntax-line" style="--syntax-indent:0">issuer <span class="syntax-option">=</span> <span class="syntax-symbol">DelegationIssuer</span>(<span class="syntax-string">&quot;gateway&quot;</span>, <span class="syntax-symbol">Ed25519Signer</span>(<span class="syntax-string">&quot;gateway&quot;</span>, key), now, timedelta(minutes<span class="syntax-option">=</span><span class="syntax-number">5</span>))</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">with</span> tempfile.<span class="syntax-symbol">TemporaryDirectory</span>() <span class="syntax-keyword">as</span> directory:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">with</span> <span class="syntax-symbol">FileStateLog</span>(<span class="syntax-symbol">Path</span>(directory) / <span class="syntax-string">&quot;replay.state&quot;</span>) <span class="syntax-keyword">as</span> log:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>guard <span class="syntax-option">=</span> <span class="syntax-symbol">FileReplayGuard</span>(log, now, state_mode<span class="syntax-option">=</span><span class="syntax-symbol">StateMode</span>.<span class="syntax-symbol">BOOTSTRAP</span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>proofs <span class="syntax-option">=</span> <span class="syntax-symbol">DelegationProofVerifier</span>(</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>{<span class="syntax-string">&quot;gateway&quot;</span>: <span class="syntax-symbol">Ed25519Verifier</span>(<span class="syntax-string">&quot;gateway&quot;</span>, key.public_key())}, now, replay_guard<span class="syntax-option">=</span>guard</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>proof <span class="syntax-option">=</span> issuer.issue(<span class="syntax-symbol">USER</span>, <span class="syntax-symbol">PLANNER</span>, <span class="syntax-symbol">WRITER</span>, <span class="syntax-string">&quot;workspace&quot;</span>, scope<span class="syntax-option">=</span><span class="syntax-symbol">CHAT</span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>principal <span class="syntax-option">=</span> <span class="syntax-symbol">PrincipalContext</span>(</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>requester<span class="syntax-option">=</span><span class="syntax-symbol">USER</span>,</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>actor<span class="syntax-option">=</span><span class="syntax-symbol">WRITER</span>,</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>service<span class="syntax-option">=</span><span class="syntax-symbol">PrincipalRef</span>(<span class="syntax-string">&quot;service&quot;</span>, <span class="syntax-string">&quot;api&quot;</span>),</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>tenant_id<span class="syntax-option">=</span><span class="syntax-string">&quot;workspace&quot;</span>,</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>delegation_chain<span class="syntax-option">=</span>(<span class="syntax-symbol">PLANNER</span>,),</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>delegation_proofs<span class="syntax-option">=</span>(proof,),</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;first run&quot;</span>, proofs.violation(principal, <span class="syntax-string">&quot;run-1&quot;</span>))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;same run&quot;</span>, proofs.violation(principal, <span class="syntax-string">&quot;run-1&quot;</span>))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;another run&quot;</span>, proofs.violation(principal, <span class="syntax-string">&quot;run-2&quot;</span>))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;scope&quot;</span>, proofs.scope_of(principal) == <span class="syntax-symbol">CHAT</span>)</span></code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> delegation.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>first run None
+same run None
+another run delegation_replayed
+scope True</code></pre>
+<p><code>violation(principal, run_id)</code>는 <code>None</code>이나 사유 코드를 돌려줍니다. 증명마다 요청자, 두 에이전트, 테넌트에 묶이고, 발급 뒤 <code>ttl</code> 동안 유효하며, 무작위 nonce를 담습니다. 증명의 <code>scope</code>는 그 아래 단계의 권한을 제한하고, 뒤 단계가 더 많은 권한을 요구하면 <code>delegation_scope_escalation</code>으로 거부됩니다. <code>motif.agent.ext.replay.guard</code>의 <code>FileReplayGuard</code>는 증명 하나가 실행 하나에만 쓰이게 하고, 이를 <code>FileStateLog</code>에 남겨 재시작 뒤에도 지킵니다. 증명은 만료 뒤 5분까지 기억합니다. 만료되지 않은 증명이 65,536개에 이르면 새 증명은 <code>delegation_replay_capacity_exceeded</code>로 거부되고, 시계가 5분 넘게 뒤로 가면 <code>delegation_replay_clock_regressed</code>가 납니다.</p>
+<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0">app <span class="syntax-option">=</span> <span class="syntax-symbol">App</span>.secure(</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>...,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>security_options<span class="syntax-option">=</span>{</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-string">&quot;allowed_delegations&quot;</span>: <span class="syntax-symbol">AllowedDelegations</span>({planner: [writer]}, roots<span class="syntax-option">=</span>[planner]),</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-string">&quot;delegation_proofs&quot;</span>: proofs,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>},</span>
+<span class="syntax-line" style="--syntax-indent:0">)</span></code></pre>
+<p><code>AllowedDelegations</code>와 <code>DelegationProofVerifier</code>는 <code>motif.agent.kernel.principal</code>에 있습니다. <code>AllowedDelegations</code>는 어느 에이전트가 누구에게 작업을 넘길 수 있는지와 사슬을 시작할 수 있는 에이전트를 정합니다. SECURE 구성에서 <code>delegation_proofs</code>는 <code>FileReplayGuard</code> 같은 영속 재사용 방지 장치가 필요하며, 아니면 <code>allow_volatile_replay_guard=True</code>를 줘야 합니다. 거부 코드는 <a href="#troubleshooting/denials">거부 사유 읽기</a>에 있습니다.</p>
 
 <h2 id="v-production-lifecycle">준비 상태 확인과 종료 대기</h2>
 <p><code>app.runtime.security_report()</code>로 구성된 보호를 확인하고 <code>(await app.runtime.health()).ready</code>로 저장소 준비 상태를 확인합니다. <code>AgentApp</code> 진입점이라면 <code>motif-agent check --app module:factory --posture secure --live</code>로 둘 다 검사할 수 있습니다. 실시간 검사 실패 시 종료 코드는 <code>5</code>입니다.</p>
@@ -4005,7 +4182,184 @@ central [&#x27;request-2&#x27;]</code></pre>
 
 <h2 id="v-production-storage">Choose storage for your workers</h2>
 <p>Use a file journal in a single process or a <code>PostgresEffectJournal</code> across workers or replicas. Install the <code>postgres</code> extra and call <code>motif.agent.ext.storage.postgres.create_schema(dsn)</code> before starting workers, including when upgrading an earlier schema. Its leases fence competing recovery attempts. <code>max_dispatch_seconds</code> defaults to <code>lease_seconds</code>, which defaults to 30 seconds. An attempt that exceeds the dispatch deadline has an uncertain outcome.</p>
-<p>Coordinate audit and policy state storage separately from the journal. Configure file paths and any rollback floor appropriate to your deployment. A file journal opened by a parent process must not be reused in a forked worker.</p>
+<p>Coordinate audit and policy state storage separately from the journal. Configure file paths and any rollback floor appropriate to your deployment, as in <a href="#production/policy-state">Keep policy state and rotate keys</a>. Choose an audit store in <a href="#audit/storage">Choose where audit events are stored</a>. A file journal opened by a parent process must not be reused in a forked worker.</p>
+
+<h2 id="v-production-policy-state">Keep policy state and rotate keys</h2>
+<p>A <code>PolicyHolder</code> with a state log remembers which bundle it accepted, so a restart cannot fall back to an older version. A <code>KeyRing</code> lets several policy keys be valid while you rotate them.</p>
+<div class="snip"><div class="snip-head"><span>policy_state.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">import</span> tempfile</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> datetime <span class="syntax-keyword">import</span> <span class="syntax-symbol">UTC</span>, datetime, timedelta</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> pathlib <span class="syntax-keyword">import</span> <span class="syntax-symbol">Path</span></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> (</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">Ed25519Signer</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">FileStateLog</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">Permission</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">PolicyBundle</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">PolicyHolder</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">PolicyLayer</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">StateMode</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>generate_private_key,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>seal,</span>
+<span class="syntax-line" style="--syntax-indent:0">)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.ext.trust.asymmetric <span class="syntax-keyword">import</span> <span class="syntax-symbol">KeyRing</span>, <span class="syntax-symbol">KeyRingVerifier</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.ext.trust.authoring <span class="syntax-keyword">import</span> approve_relaxation</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.kernel.policy.bundle <span class="syntax-keyword">import</span> <span class="syntax-symbol">BundleRejected</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">MODEL_ACTION</span></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">CHAT</span> <span class="syntax-option">=</span> <span class="syntax-symbol">Permission</span>(<span class="syntax-string">&quot;chat&quot;</span>, <span class="syntax-symbol">MODEL_ACTION</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">SEARCH</span> <span class="syntax-option">=</span> <span class="syntax-symbol">Permission</span>(<span class="syntax-string">&quot;search&quot;</span>, <span class="syntax-string">&quot;query&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">now</span>() <span class="syntax-option">-&gt;</span> datetime:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> datetime.now(<span class="syntax-symbol">UTC</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">bundle</span>(version: int, allowed: frozenset[<span class="syntax-symbol">Permission</span>]) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">PolicyBundle</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>issued <span class="syntax-option">=</span> now()</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> <span class="syntax-symbol">PolicyBundle</span>(</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>bundle_id<span class="syntax-option">=</span><span class="syntax-string">&quot;support&quot;</span>,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>version<span class="syntax-option">=</span>version,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>issued_at<span class="syntax-option">=</span>issued,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>soft_expires_at<span class="syntax-option">=</span>issued + timedelta(days<span class="syntax-option">=</span><span class="syntax-number">7</span>),</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>hard_expires_at<span class="syntax-option">=</span>issued + timedelta(days<span class="syntax-option">=</span><span class="syntax-number">8</span>),</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>layers<span class="syntax-option">=</span>(<span class="syntax-symbol">PolicyLayer</span>(<span class="syntax-string">&quot;support&quot;</span>, allowed_permissions<span class="syntax-option">=</span>allowed),),</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0">old_key, new_key, relax_key <span class="syntax-option">=</span> (generate_private_key() <span class="syntax-keyword">for</span> _ <span class="syntax-keyword">in</span> range(<span class="syntax-number">3</span>))</span>
+<span class="syntax-line" style="--syntax-indent:0">ring <span class="syntax-option">=</span> <span class="syntax-symbol">KeyRing</span>()</span>
+<span class="syntax-line" style="--syntax-indent:0">ring.add(<span class="syntax-string">&quot;policy-1&quot;</span>, old_key.public_key(), not_before<span class="syntax-option">=</span>now() - timedelta(days<span class="syntax-option">=</span><span class="syntax-number">30</span>))</span>
+<span class="syntax-line" style="--syntax-indent:0">ring.add(<span class="syntax-string">&quot;policy-2&quot;</span>, new_key.public_key(), not_before<span class="syntax-option">=</span>now() - timedelta(minutes<span class="syntax-option">=</span><span class="syntax-number">1</span>))</span>
+<span class="syntax-line" style="--syntax-indent:0">ring.retire(<span class="syntax-string">&quot;policy-1&quot;</span>, not_after<span class="syntax-option">=</span>now() + timedelta(days<span class="syntax-option">=</span><span class="syntax-number">1</span>))</span>
+<span class="syntax-line" style="--syntax-indent:0">policy_keys <span class="syntax-option">=</span> <span class="syntax-symbol">KeyRingVerifier</span>(ring, now)</span>
+<span class="syntax-line" style="--syntax-indent:0">relax_ring <span class="syntax-option">=</span> <span class="syntax-symbol">KeyRing</span>()</span>
+<span class="syntax-line" style="--syntax-indent:0">relax_ring.add(<span class="syntax-string">&quot;relax-1&quot;</span>, relax_key.public_key(), not_before<span class="syntax-option">=</span>now() - timedelta(minutes<span class="syntax-option">=</span><span class="syntax-number">1</span>))</span>
+<span class="syntax-line" style="--syntax-indent:0">relaxations <span class="syntax-option">=</span> <span class="syntax-symbol">KeyRingVerifier</span>(relax_ring, now)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0">signer <span class="syntax-option">=</span> <span class="syntax-symbol">Ed25519Signer</span>(<span class="syntax-string">&quot;policy-2&quot;</span>, new_key)</span>
+<span class="syntax-line" style="--syntax-indent:0">relaxer <span class="syntax-option">=</span> <span class="syntax-symbol">Ed25519Signer</span>(<span class="syntax-string">&quot;relax-1&quot;</span>, relax_key)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">open_holder</span>(log: <span class="syntax-symbol">FileStateLog</span>, mode: <span class="syntax-symbol">StateMode</span>) <span class="syntax-option">-&gt;</span> <span class="syntax-symbol">PolicyHolder</span>:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> <span class="syntax-symbol">PolicyHolder</span>(</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>policy_keys,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>relaxation_verifier<span class="syntax-option">=</span>relaxations,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>minimum_version<span class="syntax-option">=</span><span class="syntax-number">1</span>,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>state_log<span class="syntax-option">=</span>log,</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>state_mode<span class="syntax-option">=</span>mode,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">with</span> tempfile.<span class="syntax-symbol">TemporaryDirectory</span>() <span class="syntax-keyword">as</span> directory:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>path <span class="syntax-option">=</span> <span class="syntax-symbol">Path</span>(directory) / <span class="syntax-string">&quot;policy.state&quot;</span></span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>first <span class="syntax-option">=</span> seal(signer, bundle(<span class="syntax-number">1</span>, frozenset({<span class="syntax-symbol">CHAT</span>})))</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>second <span class="syntax-option">=</span> seal(signer, bundle(<span class="syntax-number">2</span>, frozenset({<span class="syntax-symbol">CHAT</span>})))</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">with</span> <span class="syntax-symbol">FileStateLog</span>(path) <span class="syntax-keyword">as</span> log:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>holder <span class="syntax-option">=</span> open_holder(log, <span class="syntax-symbol">StateMode</span>.<span class="syntax-symbol">BOOTSTRAP</span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>holder.offer(first)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>holder.offer(second)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">with</span> <span class="syntax-symbol">FileStateLog</span>(path) <span class="syntax-keyword">as</span> log:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>restarted <span class="syntax-option">=</span> open_holder(log, <span class="syntax-symbol">StateMode</span>.<span class="syntax-symbol">RESTORE</span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;restored version&quot;</span>, restarted.current.version)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">try</span>:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>restarted.offer(first)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">except</span> <span class="syntax-symbol">BundleRejected</span> <span class="syntax-keyword">as</span> rejected:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>print(<span class="syntax-string">&quot;older bundle:&quot;</span>, rejected.reason)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>wider <span class="syntax-option">=</span> seal(signer, bundle(<span class="syntax-number">3</span>, frozenset({<span class="syntax-symbol">CHAT</span>, <span class="syntax-symbol">SEARCH</span>})))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">try</span>:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>restarted.offer(wider)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">except</span> <span class="syntax-symbol">BundleRejected</span> <span class="syntax-keyword">as</span> rejected:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>print(<span class="syntax-string">&quot;wider bundle:&quot;</span>, rejected.reason)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>restarted.offer(wider, approve_relaxation(relaxer, second, wider))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;active version&quot;</span>, restarted.current.version)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>ring.revoke(<span class="syntax-string">&quot;policy-2&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">try</span>:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>restarted.offer(seal(signer, bundle(<span class="syntax-number">4</span>, frozenset({<span class="syntax-symbol">CHAT</span>}))))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-keyword">except</span> <span class="syntax-symbol">BundleRejected</span> <span class="syntax-keyword">as</span> rejected:</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>print(<span class="syntax-string">&quot;revoked key:&quot;</span>, rejected.reason)</span></code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> policy_state.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>restored version 2
+older bundle: rollback
+wider bundle: relaxation_not_approved
+active version 3
+revoked key: forged</code></pre>
+<table><thead><tr><th scope="col">Name</th><th scope="col">What it does</th></tr></thead><tbody>
+<tr><th scope="row"><code>FileStateLog(path, *, anchor=None)</code></th><td>A hash-chained log that one process holds open at a time; a second open raises <code>StateLogLocked</code>. Open it with <code>StateMode.BOOTSTRAP</code> on the first start and <code>StateMode.RESTORE</code> after that, so an empty or missing log is never taken for a first start. SECURE posture refuses durable state opened without a mode.</td></tr>
+<tr><th scope="row"><code>minimum_version</code> or <code>anchor=FileHeadAnchor(path, key)</code></th><td>The rollback floor SECURE posture asks for. A copy of an older log could otherwise replace the current one. <code>minimum_version</code> covers the policy log; other state logs need a <code>FileHeadAnchor</code> from <code>motif.agent.ext.storage.anchor</code> with a key of at least 32 bytes, or <code>security_options={"allow_unanchored_state": True}</code>.</td></tr>
+<tr><th scope="row"><code>KeyRing</code>, <code>KeyRingVerifier(ring, clock)</code></th><td>Accept signatures from every key in the ring inside its <code>not_before</code> to <code>not_after</code> window. <code>retire(key_id, not_after)</code> ends a key at a time you choose, and <code>revoke(key_id)</code> ends it now. A signature from a key that is not accepted is reported as <code>forged</code>. Module <code>motif.agent.ext.trust.asymmetric</code>.</td></tr>
+<tr><th scope="row"><code>approve_relaxation(signer, previous, bundle)</code></th><td>Signs the approval that a bundle granting more than the active one needs, such as a new permission or a removed requirement. Give the holder the matching key as <code>relaxation_verifier</code>, and keep it separate from the policy key. Module <code>motif.agent.ext.trust.authoring</code>.</td></tr>
+</tbody></table>
+<p><code>holder.offer</code> raises <code>BundleRejected</code> from <code>motif.agent.kernel.policy.bundle</code>, and its <code>reason</code> names the rule: <code>rollback</code>, <code>forged</code>, <code>expired</code>, <code>revoked</code>, <code>relaxation_not_approved</code> and so on. <code>holder.revoke(bundle_id, version)</code> withdraws a bundle that was already accepted.</p>
+
+<h2 id="v-production-delegation">Accept work delegated by another agent</h2>
+<p>When one agent hands a request to another, the <code>PrincipalContext</code> carries the chain of agents and one signed proof per hop. The issuer that signs them, such as your gateway, uses <code>DelegationIssuer</code>; the runtime checks them with <code>DelegationProofVerifier</code>.</p>
+<div class="snip"><div class="snip-head"><span>delegation.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">import</span> tempfile</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> datetime <span class="syntax-keyword">import</span> <span class="syntax-symbol">UTC</span>, datetime, timedelta</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> pathlib <span class="syntax-keyword">import</span> <span class="syntax-symbol">Path</span></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.app <span class="syntax-keyword">import</span> (</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">Ed25519Signer</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">Ed25519Verifier</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">FileStateLog</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">Permission</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">PrincipalContext</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">PrincipalRef</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-symbol">StateMode</span>,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>generate_private_key,</span>
+<span class="syntax-line" style="--syntax-indent:0">)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.ext.replay.guard <span class="syntax-keyword">import</span> <span class="syntax-symbol">FileReplayGuard</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.ext.trust.authoring <span class="syntax-keyword">import</span> <span class="syntax-symbol">DelegationIssuer</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.kernel.principal <span class="syntax-keyword">import</span> <span class="syntax-symbol">DelegationProofVerifier</span></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">MODEL_ACTION</span></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">def</span> <span class="syntax-symbol">now</span>() <span class="syntax-option">-&gt;</span> datetime:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">return</span> datetime.now(<span class="syntax-symbol">UTC</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">USER</span> <span class="syntax-option">=</span> <span class="syntax-symbol">PrincipalRef</span>(<span class="syntax-string">&quot;user&quot;</span>, <span class="syntax-string">&quot;reader&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">PLANNER</span> <span class="syntax-option">=</span> <span class="syntax-symbol">PrincipalRef</span>(<span class="syntax-string">&quot;agent&quot;</span>, <span class="syntax-string">&quot;planner&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">WRITER</span> <span class="syntax-option">=</span> <span class="syntax-symbol">PrincipalRef</span>(<span class="syntax-string">&quot;agent&quot;</span>, <span class="syntax-string">&quot;writer&quot;</span>)</span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-symbol">CHAT</span> <span class="syntax-option">=</span> frozenset({<span class="syntax-symbol">Permission</span>(<span class="syntax-string">&quot;chat&quot;</span>, <span class="syntax-symbol">MODEL_ACTION</span>)})</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0">key <span class="syntax-option">=</span> generate_private_key()</span>
+<span class="syntax-line" style="--syntax-indent:0">issuer <span class="syntax-option">=</span> <span class="syntax-symbol">DelegationIssuer</span>(<span class="syntax-string">&quot;gateway&quot;</span>, <span class="syntax-symbol">Ed25519Signer</span>(<span class="syntax-string">&quot;gateway&quot;</span>, key), now, timedelta(minutes<span class="syntax-option">=</span><span class="syntax-number">5</span>))</span>
+<span class="syntax-line" style="--syntax-indent:0"></span>
+<span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">with</span> tempfile.<span class="syntax-symbol">TemporaryDirectory</span>() <span class="syntax-keyword">as</span> directory:</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span><span class="syntax-keyword">with</span> <span class="syntax-symbol">FileStateLog</span>(<span class="syntax-symbol">Path</span>(directory) / <span class="syntax-string">&quot;replay.state&quot;</span>) <span class="syntax-keyword">as</span> log:</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>guard <span class="syntax-option">=</span> <span class="syntax-symbol">FileReplayGuard</span>(log, now, state_mode<span class="syntax-option">=</span><span class="syntax-symbol">StateMode</span>.<span class="syntax-symbol">BOOTSTRAP</span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>proofs <span class="syntax-option">=</span> <span class="syntax-symbol">DelegationProofVerifier</span>(</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>{<span class="syntax-string">&quot;gateway&quot;</span>: <span class="syntax-symbol">Ed25519Verifier</span>(<span class="syntax-string">&quot;gateway&quot;</span>, key.public_key())}, now, replay_guard<span class="syntax-option">=</span>guard</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>proof <span class="syntax-option">=</span> issuer.issue(<span class="syntax-symbol">USER</span>, <span class="syntax-symbol">PLANNER</span>, <span class="syntax-symbol">WRITER</span>, <span class="syntax-string">&quot;workspace&quot;</span>, scope<span class="syntax-option">=</span><span class="syntax-symbol">CHAT</span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>principal <span class="syntax-option">=</span> <span class="syntax-symbol">PrincipalContext</span>(</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>requester<span class="syntax-option">=</span><span class="syntax-symbol">USER</span>,</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>actor<span class="syntax-option">=</span><span class="syntax-symbol">WRITER</span>,</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>service<span class="syntax-option">=</span><span class="syntax-symbol">PrincipalRef</span>(<span class="syntax-string">&quot;service&quot;</span>, <span class="syntax-string">&quot;api&quot;</span>),</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>tenant_id<span class="syntax-option">=</span><span class="syntax-string">&quot;workspace&quot;</span>,</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>delegation_chain<span class="syntax-option">=</span>(<span class="syntax-symbol">PLANNER</span>,),</span>
+<span class="syntax-line" style="--syntax-indent:12"><span class="syntax-indent">            </span>delegation_proofs<span class="syntax-option">=</span>(proof,),</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>)</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;first run&quot;</span>, proofs.violation(principal, <span class="syntax-string">&quot;run-1&quot;</span>))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;same run&quot;</span>, proofs.violation(principal, <span class="syntax-string">&quot;run-1&quot;</span>))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;another run&quot;</span>, proofs.violation(principal, <span class="syntax-string">&quot;run-2&quot;</span>))</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span>print(<span class="syntax-string">&quot;scope&quot;</span>, proofs.scope_of(principal) == <span class="syntax-symbol">CHAT</span>)</span></code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> delegation.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>first run None
+same run None
+another run delegation_replayed
+scope True</code></pre>
+<p><code>violation(principal, run_id)</code> returns <code>None</code> or a reason code. Each proof is bound to the requester, the two agents and the tenant, holds for <code>ttl</code> from issue, and carries a random nonce. A proof's <code>scope</code> limits the permissions below it, and a later hop that asks for more is refused with <code>delegation_scope_escalation</code>. <code>FileReplayGuard</code> from <code>motif.agent.ext.replay.guard</code> lets a proof serve one run only and keeps that across restarts in a <code>FileStateLog</code>. It remembers a proof until five minutes after it expires. Once 65,536 unexpired proofs are held, new ones are refused with <code>delegation_replay_capacity_exceeded</code>, and a clock that moves back more than five minutes gives <code>delegation_replay_clock_regressed</code>.</p>
+<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0">app <span class="syntax-option">=</span> <span class="syntax-symbol">App</span>.secure(</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>...,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>security_options<span class="syntax-option">=</span>{</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-string">&quot;allowed_delegations&quot;</span>: <span class="syntax-symbol">AllowedDelegations</span>({planner: [writer]}, roots<span class="syntax-option">=</span>[planner]),</span>
+<span class="syntax-line" style="--syntax-indent:8"><span class="syntax-indent">        </span><span class="syntax-string">&quot;delegation_proofs&quot;</span>: proofs,</span>
+<span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>},</span>
+<span class="syntax-line" style="--syntax-indent:0">)</span></code></pre>
+<p><code>AllowedDelegations</code> and <code>DelegationProofVerifier</code> come from <code>motif.agent.kernel.principal</code>. The first names which agent may hand work to which, and which agents may start a chain. In SECURE posture <code>delegation_proofs</code> needs a durable replay guard such as <code>FileReplayGuard</code>, or <code>allow_volatile_replay_guard=True</code>. The refusal codes are listed under <a href="#troubleshooting/denials">Read a denial reason</a>.</p>
 
 <h2 id="v-production-lifecycle">Check readiness and drain on shutdown</h2>
 <p>Read <code>app.runtime.security_report()</code> for configured protections and <code>(await app.runtime.health()).ready</code> for store readiness. <code>motif-agent check --app module:factory --posture secure --live</code> checks both for an <code>AgentApp</code> entry point. Exit code <code>5</code> indicates a failed live check.</p>
@@ -6973,7 +7327,7 @@ function buildToc(view) {
 }
 
 var ALIASES = {"a0": "getting-started", "a2": "verification", "a3": "audit", "a4": "verification/evidence", "a5": "mediation/scopes", "a6": "blocks/privacy", "a7": "integration/testing", "a8": "audit/cli", "examples": "getting-started", "eval": "integration/testing", "viewer": "audit/cli", "play": "architecture/flow", "c0": "architecture/architecture", "c5": "verification/decisions", "d2": "api/context", "d3": "api/decorators", "d4": "api/results", "d5": "troubleshooting/reasons", "e1": "api/extensions", "e2": "production/storage", "e3": "audit/tracing", "b-answer": "blocks/answer", "b-calculate": "blocks/calculate", "b-chunk": "blocks/chunk", "b-clarify": "blocks/clarify", "b-classify": "blocks/classify", "b-classify_batch": "blocks/classify_batch", "b-dispatch_tool": "blocks/dispatch_tool", "b-extract": "blocks/extract", "b-generate": "blocks/generate", "b-guardrail": "blocks/guardrail", "b-link_entity": "blocks/link_entity", "b-mask_pii": "blocks/mask_pii", "b-merge_ranked": "blocks/merge_ranked", "b-normalize": "blocks/normalize", "b-pack_context": "blocks/pack_context", "b-parse_document": "blocks/parse_document", "b-query_sql": "blocks/query_sql", "b-render_template": "blocks/render_template", "b-rerank": "blocks/rerank", "b-resolve_date": "blocks/resolve_date", "b-retrieve": "blocks/retrieve", "b-route": "blocks/route", "b-structured_output": "blocks/structured_output", "b-text_to_sql": "blocks/text_to_sql", "b-track_state": "blocks/track_state", "c1": "architecture", "c2": "mediation", "c3": "effects", "c4": "verification", "a1": "integration", "d1": "api", "quickstart": "production", "ts": "troubleshooting", "upgrade": "migration", "cli-reference": "cli", "extend": "extensions", "api-stability": "stability", "integrations": "integration/frameworks"};
-var ANCHORS = {"getting-started": ["introduction", "install", "run", "agent", "decision"], "first-policy": ["scope", "compare", "widen"], "first-verification": ["require", "release", "returns", "next"], "connect-model": ["install", "anthropic", "openai", "other"], "adoption": ["levels", "level-1", "level-2", "level-3", "level-4", "level-5", "verify-install", "environments", "remove"], "mediation": ["routes", "permits", "scopes"], "verification": ["evidence", "attach", "decisions", "delivery"], "policy": ["decisions", "calls", "layers", "release", "sources", "principals", "guardrails"], "architecture": ["architecture", "packages", "flow", "run-states", "context-state", "layers", "boundaries"], "integration": ["choose", "output", "app", "fastapi", "bridges", "bridge-http", "bridge-sdks", "bridge-compatible", "bridge-openai-agents", "bridge-pydantic-ai", "bridge-frameworks", "frameworks", "unsupported", "testing"], "recipes": ["levels", "setup", "grounded-rag", "hybrid-search", "extraction", "slot-filling", "sql", "tool-execution", "summarization", "comparison", "refinement", "reconcile", "combine", "checks", "evaluation"], "testing": ["factory", "pytest", "ci", "replay"], "effects": ["identity", "states", "recovery"], "audit": ["events", "storage", "tracing", "cli"], "production": ["configure", "sign-policy", "build-app", "principals", "storage", "lifecycle", "updates"], "troubleshooting": ["reasons", "denials", "release-reasons", "http"], "extensions": ["points", "verifiers", "rules", "adapters", "audit", "journals", "directories", "packs", "backends", "compatibility"], "api": ["runtime", "app-run", "runtime-run", "constructors", "context", "invoke", "call", "verify", "output-gate", "stream", "decorators", "model-registration", "checks", "tools", "results", "configuration", "extensions", "upgrade"], "stability": ["versions", "deprecation", "one-zero"], "blocks": ["usage", "documents", "parse_document", "chunk", "retrieve", "merge_ranked", "rerank", "pack_context", "answer", "generation", "generate", "structured_output", "extract", "classify", "classify_batch", "render_template", "privacy", "mask_pii", "guardrail", "normalize", "calculate", "link_entity", "reconcile", "text_to_sql", "query_sql", "workflow", "clarify", "resolve_date", "route", "track_state", "dispatch_tool", "recipes"], "packs": ["use", "catalog", "language", "locale", "format", "domain", "integration", "governance", "list"], "pack-reference": ["install", "languages", "kr", "cn", "us", "japanese", "finance", "hwpx", "pdf", "iso20022", "office", "dart", "ecos", "kosis", "business", "governance"], "configuration": ["app", "runtime", "runtime-local", "scope", "capacity", "extras", "environment"], "cli": ["commands", "app", "run", "check", "trace", "manifest", "pack", "exit"], "errors": ["message", "fix-code", "fix-configuration", "retry", "effects", "hierarchy"], "migration": ["steps", "install", "imports", "behavior", "extensions", "older"], "glossary": ["run", "calls", "results", "effects", "security", "extend"]};
+var ANCHORS = {"getting-started": ["introduction", "install", "run", "agent", "decision"], "first-policy": ["scope", "compare", "widen"], "first-verification": ["require", "release", "returns", "next"], "connect-model": ["install", "anthropic", "openai", "other"], "adoption": ["levels", "level-1", "level-2", "level-3", "level-4", "level-5", "verify-install", "environments", "remove"], "mediation": ["routes", "permits", "scopes"], "verification": ["evidence", "attach", "decisions", "delivery"], "policy": ["decisions", "calls", "layers", "release", "sources", "principals", "guardrails"], "architecture": ["architecture", "packages", "flow", "run-states", "context-state", "layers", "boundaries"], "integration": ["choose", "output", "app", "fastapi", "bridges", "bridge-http", "bridge-sdks", "bridge-compatible", "bridge-openai-agents", "bridge-pydantic-ai", "bridge-frameworks", "frameworks", "unsupported", "testing"], "recipes": ["levels", "setup", "grounded-rag", "hybrid-search", "extraction", "slot-filling", "sql", "tool-execution", "summarization", "comparison", "refinement", "reconcile", "combine", "checks", "evaluation"], "testing": ["factory", "pytest", "ci", "replay"], "effects": ["identity", "states", "recovery"], "audit": ["events", "storage", "tracing", "cli"], "production": ["configure", "sign-policy", "build-app", "principals", "storage", "policy-state", "delegation", "lifecycle", "updates"], "troubleshooting": ["reasons", "denials", "release-reasons", "http"], "extensions": ["points", "verifiers", "rules", "adapters", "audit", "journals", "directories", "packs", "backends", "compatibility"], "api": ["runtime", "app-run", "runtime-run", "constructors", "context", "invoke", "call", "verify", "output-gate", "stream", "decorators", "model-registration", "checks", "tools", "results", "configuration", "extensions", "upgrade"], "stability": ["versions", "deprecation", "one-zero"], "blocks": ["usage", "documents", "parse_document", "chunk", "retrieve", "merge_ranked", "rerank", "pack_context", "answer", "generation", "generate", "structured_output", "extract", "classify", "classify_batch", "render_template", "privacy", "mask_pii", "guardrail", "normalize", "calculate", "link_entity", "reconcile", "text_to_sql", "query_sql", "workflow", "clarify", "resolve_date", "route", "track_state", "dispatch_tool", "recipes"], "packs": ["use", "catalog", "language", "locale", "format", "domain", "integration", "governance", "list"], "pack-reference": ["install", "languages", "kr", "cn", "us", "japanese", "finance", "hwpx", "pdf", "iso20022", "office", "dart", "ecos", "kosis", "business", "governance"], "configuration": ["app", "runtime", "runtime-local", "scope", "capacity", "extras", "environment"], "cli": ["commands", "app", "run", "check", "trace", "manifest", "pack", "exit"], "errors": ["message", "fix-code", "fix-configuration", "retry", "effects", "hierarchy"], "migration": ["steps", "install", "imports", "behavior", "extensions", "older"], "glossary": ["run", "calls", "results", "effects", "security", "extend"]};
 var viewLanguage;
 function localizeViews() {
   if (viewLanguage === LANG) return;

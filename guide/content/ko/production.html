@@ -35,7 +35,42 @@ result = await app.arun(&quot;answer&quot;, principal=principal, topic=&quot;ref
 
 <h2 id="storage">워커 구성에 맞는 저장소 선택하기</h2>
 <p>단일 프로세스에서는 파일 저널을, 여러 워커나 레플리카에서는 <code>PostgresEffectJournal</code>을 사용합니다. <code>postgres</code> 추가 의존성을 설치한 뒤 워커를 시작하기 전에 <code>motif.agent.ext.storage.postgres.create_schema(dsn)</code>을 호출합니다. 기존 스키마를 업그레이드할 때도 이 단계가 필요합니다. 리스는 동시에 진행되는 복구 시도를 제어합니다. <code>max_dispatch_seconds</code>의 기본값은 <code>lease_seconds</code>이며, 후자의 기본값은 30초입니다. 디스패치 기한을 넘기면 실행 여부를 확정할 수 없습니다.</p>
-<p>감사 기록과 정책 상태 저장소는 저널과 별도로 구성합니다. 배포 환경에 맞춰 파일 경로와 정책 롤백 하한을 정하세요. 부모 프로세스에서 연 파일 저널을 fork한 워커에서 재사용하면 안 됩니다.</p>
+<p>감사 기록과 정책 상태 저장소는 저널과 별도로 구성합니다. 배포 환경에 맞춰 파일 경로와 정책 롤백 하한을 정하세요. <a href="#production/policy-state">정책 상태 보존과 키 교체</a>를 참고하고, 감사 저장소는 <a href="#audit/storage">감사 이벤트 저장소 고르기</a>에서 고르세요. 부모 프로세스에서 연 파일 저널을 fork한 워커에서 재사용하면 안 됩니다.</p>
+
+<h2 id="policy-state">정책 상태 보존과 키 교체</h2>
+<p>상태 로그를 단 <code>PolicyHolder</code>는 받아들인 번들을 기억하므로, 재시작해도 옛 버전으로 돌아가지 않습니다. <code>KeyRing</code>을 쓰면 정책 키를 교체하는 동안 여러 키를 함께 유효하게 둘 수 있습니다.</p>
+<div class="snip"><div class="snip-head"><span>policy_state.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%POLICY_STATE_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python policy_state.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>restored version 2
+older bundle: rollback
+wider bundle: relaxation_not_approved
+active version 3
+revoked key: forged</code></pre>
+<table><thead><tr><th scope="col">이름</th><th scope="col">하는 일</th></tr></thead><tbody>
+<tr><th scope="row"><code>FileStateLog(path, *, anchor=None)</code></th><td>해시로 이어진 로그이며 한 번에 한 프로세스만 열 수 있습니다. 두 번째로 열면 <code>StateLogLocked</code>가 납니다. 처음 시작할 때는 <code>StateMode.BOOTSTRAP</code>, 그 뒤로는 <code>StateMode.RESTORE</code>로 열어서 비었거나 없는 로그를 첫 시작으로 착각하지 않게 합니다. SECURE 구성은 모드 없이 연 영속 상태를 거부합니다.</td></tr>
+<tr><th scope="row"><code>minimum_version</code> 또는 <code>anchor=FileHeadAnchor(path, key)</code></th><td>SECURE 구성이 요구하는 롤백 하한입니다. 이것이 없으면 옛 로그 사본으로 현재 로그를 바꿔치기할 수 있습니다. 정책 로그는 <code>minimum_version</code>으로 충분하고, 다른 상태 로그는 <code>motif.agent.ext.storage.anchor</code>의 <code>FileHeadAnchor</code>(키 32바이트 이상)나 <code>security_options={"allow_unanchored_state": True}</code>가 필요합니다.</td></tr>
+<tr><th scope="row"><code>KeyRing</code>, <code>KeyRingVerifier(ring, clock)</code></th><td>키마다 <code>not_before</code>부터 <code>not_after</code> 사이에 만든 서명을 받아들입니다. <code>retire(key_id, not_after)</code>는 정한 시각에 키를 끝내고, <code>revoke(key_id)</code>는 바로 끝냅니다. 받아들이지 않는 키의 서명은 <code>forged</code>로 보고됩니다. 모듈은 <code>motif.agent.ext.trust.asymmetric</code>입니다.</td></tr>
+<tr><th scope="row"><code>approve_relaxation(signer, previous, bundle)</code></th><td>새 권한을 주거나 요구사항을 빼는 것처럼 현재 번들보다 더 허용하는 번들에 필요한 승인을 서명합니다. 짝이 되는 키를 홀더의 <code>relaxation_verifier</code>로 주고, 정책 키와는 따로 관리하세요. 모듈은 <code>motif.agent.ext.trust.authoring</code>입니다.</td></tr>
+</tbody></table>
+<p><code>holder.offer</code>는 <code>motif.agent.kernel.policy.bundle</code>의 <code>BundleRejected</code>를 일으키고, <code>reason</code>이 걸린 규칙을 알려 줍니다. <code>rollback</code>, <code>forged</code>, <code>expired</code>, <code>revoked</code>, <code>relaxation_not_approved</code> 등이 있습니다. 이미 받아들인 번들은 <code>holder.revoke(bundle_id, version)</code>로 철회합니다.</p>
+
+<h2 id="delegation">다른 에이전트가 위임한 작업 받기</h2>
+<p>한 에이전트가 다른 에이전트에게 요청을 넘기면, <code>PrincipalContext</code>에 에이전트 사슬과 단계마다 서명된 증명이 하나씩 실립니다. 게이트웨이처럼 증명을 서명하는 쪽은 <code>DelegationIssuer</code>를 쓰고, 런타임은 <code>DelegationProofVerifier</code>로 확인합니다.</p>
+<div class="snip"><div class="snip-head"><span>delegation.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%DELEGATION_CODE%%</code></pre></div>
+<pre class="code" data-language="bash" tabindex="0"><code>python delegation.py</code></pre>
+<pre class="code" data-language="txt" tabindex="0"><code>first run None
+same run None
+another run delegation_replayed
+scope True</code></pre>
+<p><code>violation(principal, run_id)</code>는 <code>None</code>이나 사유 코드를 돌려줍니다. 증명마다 요청자, 두 에이전트, 테넌트에 묶이고, 발급 뒤 <code>ttl</code> 동안 유효하며, 무작위 nonce를 담습니다. 증명의 <code>scope</code>는 그 아래 단계의 권한을 제한하고, 뒤 단계가 더 많은 권한을 요구하면 <code>delegation_scope_escalation</code>으로 거부됩니다. <code>motif.agent.ext.replay.guard</code>의 <code>FileReplayGuard</code>는 증명 하나가 실행 하나에만 쓰이게 하고, 이를 <code>FileStateLog</code>에 남겨 재시작 뒤에도 지킵니다. 증명은 만료 뒤 5분까지 기억합니다. 만료되지 않은 증명이 65,536개에 이르면 새 증명은 <code>delegation_replay_capacity_exceeded</code>로 거부되고, 시계가 5분 넘게 뒤로 가면 <code>delegation_replay_clock_regressed</code>가 납니다.</p>
+<pre class="code" data-language="python" tabindex="0"><code>app = App.secure(
+    ...,
+    security_options={
+        &quot;allowed_delegations&quot;: AllowedDelegations({planner: [writer]}, roots=[planner]),
+        &quot;delegation_proofs&quot;: proofs,
+    },
+)</code></pre>
+<p><code>AllowedDelegations</code>와 <code>DelegationProofVerifier</code>는 <code>motif.agent.kernel.principal</code>에 있습니다. <code>AllowedDelegations</code>는 어느 에이전트가 누구에게 작업을 넘길 수 있는지와 사슬을 시작할 수 있는 에이전트를 정합니다. SECURE 구성에서 <code>delegation_proofs</code>는 <code>FileReplayGuard</code> 같은 영속 재사용 방지 장치가 필요하며, 아니면 <code>allow_volatile_replay_guard=True</code>를 줘야 합니다. 거부 코드는 <a href="#troubleshooting/denials">거부 사유 읽기</a>에 있습니다.</p>
 
 <h2 id="lifecycle">준비 상태 확인과 종료 대기</h2>
 <p><code>app.runtime.security_report()</code>로 구성된 보호를 확인하고 <code>(await app.runtime.health()).ready</code>로 저장소 준비 상태를 확인합니다. <code>AgentApp</code> 진입점이라면 <code>motif-agent check --app module:factory --posture secure --live</code>로 둘 다 검사할 수 있습니다. 실시간 검사 실패 시 종료 코드는 <code>5</code>입니다.</p>

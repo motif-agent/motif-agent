@@ -543,7 +543,7 @@ def _find_agent(
 ) -> FunctionNode:
     found = [
         node
-        for node in tree.body
+        for node in ast.walk(tree)
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
         and node.name == agent_name
         and (first_line is None or first_line_of(node) == first_line)

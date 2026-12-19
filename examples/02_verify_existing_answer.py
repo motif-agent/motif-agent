@@ -4,30 +4,46 @@ from collections.abc import Sequence
 
 from motif.agent.sdk import OutputGate, Snapshot, Verdict, VerificationResult, verifier
 
+POLICIES = {
+    "refunds": "Refunds are available for 30 days.",
+    "shipping": "Orders ship within 2 business days.",
+}
+DRAFTS = {
+    "refunds": "Refunds are available for 30 days.",
+    "shipping": "Orders ship the same day.",
+    "warranty": "Every product has a 5 year warranty.",
+}
+TICKET_NOTES: list[str] = []
 
-def existing_service(question: str) -> dict[str, str]:
-    answers = {"refunds": "Refunds are available for 30 days.", "warranty": ""}
-    return {"answer": answers.get(question, "")}
+
+def existing_agent(question: str) -> tuple[dict[str, str], list[str]]:
+    sources = [POLICIES[question]] if question in POLICIES else []
+    TICKET_NOTES.append(question)
+    return {"answer": DRAFTS[question]}, sources
 
 
-@verifier("answer.present")
-def answer_present(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
-    answer = json.loads(subject.content).get("answer")
-    passed = isinstance(answer, str) and bool(answer.strip())
-    return VerificationResult(Verdict.PASS if passed else Verdict.FAIL)
+@verifier("answer.quoted")
+def answer_quoted(subject: Snapshot, evidence: Sequence[Snapshot]) -> VerificationResult:
+    if not evidence:
+        return VerificationResult(Verdict.UNKNOWN)
+    answer = json.loads(subject.content)["answer"]
+    quoted = any(answer in json.loads(source.content) for source in evidence)
+    return VerificationResult(Verdict.PASS if quoted else Verdict.FAIL)
 
 
 async def main() -> None:
-    gate = OutputGate(verifiers=[answer_present])
+    gate = OutputGate(verifiers=[answer_quoted])
     try:
-        for question in ("refunds", "warranty"):
-            result = await gate.acheck(existing_service(question))
+        for question in ("refunds", "shipping", "warranty"):
+            answer, sources = existing_agent(question)
+            result = await gate.acheck(answer, evidence=sources)
             if result.released and result.value is not None:
                 print(question, "released:", result.value["answer"])
             else:
                 print(question, "withheld:", result.decision.value, result.reason)
+        print("ticket notes written before the gate:", TICKET_NOTES)
     finally:
-        await gate.runtime.aclose()
+        await gate.aclose()
 
 
 if __name__ == "__main__":

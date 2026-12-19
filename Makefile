@@ -26,7 +26,7 @@ typecheck:
 	uv run mypy $(SOURCES)
 
 test:
-	uv run pytest --cov --cov-report=term --durations=10
+	uv run pytest -n auto --cov --cov-report=term --durations=10
 
 test-fast:
 	uv run pytest -q -n auto -p no:randomly

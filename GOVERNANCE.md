@@ -6,7 +6,7 @@ Tystio is maintained by a small group and decides in the open: every decision th
 
 | Role | Who | Can |
 |---|---|---|
-| Maintainer | members of the [tystio-agent](https://github.com/tystio-agent) organization with write access | merge pull requests, triage issues, cut releases, decide proposals |
+| Maintainer | members of the [motif-agent](https://github.com/motif-agent) organization with write access | merge pull requests, triage issues, cut releases, decide proposals |
 | Contributor | anyone who opens an issue or pull request | propose changes, review, vote with reactions |
 
 A contributor who has landed several substantial pull requests and reviews others' work can be invited as a maintainer by the existing maintainers.
@@ -47,4 +47,4 @@ A maintainer tags a release from a `main` commit whose CI is green. The publish 
 
 ## Continuity
 
-The repositories, the PyPI projects and the documentation site belong to the `tystio-agent` organization, not to a person. If no maintainer responds to issues or pull requests for six months, contributors may open an issue asking the organization owners to add new maintainers.
+The repositories, the PyPI projects and the documentation site belong to the `motif-agent` organization, not to a person. If no maintainer responds to issues or pull requests for six months, contributors may open an issue asking the organization owners to add new maintainers.

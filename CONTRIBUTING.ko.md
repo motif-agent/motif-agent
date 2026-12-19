@@ -631,7 +631,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 |---|---|
 | 트리거 | `v*` 태그 push만 |
 | `build` | 태그가 `v` + `pyproject.toml`의 버전과 같은지 확인 → `uv sync --frozen` → `make release-check`(`RELEASE_TAG` 설정) → `dist/`에 `tystio_agent-<버전>`과 `tystio_packs-<버전>`의 `.tar.gz`와 `-py3-none-any.whl` 네 파일만 있는지 확인 → 산출물 업로드 |
-| `testpypi` | 환경 `testpypi`, trusted publishing(`id-token: write`, 토큰 없음). `dist/`의 네 파일을 한 번에 올림. PyPI와 TestPyPI의 `tystio-agent`, `tystio-packs` 두 프로젝트에 이 워크플로를 trusted publisher로 등록해야 합니다 |
+| `testpypi` | 환경 `testpypi`, trusted publishing(`id-token: write`, 토큰 없음). `dist/`의 네 파일을 한 번에 올림. PyPI와 TestPyPI의 `tystio-agent`, `tystio-packs` 두 프로젝트에 이 워크플로를 trusted publisher로 등록해야 합니다. 0.4.0처럼 프로젝트가 아직 없는 첫 릴리스는 대기 중인 게시자(pending publisher)로 등록합니다 |
 | `pypi` | `testpypi`가 성공한 뒤, 환경 `pypi`에서 같은 순서로 올림 |
 
 워크플로 공통 규칙: 권한은 `contents: read`이고 배포 작업만 `id-token: write`를 가집니다. 모든 action은 커밋 SHA로 고정합니다. checkout은 `persist-credentials: false`로 하고, 의존성은 `uv sync --frozen`으로 `uv.lock`과 똑같이 설치합니다.

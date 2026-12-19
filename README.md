@@ -107,7 +107,7 @@ Six runnable examples need no API key or service: a first run, checking an exist
 | Find out why something failed | [Troubleshoot a run](https://motif-agent.github.io/motif-agent/#troubleshooting), [Errors and recovery](https://motif-agent.github.io/motif-agent/#errors), [Command line](https://motif-agent.github.io/motif-agent/#cli) |
 | Look up an exact signature | [Python API](https://motif-agent.github.io/motif-agent/#api), [Runtime settings and extras](https://motif-agent.github.io/motif-agent/#configuration), [Standard blocks](https://motif-agent.github.io/motif-agent/#blocks), [Packs](https://motif-agent.github.io/motif-agent/#packs) |
 | Write your own verifier, rule, audit sink, journal or pack | [Extend Tystio](https://motif-agent.github.io/motif-agent/#extensions), [API stability](https://motif-agent.github.io/motif-agent/#stability) |
-| Upgrade from 0.2, the previous release on PyPI | [Upgrade to 0.4](https://motif-agent.github.io/motif-agent/#migration) |
+| Upgrade from `motif-agent` 0.2, the previous release on PyPI | [Upgrade to 0.4](https://motif-agent.github.io/motif-agent/#migration) |
 | See why a design was chosen | [Architecture decision records](https://github.com/motif-agent/motif-agent/blob/main/docs/adr/README.md) |
 
 ## Get involved

@@ -105,7 +105,7 @@ API 키나 외부 서비스 없이 실행되는 예제 여섯 개가 있습니�
 | 실패한 이유 찾기 | [실행 문제 해결하기](https://motif-agent.github.io/motif-agent/#troubleshooting), [오류와 대처](https://motif-agent.github.io/motif-agent/#errors), [명령줄](https://motif-agent.github.io/motif-agent/#cli) |
 | 정확한 시그니처 찾기 | [Python API](https://motif-agent.github.io/motif-agent/#api), [런타임 설정과 선택 의존성](https://motif-agent.github.io/motif-agent/#configuration), [표준 블록](https://motif-agent.github.io/motif-agent/#blocks), [팩](https://motif-agent.github.io/motif-agent/#packs) |
 | 검증기, 규칙, 감사 싱크, 저널, 팩 직접 만들기 | [Tystio 확장하기](https://motif-agent.github.io/motif-agent/#extensions), [API 안정성](https://motif-agent.github.io/motif-agent/#stability) |
-| PyPI의 이전 버전 0.2에서 올리기 | [0.4로 올리기](https://motif-agent.github.io/motif-agent/#migration) |
+| PyPI의 이전 버전 `motif-agent` 0.2에서 올리기 | [0.4로 올리기](https://motif-agent.github.io/motif-agent/#migration) |
 | 설계를 그렇게 정한 이유 보기 | [설계 결정 기록](https://github.com/motif-agent/motif-agent/blob/main/docs/adr/README.md) |
 
 ## 프로젝트 참여

@@ -144,7 +144,7 @@
 
 ### 모듈 경로 이동
 
-`motif.agent.core`를 없애고 다섯 부분으로 나눴습니다(ADR 0007). `kernel`은 시각·IO·잠금·asyncio 없이 값과 판단만 담고, `ports`는 바깥 구현이 맞추는 Protocol, `platform`은 실행 엔진과 포트 구현이 함께 쓰는 프로세스 도구(시각, 식별자, fork 대비, 직렬 스레드, 영속 상태 로그, 승인 원장), `adapters`는 포트의 기본 구현, `_internal/runtime`은 상태를 가진 실행 엔진입니다. `scripts/check_boundary.py`가 `kernel < ports < platform < adapters < _internal < contracts·sdk < …` 층을 검사하고, `adapters`·`bridge`·`ext`가 `_internal`을 import하면 실패합니다(`BND120`). Extension 등급은 `kernel`과 `ports`의 계약 모듈에만 있고 `_internal`은 Internal입니다.
+`motif.agent.core`를 없애고 다섯 부분으로 나눴습니다(ADR 0007). `kernel`은 시각·IO·잠금·asyncio 없이 값과 판단만 담고, `ports`는 바깥 구현이 맞추는 Protocol, `platform`은 실행 엔진과 포트 구현이 함께 쓰는 프로세스 도구(시각, 식별자, fork 대비, 직렬 스레드, 영속 상태 로그, 승인 원장), `adapters`는 포트의 기본 구현, `_internal/runtime`은 상태를 가진 실행 엔진입니다. `scripts/check_boundary.py`가 `kernel < ports < platform < adapters < _internal < contracts·sdk < …` 층을 검사하고, `adapters`·`bridge`·`ext`가 `_internal`을 import하면 실패합니다(`BND120`). `kernel`과 `ports`에서는 계약 모듈만 Extension이고 `_internal`은 Internal입니다. 등급 목록은 `src/motif/agent/_surface.py`에 있습니다.
 
 | 옛 경로 | 새 경로 |
 |---|---|
@@ -169,7 +169,7 @@
 | `core.runs.forking`, `loops`, `offload`, `ids` / 나머지 `core.runs.*`, `core.policy.rules` | `platform.*` / `_internal.runtime.runs.*`, `_internal.runtime.policy.rules` |
 | `core.state_log`의 `StateLog`, `StateMode`, `StatePurpose` / 나머지 | `ports.state_log` / `platform.state_log` |
 
-큰 모듈을 관심사별로 나눴습니다. 옛 경로는 남기지 않았으므로 아래 표의 이름은 새 경로에서 import합니다. `motif.agent.app`, `motif.agent.sdk` 같은 상위 진입점의 이름은 그대로입니다. 패키지로 나눈 `ext.integrations.otel`은 패키지에서 공개 이름을 내보내므로 `from motif.agent.ext.integrations.otel import OtelBridge, observe, span_file_provider`는 전처럼 됩니다. `core.effects`는 위 표대로 나뉘었으며 `InMemoryJournal`은 `motif.agent.adapters.journal.memory`에서 가져옵니다.
+큰 모듈을 관심사별로 나눴습니다. 옛 경로는 남기지 않았으므로 아래 표의 이름은 새 경로에서 import합니다. `motif.agent.app`, `motif.agent.sdk` 같은 상위 진입점의 이름은 그대로입니다. 패키지로 나눈 `ext.integrations.otel`은 패키지에서 공개 이름을 내보내므로 `from motif.agent.ext.integrations.otel import OtelBridge, observe, span_file_provider`는 전처럼 됩니다. `kernel.effects`는 다시 내보내지 않으므로 위 표의 모듈에서 가져옵니다.
 
 | 옛 경로 | 새 경로 |
 |---|---|
@@ -199,6 +199,8 @@
 | `sdk.execution.context`의 `EffectAuditWriteFailed`, `effect_unaudited` | `sdk.execution.unaudited` |
 | `cli.commands`의 명령 처리 함수 | `cli.trace`, `cli.run`, `cli.inspection`, `cli.dev`, 공용 도우미는 `cli.common` |
 
+사용자가 직접 쓰는 이름 중 Internal 모듈에만 있던 것은 공개 모듈에서도 내보냅니다: 정책 번들의 `encode_bundle`·`decode_bundle`은 `motif.agent.app`, 런타임 용량 `RuntimeLimits`와 `Runtime.local`·`PolicyLayer`가 받는 형식(정보 흐름의 `Destination`, `Declassifier`, `SecurityLabel`, `ClassificationLevel`, 공개 요구의 `Requirement`, `AllOf`, `AnyOf`, `VerificationMethod`)은 `motif.agent.sdk`, 직접 구현하는 provider 계약(`ModelProvider`, `ModelRequest`, `chat_model`, `SearchProvider`, `SearchRequest`, `Document`, `SqlProvider`, `SqlQuery`, `Rows`)은 `motif.agent.blocks.repository`. 최상위 `motif.agent`(`App`, `Profile` 등, `motif.agent.app`과 같은 객체)도 `_surface.py`의 Public 목록에 들어갑니다.
+
 ### 보안
 
 - 영수증 서명 캐시는 검증기가 밝힌 키 상태와 함께 기억합니다(`key_state`, `core/signing.key_state_of`). 폐기되거나 유효 기간이 지난 키의 영수증은 전에 검증됐어도 거부하고, 키 상태를 밝히지 않는 검증기는 매번 검증합니다.
@@ -221,7 +223,7 @@
 ### 공개와 권한
 
 - 판정하지 못한(`unknown`) 영수증의 진단도 공개 결과에 실립니다. 검증기가 예외를 내면 `abstain`(또는 사람 검토) 결과의 `diagnostics`에 `verifier_error`와 검증기 id, 예외 타입이 남습니다. 전에는 `fail` 영수증의 진단만 실려, 검증기가 죽어 보류된 이유를 로그에서만 볼 수 있었습니다.
-- 이름과 식별자를 받는 공개 생성자는 빈 문자열이나 공백만 있는 값을 거부합니다: `Permission`, `PrincipalRef`, `PolicyLayer`의 `name`, `Diagnostic`의 `code`, `ExecutionRequest`의 `run_id`·`agent`, `ProxyEndpoint`, `MediatedBoto`·`ExternalTools`·`MediatedHttp`의 `resource`, `register`의 `resource`·`action`. 문자열이 아닌 인자를 함께 받는 생성자도 같습니다: `Operation`의 `resource`·`action`·`payload_digest`, `Permit`, `ServicePurpose`, `SignedDelegation`의 `nonce`·`issuer_id`, `PolicyBundle`·`RelaxationApproval`의 `bundle_id`, `Receipt`·`SealedReceiptSet`의 식별자와 다이제스트(서명 전 `tag`는 빈 값 허용), `AuditEvent`, `EffectOutcome`·`JournalWrite`·`EffectSlot`·`EffectMeta`, `ExecutionResult`·`GateResult`·`ResultObservation`의 `run_id`, `McpTool`·`DescribedTool`·`LangChainModel`·`LangChainTool`의 이름, `FoundPack`, `Recording`·`RecordingEntry`·`Recorder`의 식별자, `StoredAnchor`, `ParsedTag`, 각 발급자·`ReceiptAuthority`의 `issuer_id`·`policy_version`, `HumanReviewVerifier`의 `dimension_id`·`claim`. 블록 호출도 같습니다: `date`의 `expression`, `retrieve`의 `query`, `entity.link`의 `mention`·`kind`, `pii` 패턴의 종류 이름, `PostgresEffectJournal`의 `owner_id`. 전에 `date`·`retrieve`·`entity.link`는 메시지가 `must not be empty`였고 문자열이 아닌 값에 `AttributeError`를 냈으며, `pii` 패턴의 종류 이름과 `owner_id`는 공백만 있는 값을 받았습니다. 빈 테넌트 id는 지정되지 않은 테넌트라서 그대로 받습니다. 거부 메시지는 모두 `<모듈>: <필드>: must be a non-empty string`입니다. 전에는 빈 권한이나 빈 주체가 그대로 만들어져 아무것도 허용하지 않거나 감사 기록에서 구분되지 않았습니다.
+- 이름과 식별자를 받는 공개 생성자는 빈 문자열이나 공백만 있는 값을 거부합니다: `Permission`, `Destination`의 `destination_id`, `Declassifier`의 `declassifier_id`, `Requirement`의 `dimension`, `PrincipalRef`, `PolicyLayer`의 `name`, `Diagnostic`의 `code`, `ExecutionRequest`의 `run_id`·`agent`, `ProxyEndpoint`, `MediatedBoto`·`ExternalTools`·`MediatedHttp`의 `resource`, `register`의 `resource`·`action`. 문자열이 아닌 인자를 함께 받는 생성자도 같습니다: `Operation`의 `resource`·`action`·`payload_digest`, `Permit`, `ServicePurpose`, `SignedDelegation`의 `nonce`·`issuer_id`, `PolicyBundle`·`RelaxationApproval`의 `bundle_id`, `Receipt`·`SealedReceiptSet`의 식별자와 다이제스트(서명 전 `tag`는 빈 값 허용), `AuditEvent`, `EffectOutcome`·`JournalWrite`·`EffectSlot`·`EffectMeta`, `ExecutionResult`·`GateResult`·`ResultObservation`의 `run_id`, `McpTool`·`DescribedTool`·`LangChainModel`·`LangChainTool`의 이름, `FoundPack`, `Recording`·`RecordingEntry`·`Recorder`의 식별자, `StoredAnchor`, `ParsedTag`, 각 발급자·`ReceiptAuthority`의 `issuer_id`·`policy_version`, `HumanReviewVerifier`의 `dimension_id`·`claim`. 블록 호출도 같습니다: `date`의 `expression`, `retrieve`의 `query`, `entity.link`의 `mention`·`kind`, `pii` 패턴의 종류 이름, `PostgresEffectJournal`의 `owner_id`. 전에 `date`·`retrieve`·`entity.link`는 메시지가 `must not be empty`였고 문자열이 아닌 값에 `AttributeError`를 냈으며, `pii` 패턴의 종류 이름과 `owner_id`는 공백만 있는 값을 받았습니다. 빈 테넌트 id는 지정되지 않은 테넌트라서 그대로 받습니다. 거부 메시지는 모두 `<모듈>: <필드>: must be a non-empty string`입니다. 전에는 빈 권한이나 빈 주체가 그대로 만들어져 아무것도 허용하지 않거나 감사 기록에서 구분되지 않았습니다.
 - 감사 기록 실패로 막힌 공개(`audit_unavailable`)를 실행의 마지막 공개 결정으로 남깁니다. 전에는 백엔드가 이 결정을 보지 못해 검증되지 않은 출력으로 실행을 `completed`로 끝냈습니다.
 - `run_tool`은 검사를 넘기지 않아도 프로필의 `guardrail.baseline`을 두 단계 모두에서 돌립니다. `baseline` 키워드 인자를 더했습니다.
 - `PatternCheck`는 튜플·dataclass·`Decimal`도 읽고, 읽을 수 없는 대상은 `not_readable`로 막습니다. 전에는 `tuple[Document, ...]`을 그대로 통과시켰습니다.
@@ -240,7 +242,7 @@
 - `VerificationResult`와 `Receipt`에 `revisable`(기본 `True`)이 생겼습니다. `revisable=False`는 서명에 들어가 바꿀 수 없습니다. 기본값인 영수증의 서명 바이트는 그대로입니다.
 - `Setting`은 `enforce=`로 프로필 값을 커널의 페이로드 가드로 만들 수 있습니다.
 - 공개 판정의 정책과 정책 버전을 `PolicyHolder.view()` 한 번으로 읽습니다. 전에는 거부 사유와 유효 정책을 따로 읽어, 사이에 번들이 폐기되거나 만료되면 `bundle_revoked`·`bundle_expired` 대신 `no_policy_bundle`로 막았습니다.
-- 같은 결정 안에서는 위조·대상 불일치 같은 사유가 검증 미달(`failed:` 등)보다 앞섭니다. 전에는 사유를 이름순으로 골라 `failed:`가 `forged_receipt:`를 가렸고, `allow_unenforced_release`에서 위조 영수증이 섞인 결과가 공개될 수 있었습니다. 게이트는 사유를 종류로 분류하고, 문자열이 검증 미달인지는 `core.assurance.release.is_shortfall_reason`으로 봅니다.
+- 같은 결정 안에서는 위조·대상 불일치 같은 사유가 검증 미달(`failed:` 등)보다 앞섭니다. 전에는 사유를 이름순으로 골라 `failed:`가 `forged_receipt:`를 가렸고, `allow_unenforced_release`에서 위조 영수증이 섞인 결과가 공개될 수 있었습니다. 게이트는 사유를 종류로 분류하고, 문자열이 검증 미달인지는 `kernel.release.is_shortfall_reason`으로 봅니다.
 - `GuardrailVerifier`·`GroundingVerifier`는 검사할 필드가 없으면 `field_missing`으로 UNKNOWN입니다. 전에는 가드레일이 PASS했고, grounding은 judge에게 `None`을 물었습니다.
 - `@block(grants=...)`는 `BLOCK_COMPLETED`와 결과 관찰자보다 먼저 grant를 검증하고, 실패하면 `BLOCK_FAILED`로 기록합니다.
 - 기본 PII 패턴은 ASCII가 아닌 이메일 아이디(`josé@…`)를 찾고 통째로 가립니다. 카드 번호는 대시류·`/`·`_`·두세 칸 공백으로 나뉘어도 찾고, 이 구분자는 Luhn 검사를 통과해야 합니다.
@@ -341,7 +343,7 @@
 
 ### 팩
 
-- 팩은 코어를 `contracts`, `sdk`, `blocks`, `bridge`와 `motif.agent.app.pack`의 `Pack`에서만 import합니다(`scripts/check_boundary.py`가 검사). `motif.agent.sdk`가 `json_value`, `json_object`, `strict_json`을 내보내고, 팩은 `motif.agent.core`를 직접 쓰지 않습니다. `finance`·`pdf`·`dart`·`ecos`·`kosis`는 인자 검사(`is_count` 등)를 `packs/_shared`에서 가져오는 공용 코드 팩이 되었습니다.
+- 팩은 코어를 `contracts`, `sdk`, `blocks`, `bridge`와 `motif.agent.app.pack`의 `Pack`에서만 import합니다(`scripts/check_boundary.py`가 검사). `motif.agent.sdk`가 `json_value`, `json_object`, `strict_json`을 내보내고, 팩은 `kernel` 같은 코어 내부를 직접 쓰지 않습니다. `finance`·`pdf`·`dart`·`ecos`·`kosis`는 인자 검사(`is_count` 등)를 `packs/_shared`에서 가져오는 공용 코드 팩이 되었습니다.
 - 팩 공용 코드는 wheel에 `motif.packs._shared` 하나로 들어갑니다. 전에는 공용 코드를 쓰는 팩마다 자기 사본(`motif.packs.<팩>._shared`)을 담았습니다.
 - 코어가 팩에 기대던 곳을 없앴습니다. 코어 테스트는 팩을 import하지 않고(예외 없음), 공개 API 스냅샷은 코어(`tests/project/public_surface.json`)와 팩(`packs/_shared/tests/public_surface.json`)으로 나뉘었으며, Slot Filling 레시피 예제는 `ko` 팩 없이 돕니다. `packs/`를 떼어 내도 코어의 런타임 테스트가 통과합니다. 선형 시간 테스트 도우미 `size_growth`, `text_growth`, `GROWTH`, `LINEAR_LIMIT`는 `motif.agent.sdk.testing`에서 공개합니다(전에는 저장소 안의 `scaling` 모듈).
 - 저장소 검사가 코어와 팩 어느 한쪽 없이도 돕니다. `make lint`·`make typecheck`·테스트를 `packs/` 없는 사본과 `src/` 없는(코어를 wheel로 설치한) 사본에서 확인했습니다. 죽은 코드 검사는 `scripts/check_dead_code.py`가 vulture를 감싸 이 저장소의 결과만 보고하고, ruff는 `motif`를 first-party로 봅니다(그래서 `motif.packs._shared` import가 제자리로 정렬되었습니다). 배포 검사(`check_dist.py`)는 코어와 `motif-packs`의 wheel·sdist를 따로 보고, 코어 wheel만 설치한 환경에 팩도 다른 배포본도 없는지 확인하며, 그 환경의 wheel 크기와 `import motif.agent.sdk` 시간을 출력합니다. CI `core-alone`(`make test-core-alone`)은 `motif-packs`를 뺀 환경에서 코어 테스트를 돌립니다.
@@ -393,6 +395,7 @@
 
 ### 기여 환경
 
+- `guide/generator/check_sources.py`가 가이드 본문과 예제의 `from motif.agent... import`가 Public이나 Extension 모듈을 가리키는지도 확인합니다. Internal 모듈을 안내하면 `make test-docs`와 `guide` 워크플로가 실패합니다.
 - `make mutation` 대상(`kernel/digest.py`, `values.py`, `checks.py`, `text.py`)에서 살아남는 변이가 없습니다. 결과가 같은 변이를 만들던 군더더기 분기(`converted`의 빠른 경로, `declared_member`의 `bool` 분기)를 없애고, 의미가 같은 인자 값(`ensure_ascii=False` 등)에는 `# pragma: no mutate`를 달았습니다. 같은 프로세스에서 두 번 돌면 실패하던 시험(`test_core_journal_capabilities.py`가 저널 인스턴스를 매개변수로 공유함)을 고쳤습니다.
 - pytest가 `ResourceWarning`과 `PytestUnraisableExceptionWarning`을 오류로 올립니다. 시험이 닫지 않은 런타임·파일·소켓·이벤트 루프를 남기면 실패합니다.
 - 저장소는 코어와 `packs/`(`motif-packs`)를 멤버로 둔 uv 작업 공간입니다. `make build`는 두 배포본을 함께 빌드하고(`uv build --all-packages`), `scripts/set_version.py`는 두 버전과 서로를 고정한 요구사항을 함께 바꾸며, `scripts/new_pack.py`는 팩을 `packs/pyproject.toml`과 코어 extra에 함께 등록합니다. 배포 작업(`publish.yml`)은 두 배포본의 wheel·sdist 네 파일을 올리므로, 릴리스 전에 PyPI·TestPyPI의 `motif-packs` 프로젝트에 trusted publisher를 등록해야 합니다.

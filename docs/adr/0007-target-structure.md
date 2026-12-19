@@ -31,7 +31,7 @@
 | `_internal/runtime` | sdk에 기대지 않는 실행 엔진: 중재 `Kernel`, 영수증 권한, `ReleaseGate`, 정책 홀더, 실행 식별·수명주기, 효과 디스패치 | 판정, 구체 어댑터 |
 | `sdk/execution` | 감사 발행·보안 조립·검증과 엮이는 실행: `Runtime`, 실행 하나의 합성 `RunScope`(식별, 수명, 송출 원장 `ReleaseLedger`, 효과 ID, 감사 세션 `RunAudit`), 바뀌지 않는 범위 `Frame`(호출 사이 공유 상태는 `InvocationScope`에 둠), 공개 파사드 `Context` | `frame_of`·`derived`·`services_of`를 실행 엔진(`sdk/execution`, `sdk/agents`, `sdk/release`) 밖에 내주기(`STR108`) |
 | `sdk/execution/assembly.py` | frozen `RuntimeConfig`(`sdk/execution/config.py`)를 받아 실행 엔진을 만들고 연결하는 유일한 지점. 엔진 사이의 연결(`bind`)과 사용자가 가진 `PolicyHolder`에 대한 구독(`attach`)도 여기서만 함 | 조립 밖에서의 엔진 생성(`STR107`) |
-| `blocks`, `recipes`, `app`, `cli`, `testing` | 공개 API만 쓰는 사용자 쪽 코드 | `_internal` import |
+| `blocks`, `recipes`, `app`, `cli`, `sdk/testing.py` | 공개 API만 쓰는 사용자 쪽 코드 | `_internal` import |
 
 의존 규칙은 네 가지이며 표준 라이브러리만 쓰는 `scripts/check_boundary.py`와 `scripts/check_structure.py`가 검사합니다.
 

@@ -6,7 +6,7 @@ This is the intended direction, not a promise of dates. Feedback from users can 
 |---|---|---|
 | 0.4.0 | Reliability and a base for outside use | Known defects fixed, state ownership cleaned up, public API reviewed, documentation and contributor setup |
 | 0.4.x | First user feedback | Installation, error messages, compatibility and regression fixes |
-| 0.5.0 | Extensibility | Documented extension contracts (verifier, policy, adapter, audit sink, effect journal, guardrail, observer), contract tests that extension authors can run, packs built as separate packages |
+| 0.5.0 | Extensibility | Documented extension contracts (verifier, policy, adapter, audit sink, effect journal, guardrail, observer), contract tests that extension authors can run |
 | 0.6.0 | Interoperability | More agent frameworks connected, each with supported versions, a runnable example and tests |
 | 0.7.0 | Operations | Performance, observability, recovery and long-running runs |
 | 0.8.0 | Ecosystem | Community packs and the tooling to publish and check them |

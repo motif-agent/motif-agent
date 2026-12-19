@@ -42,7 +42,7 @@ jobs:
         working-directory: guide/generator
         run: python3 -m dg.assets --check
       - run: uv sync --frozen
-      - name: Compare audit events, runtime limits and moved import paths with the source
+      - name: Compare audit events, runtime limits, moved import paths and import tiers with the source
         run: uv run python guide/generator/check_sources.py
       - name: Run the guide examples against this checkout
         working-directory: guide/generator/snippets

@@ -26,6 +26,8 @@ if TYPE_CHECKING:
     from motif.agent.kernel.permission_value import Permission as Permission
     from motif.agent.kernel.policy.bundle import PolicyBundle as PolicyBundle
     from motif.agent.kernel.policy.bundle import RiskTier as RiskTier
+    from motif.agent.kernel.policy.codec import decode_bundle as decode_bundle
+    from motif.agent.kernel.policy.codec import encode_bundle as encode_bundle
     from motif.agent.kernel.policy.layers import PolicyLayer as PolicyLayer
     from motif.agent.kernel.principal import PrincipalContext as PrincipalContext
     from motif.agent.kernel.principal import PrincipalRef as PrincipalRef
@@ -52,6 +54,8 @@ PRODUCTION_NAMES = MappingProxyType(
         "SHARED_TENANT": "motif.agent.kernel.permission",
         "StateMode": "motif.agent.ports.state_log",
         "StaticDirectory": "motif.agent.kernel.permission",
+        "decode_bundle": "motif.agent.kernel.policy.codec",
+        "encode_bundle": "motif.agent.kernel.policy.codec",
         "generate_private_key": "motif.agent.ext.trust.asymmetric",
         "private_key_from_pem": "motif.agent.ext.trust.asymmetric",
         "require_secure_posture": "motif.agent.sdk.security.config",

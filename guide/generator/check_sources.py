@@ -1,8 +1,12 @@
 import argparse
 import ast
+import html
 import importlib
+import importlib.util
 import re
 from pathlib import Path
+
+from motif.agent._surface import tier_of
 
 HERE = Path(__file__).resolve().parent
 CONTENT = HERE.parent / "content"
@@ -31,6 +35,10 @@ def assignments(path, class_name=None):
     }
 
 
+EXAMPLE_DIRECTORIES = ("snippets", "start", "testing", "models")
+IMPORT_STATEMENT = re.compile(
+    r"^[ \t]*from (motif\.agent[\w.]*) import (?:\(([^)]*)\)|([^\n]*))", re.MULTILINE
+)
 RETIRED_NAMES = {"DEFAULT_PROMPT", "ruleset_inspector"}
 INTERNAL_MARK = "Internal"
 
@@ -85,6 +93,28 @@ def check_migration(language):
     return [error for row in re.findall(r"<tr><th scope=\"row\">.*?</tr>", table) for error in check_migration_row(language, row)]
 
 
+def check_import_tiers():
+    pages = CONTENT.glob("*/*.html")
+    examples = (path for directory in EXAMPLE_DIRECTORIES for path in (HERE / directory).glob("*.py"))
+    errors = []
+    for path in sorted([*pages, *examples]):
+        text = path.read_text(encoding="utf-8")
+        if path.suffix == ".html":
+            text = html.unescape(re.sub(r"<[^>]+>", "", text))
+        for module in sorted(set(imported_modules(text))):
+            if tier_of(module) == "internal":
+                errors.append(f"{path.relative_to(HERE.parent)}: imports {module}, which is Internal")
+    return errors
+
+
+def imported_modules(text):
+    for module, grouped, inline in IMPORT_STATEMENT.findall(text):
+        is_package = hasattr(importlib.import_module(module), "__path__")
+        for name in re.findall(r"\w+", grouped or inline):
+            submodule = f"{module}.{name}"
+            yield submodule if is_package and importlib.util.find_spec(submodule) else module
+
+
 def check(agent):
     package = agent / "src/motif/agent"
     audit_events = {
@@ -95,7 +125,7 @@ def check(agent):
         option: ast.literal_eval(assignments(package / path)[name])
         for option, (path, name) in LIMITS.items()
     }
-    errors = []
+    errors = check_import_tiers()
     for language in ("ko", "en"):
         errors.extend(check_migration(language))
         audit = (CONTENT / language / "audit.html").read_text(encoding="utf-8")
@@ -117,7 +147,10 @@ def main():
     errors = check(args.agent)
     if errors:
         parser.exit(1, "\n".join(errors) + "\n")
-    print("Audit events, runtime limits and moved import paths match in both languages.")
+    print(
+        "Audit events, runtime limits and moved import paths match in both languages, "
+        "and every documented import is Public or Extension."
+    )
 
 
 if __name__ == "__main__":

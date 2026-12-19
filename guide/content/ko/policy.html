@@ -29,7 +29,7 @@
 <tr><th scope="row"><code>allowed_permissions</code></th><td>정책이 허용하는 권한. <code>None</code>은 제한하지 않습니다.</td><td>값을 정한 층들의 교집합.</td></tr>
 <tr><th scope="row"><code>forbidden_permissions</code></th><td>허용되어도 거부하는 권한.</td><td>합집합. 금지가 허용보다 앞섭니다.</td></tr>
 <tr><th scope="row"><code>required_dimensions</code></th><td>공개되는 모든 값에 필요한 차원.</td><td>합집합.</td></tr>
-<tr><th scope="row"><code>requirements</code></th><td>차원을 어떻게 검사해야 하는지: 방식, 생성 모델과의 독립성, 최대 나이. <code>AllOf</code>와 <code>AnyOf</code>로 묶습니다.</td><td>합집합.</td></tr>
+<tr><th scope="row"><code>requirements</code></th><td>차원을 어떻게 검사해야 하는지: 방식, 생성 모델과의 독립성, 최대 나이. <code>Requirement</code>, <code>AllOf</code>, <code>AnyOf</code>는 <code>motif.agent.sdk</code>에서 가져오며, <code>AllOf</code>와 <code>AnyOf</code>로 묶습니다.</td><td>합집합.</td></tr>
 <tr><th scope="row"><code>revisable_dimensions</code></th><td>실패하면 막는 대신 수정을 요청하는 차원. <code>None</code>은 의견이 없습니다.</td><td>값을 정한 층들의 교집합: 의견이 있는 층이 모두 동의해야 합니다.</td></tr>
 <tr><th scope="row"><code>human_review_dimensions</code></th><td>판정되지 않으면 사람에게 보내는 차원.</td><td>합집합.</td></tr>
 </tbody></table>

@@ -67,14 +67,15 @@ phone.format("+86 138-1234-5678")                             # "138 1234 5678"
 phone.format("010-62345678", international=True)             # "+86 10 6234 5678"</code></pre>
 <p>주민 신분증 번호(GB 11643)와 통일사회신용코드(GB 32100)는 검증 문자로 확인합니다. <code>cn.profile</code>은 신분증·전화·신용 코드·여권 번호를 가립니다.</p>
 <h2 id="us">국가: <code>us</code></h2>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.packs.us import identifier, phone, routing
+<pre class="code" data-language="python" tabindex="0"><code>from motif.packs.us import identifier, phone, postal, routing
 
 identifier.validate("123456789", "social").value     # "123-45-6789"
 identifier.validate("666-12-3456", "social").reason  # "area 666 is never issued"
 identifier.mask("123-45-6789", "social")             # "***-**-6789"
 phone.format("+1 202.555.0123")                      # "(202) 555-0123"
-routing.validate("123456780").valid                  # True</code></pre>
-<p>사회보장번호(SSN), ITIN, EIN은 발급하지 않는 범위를, 은행 routing 번호는 3-7-1 검증 숫자를, 전화번호는 NANP 규칙을 확인합니다. <code>us.profile</code>은 하이픈으로 쓴 SSN·ITIN·EIN과 NANP 전화번호를 가립니다.</p>
+routing.validate("123456780").valid                  # True
+postal.validate("205000003").value                   # "20500-0003"</code></pre>
+<p>사회보장번호(SSN), ITIN, EIN은 발급하지 않는 범위를, 은행 routing 번호는 3-7-1 검증 숫자를, 전화번호는 NANP 규칙을, ZIP Code는 5자리나 9자리 형식만 확인하므로 형식이 맞아도 쓰이지 않는 번호일 수 있습니다. <code>us.profile</code>은 하이픈으로 쓴 SSN·ITIN·EIN과 NANP 전화번호를 가립니다.</p>
 <h2 id="japanese">일본어: <code>ja</code>, <code>jp</code></h2>
 <pre class="code" data-language="python" tabindex="0"><code>from datetime import date
 from motif.packs import ja, jp
@@ -175,7 +176,7 @@ async def recent(ctx):
     page = await dart.filing.fetch(ctx, "00126380", "20240101", "20240331", kind="A")
     accounts = await dart.statement.fetch(ctx, "00126380", 2023, "11011", division="CFS")
     return [filing.report_name for filing in page.filings]</code></pre>
-<p>키는 <code>KeyTransport(key)</code>나 환경 변수 <code>DART_API_KEY</code>에서 가져옵니다. 요청은 <code>http.client(ctx, "dart")</code>를 거쳐 외부 서비스 호출로 기록되고, 권한 검사와 감사를 받고, 키는 그 뒤에 붙으므로 감사 기록에 남지 않습니다. 앱은 넘겨받은 transport를 닫지 않으니 <code>aclose()</code>를 직접 호출하세요.</p>
+<p>키는 <code>KeyTransport(key)</code>나 환경 변수 <code>DART_API_KEY</code>에서 가져옵니다. <code>corporation.validate(code)</code>는 고유번호가 8자리 숫자인지만 확인하고 아니면 <code>ValueError</code>를 냅니다. 통과해도 실제 회사의 번호가 아닐 수 있습니다. 요청은 <code>http.client(ctx, "dart")</code>를 거쳐 외부 서비스 호출로 기록되고, 권한 검사와 감사를 받고, 키는 그 뒤에 붙으므로 감사 기록에 남지 않습니다. 앱은 넘겨받은 transport를 닫지 않으니 <code>aclose()</code>를 직접 호출하세요.</p>
 <h2 id="ecos">연동: <code>ecos</code></h2>
 <pre class="code" data-language="python" tabindex="0"><code>from motif.packs import ecos
 

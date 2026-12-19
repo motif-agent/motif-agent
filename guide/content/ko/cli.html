@@ -43,7 +43,7 @@ view the run: motif-agent trace --audit audit.jsonl --run r1</code></pre>
 <tr><th scope="row"><code>--agent NAME</code></th><td>실행할 등록된 에이전트. <code>--json</code>이 없으면 필수이고, 있으면 거부합니다.</td></tr>
 <tr><th scope="row"><code>--input JSON</code></th><td>키워드 인자를 담은 JSON 객체. 기본값은 <code>{}</code>이고 <code>--json</code>과 함께 쓰면 거부합니다.</td></tr>
 <tr><th scope="row"><code>--run-id ID</code></th><td>실행 ID. 생략하면 새로 만듭니다.</td></tr>
-<tr><th scope="row"><code>--replay DIR</code></th><td>녹화 디렉터리. 모델과 도구를 호출하지 않고 녹화에서 재생합니다.</td></tr>
+<tr><th scope="row"><code>--replay DIR</code></th><td>녹화 디렉터리. 모델과 도구를 호출하지 않고 녹화에서 재생합니다. <a href="#testing/replay">모델 호출을 녹화하고 재생하기</a>를 보세요.</td></tr>
 <tr><th scope="row"><code>--fail-on-block</code></th><td>공개 결정이 <code>release</code>가 아니면 종료 코드 3으로 끝냅니다. 앱이 보고 모드라서 공개된 값이면 경고만 출력합니다.</td></tr>
 <tr><th scope="row"><code>--json</code></th><td>표준 입력에서 <code>{"agent": ..., "input": {...}}</code>를 읽고 JSON 응답 하나를 씁니다. 뷰어의 실행 버튼이 쓰는 계약입니다.</td></tr>
 </tbody></table>

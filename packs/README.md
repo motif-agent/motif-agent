@@ -1,6 +1,6 @@
 # motif-packs
 
-Language, locale, format, domain and integration packs for [motif-agent](https://github.com/motif-agent/motif-agent).
+Language, locale, format, protocol, integration, domain and governance packs for [motif-agent](https://github.com/motif-agent/motif-agent).
 
 Install the packs through the core's extras, which pin the matching `motif-packs` version:
 

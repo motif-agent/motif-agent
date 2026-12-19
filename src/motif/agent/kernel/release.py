@@ -5,6 +5,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
 
+from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.kernel.digest import strict_json
 from motif.agent.kernel.receipts import Diagnostic, VerificationMethod
 
@@ -64,6 +65,7 @@ class Requirement:
     max_age: timedelta | None = None
 
     def __post_init__(self) -> None:
+        require_nonempty_text(MODULE, "requirement: dimension", self.dimension)
         if not self.methods:
             raise ValueError(f"{MODULE}: requirement: methods for '{self.dimension}' is empty")
         if self.max_age is not None and self.max_age <= timedelta(0):

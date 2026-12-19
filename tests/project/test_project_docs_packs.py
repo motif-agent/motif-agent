@@ -21,7 +21,7 @@ FENCE = re.compile(
     r'<pre class="code" data-language="python" tabindex="0"><code>(.*?)</code></pre>', re.DOTALL
 )
 CLAIM = re.compile(r"^(?P<code>.*?\S)\s+# (?P<claim>.+)$")
-CHECKED_CLAIMS = 33
+CHECKED_CLAIMS = 34
 
 
 def fences(name: str) -> list[str]:

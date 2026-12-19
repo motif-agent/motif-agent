@@ -1,10 +1,12 @@
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from types import MappingProxyType
 from typing import Literal
 
 from motif.agent._internal.runtime.effects.managed import ManagedEffect
+from motif.agent._internal.runtime.effects.slot import EffectSlot
 from motif.agent.kernel.audit import AuditEventType
 from motif.agent.kernel.effects.errors import IllegalTransition, RetryNotSafe
+from motif.agent.kernel.effects.outcome import Lookup
 from motif.agent.kernel.effects.state import EffectCertainty, EffectState
 from motif.agent.platform.ids import new_id
 from motif.agent.sdk.agents.nodes import route_text
@@ -16,7 +18,12 @@ from motif.agent.sdk.failures import failure_reason
 MODULE = "sdk/execution/resolution.py"
 
 OPERATOR_RESOLUTION = "operator_resolution"
+STATUS_LOOKUP_RECONCILIATION = "status_lookup_reconciliation"
 RESOLVE_TARGET = "effect:resolve"
+RECONCILE_TARGET = "effect:reconcile"
+PAST_TENSE: Mapping[str, str] = MappingProxyType(
+    {"resolve_effect": "resolved", "reconcile_effect": "reconciled"}
+)
 EffectResolution = Literal["confirmed", "failed", "human_review"]
 RESOLUTIONS: Mapping[str, EffectState] = MappingProxyType(
     {
@@ -27,12 +34,12 @@ RESOLUTIONS: Mapping[str, EffectState] = MappingProxyType(
 )
 
 
-def _unresolvable(
-    effect_id: str, state: EffectState | None, why: str, certainty: EffectCertainty
+def _unchanged(
+    api: str, effect_id: str, state: EffectState | None, certainty: EffectCertainty, *, why: str
 ) -> EffectIdConflict:
     name = "not readable" if state is None else state.value
     return EffectIdConflict(
-        f"{MODULE}: resolve_effect: effect '{effect_id}' in state {name} "
+        f"{MODULE}: {api}: effect '{effect_id}' in state {name} "
         f"(certainty: {certainty.value}) was not changed: {why}",
         effect_id=effect_id,
         state=state,
@@ -40,37 +47,36 @@ def _unresolvable(
     )
 
 
-def _require_resolution(outcome: EffectResolution, operator: str, *, closed: bool) -> EffectState:
-    target = RESOLUTIONS.get(outcome) if isinstance(outcome, str) else None
-    if target is None:
-        raise SdkError(f"{MODULE}: resolve_effect: outcome must be one of {sorted(RESOLUTIONS)}")
+def _require_operator(api: str, operator: str, *, closed: bool) -> None:
     if not isinstance(operator, str) or not operator:
-        raise SdkError(f"{MODULE}: resolve_effect: operator must be named")
+        raise SdkError(f"{MODULE}: {api}: operator must be named")
     if closed:
-        raise RuntimeClosed(
-            f"{MODULE}: resolve_effect: the runtime is closed; resolve it from a running one"
-        )
-    return target
+        raise RuntimeClosed(f"{MODULE}: {api}: the runtime is closed; call it on a running one")
 
 
-async def resolve_effect(
-    effects: ManagedEffect,
-    audit: AuditEmitter,
-    effect_id: str,
-    outcome: EffectResolution,
-    *,
-    operator: str,
-    closed: bool,
-) -> EffectState:
-    """Settles an unknown effect as an operator decided, audited as that operator."""
-    target = _require_resolution(outcome, operator, closed=closed)
+async def _unknown_slot(api: str, effects: ManagedEffect, effect_id: str) -> EffectSlot:
     slot = await effects.latest_slot(effect_id)
     if slot.state is None:
-        raise SdkError(f"{MODULE}: resolve_effect: effect '{effect_id}' has no record")
+        raise SdkError(f"{MODULE}: {api}: effect '{effect_id}' has no record")
     if slot.state is not EffectState.UNKNOWN:
-        raise _unresolvable(
-            effect_id, slot.state, "only an unknown effect can be resolved", slot.certainty
-        )
+        why = f"only an unknown effect can be {PAST_TENSE[api]}"
+        raise _unchanged(api, effect_id, slot.state, slot.certainty, why=why)
+    return slot
+
+
+async def _operator_change(
+    effects: ManagedEffect,
+    audit: AuditEmitter,
+    slot: EffectSlot,
+    change: Callable[[], Awaitable[EffectState]],
+    *,
+    effect_id: str,
+    api: str,
+    target: str,
+    reason: str,
+    operator: str,
+    decision: EffectState | None,
+) -> EffectState:
     meta = await effects.read_journal(lambda journal: journal.meta_of(slot.journal_id))
     operation_id = new_id()
     attributes = {"effect_id": slot.journal_id, "effect_route": route_text(meta.route)}
@@ -79,9 +85,9 @@ async def resolve_effect(
         RUNTIME_RUN_ID,
         operation_id=operation_id,
         principal_id=operator,
-        target=RESOLVE_TARGET,
-        decision=target,
-        reason_code=OPERATOR_RESOLUTION,
+        target=target,
+        decision=decision,
+        reason_code=reason,
         attributes=attributes,
     )
     unit = OperationAudit(
@@ -94,22 +100,86 @@ async def resolve_effect(
     )
     with audit.operation(unit):
         try:
-            await effects.resolve(effect_id, target)
+            reached = await change()
         except (RetryNotSafe, IllegalTransition) as refused:
             await audit.aemit(
                 AuditEventType.OPERATION_FAILED,
                 RUNTIME_RUN_ID,
                 operation_id=operation_id,
                 principal_id=operator,
-                target=RESOLVE_TARGET,
+                target=target,
                 reason_code=failure_reason(refused),
                 attributes=attributes,
             )
             now = await effects.latest_slot(effect_id)
-            raise _unresolvable(effect_id, now.state, str(refused), now.certainty) from refused
+            raise _unchanged(
+                api, effect_id, now.state, now.certainty, why=str(refused)
+            ) from refused
     if unit.unrecorded:
-        raise EffectAuditWriteFailed(effect_id, target)
-    return target
+        raise EffectAuditWriteFailed(slot.journal_id, reached)
+    return reached
+
+
+async def resolve_effect(
+    effects: ManagedEffect,
+    audit: AuditEmitter,
+    effect_id: str,
+    outcome: EffectResolution,
+    *,
+    operator: str,
+    closed: bool,
+) -> EffectState:
+    """Settles an unknown effect as an operator decided, audited as that operator."""
+    target = RESOLUTIONS.get(outcome) if isinstance(outcome, str) else None
+    if target is None:
+        raise SdkError(f"{MODULE}: resolve_effect: outcome must be one of {sorted(RESOLUTIONS)}")
+    _require_operator("resolve_effect", operator, closed=closed)
+    slot = await _unknown_slot("resolve_effect", effects, effect_id)
+
+    async def settle() -> EffectState:
+        await effects.resolve(effect_id, target)
+        return target
+
+    return await _operator_change(
+        effects,
+        audit,
+        slot,
+        settle,
+        effect_id=effect_id,
+        api="resolve_effect",
+        target=RESOLVE_TARGET,
+        reason=OPERATOR_RESOLUTION,
+        operator=operator,
+        decision=target,
+    )
+
+
+async def reconcile_effect(
+    effects: ManagedEffect,
+    audit: AuditEmitter,
+    effect_id: str,
+    lookup: Lookup,
+    *,
+    operator: str,
+    closed: bool,
+) -> EffectState:
+    """Settles an unknown status_lookup effect from the provider's answer, audited as operator."""
+    if not callable(lookup):
+        raise SdkError(f"{MODULE}: reconcile_effect: lookup must be an async function")
+    _require_operator("reconcile_effect", operator, closed=closed)
+    slot = await _unknown_slot("reconcile_effect", effects, effect_id)
+    return await _operator_change(
+        effects,
+        audit,
+        slot,
+        lambda: effects.reconcile(slot.journal_id, lookup),
+        effect_id=effect_id,
+        api="reconcile_effect",
+        target=RECONCILE_TARGET,
+        reason=STATUS_LOOKUP_RECONCILIATION,
+        operator=operator,
+        decision=None,
+    )
 
 
 __all__ = ["EffectResolution"]

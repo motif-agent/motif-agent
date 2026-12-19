@@ -1,6 +1,7 @@
 import inspect
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any, cast
 
 from motif.agent.devtools.slots import VERIFIER_SLOT_PREFIX, implementation_of
@@ -23,6 +24,7 @@ TARGET_FACT_KINDS = frozenset({FactKind.TOOL, FactKind.DELEGATE})
 DECLARED_API_KINDS = frozenset(
     {FactKind.TOOL, FactKind.MODEL, FactKind.PARALLEL, FactKind.DELEGATE}
 )
+THIRD_PARTY_DIRECTORIES = frozenset({"site-packages", "dist-packages"})
 
 
 @dataclass
@@ -96,6 +98,30 @@ def _is_dynamic_dispatch(function: Any, site: CallSite) -> bool:
     return True
 
 
+def _project_function(value: object) -> Any:
+    if inspect.ismethod(value):
+        value = value.__func__
+    if not inspect.isfunction(value):
+        return None
+    function = inspect.unwrap(value)
+    try:
+        file = inspect.getsourcefile(function)
+    except TypeError:
+        return None
+    if file is None:
+        return None
+    path = Path(file).resolve()
+    inside = path.is_relative_to(Path.cwd().resolve())
+    return function if inside and not THIRD_PARTY_DIRECTORIES.intersection(path.parts) else None
+
+
+def _inside(outer: CallSite, site: CallSite) -> CallSite:
+    if not outer.conditional:
+        return site
+    certainty = Certainty.POSSIBLE if site.certainty is Certainty.CONFIRMED else site.certainty
+    return replace(site, conditional=True, certainty=certainty)
+
+
 def _positional(site: CallSite) -> Certainty:
     return Certainty.POSSIBLE if site.conditional else Certainty.CONFIRMED
 
@@ -155,7 +181,13 @@ class Builder:
             )
             return ()
 
-    def _site(self, caller: NodeSpec, function: Any, site: CallSite) -> None:
+    def _site(
+        self,
+        caller: NodeSpec,
+        function: Any,
+        site: CallSite,
+        walked: frozenset[int] = frozenset(),
+    ) -> None:
         if site.fact is not None:
             self._context_site(caller.node_id, site, site.fact, function)
             return
@@ -163,6 +195,7 @@ class Builder:
         if resolved:
             spec = node_spec_of(value)
             if spec is None:
+                self._walk_helper(caller, value, site, walked)
                 return
             certainty = _positional(site)
             self.add(spec, value)
@@ -186,6 +219,20 @@ class Builder:
                 f"The target of the call {site.expression} cannot be determined statically "
                 f"({_site_location(site)}).",
             )
+
+    def _walk_helper(
+        self, caller: NodeSpec, value: object, site: CallSite, walked: frozenset[int]
+    ) -> None:
+        helper = _project_function(value)
+        if helper is None or id(helper.__code__) in walked:
+            return
+        try:
+            sites = call_graph_facts(helper)
+        except (AnalysisError, OSError, SyntaxError):
+            return
+        walked = walked | {id(helper.__code__)}
+        for inner in sites:
+            self._site(caller, helper, _inside(site, inner), walked)
 
     def _unresolved(self, caller_id: str, site: CallSite, code: str, message: str) -> None:
         target = f"{UNRESOLVED_TARGET_PREFIX}{site.expression}"

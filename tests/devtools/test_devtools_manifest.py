@@ -180,6 +180,38 @@ def build() -> AgentApp:
     assert codes(manifest) == set()
 
 
+def test_an_app_check_is_located_in_the_file_that_defines_it(modules: ModuleWriter) -> None:
+    module = modules.load(
+        """
+from typing import Any
+
+from motif.agent.app import App
+from motif.agent.sdk import Context, ReleaseResult
+
+app = App.development(audit=None, banner=False, summary=False, trace=False)
+
+
+@app.check("answer.present")
+def answer_present(candidate: Any, evidence: list[Any]) -> bool:
+    return bool(candidate)
+
+
+@app.agent(requires=["answer.present"])
+async def reply(ctx: Context) -> ReleaseResult:
+    return await ctx.release({"answer": "x"})
+
+
+def build() -> Any:
+    return app.agent_app()
+"""
+    )
+    manifest = manifest_of(module.build())
+    nodes = {node["id"]: node for node in manifest["nodes"]}
+    location = nodes[f"{module.__name__}.answer_present"]["location"]
+    assert location["file"].endswith(f"{module.__name__}.py")
+    assert location["line"] == 9
+
+
 def test_the_catalog_marks_blocks_used_by_the_agents(modules: ModuleWriter) -> None:
     module = modules.load(
         HEADER

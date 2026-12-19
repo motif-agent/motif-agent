@@ -51,9 +51,10 @@ def node_id_of(function: Any) -> str:
 
 
 def location_of(function: Any) -> SourceLocation | None:
+    defined = inspect.unwrap(function)
     try:
-        file = inspect.getsourcefile(function)
-        _, line = inspect.getsourcelines(function)
+        file = inspect.getsourcefile(defined)
+        _, line = inspect.getsourcelines(defined)
     except (OSError, TypeError):
         return None
     return None if file is None else SourceLocation(file, line)

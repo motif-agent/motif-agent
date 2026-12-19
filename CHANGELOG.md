@@ -317,6 +317,8 @@
 
 ### 브리지와 CLI
 
+- `motif-agent manifest`와 `dev`의 그래프는 현재 디렉터리 아래(`site-packages` 밖)의 표시 없는 헬퍼 함수를 따라 들어가, 그 안의 도구·모델·블록 호출을 부른 쪽 노드의 간선으로 그립니다. 조건 안에서 부른 헬퍼의 호출은 `possible`입니다. 전에는 헬퍼를 거친 호출이 그래프에서 빠지고 그 경로에 `route_unreferenced`가 붙었습니다. motif-viewer의 분석 규칙과 같습니다.
+- 매니페스트에서 `@app.check`로 등록한 검증기 노드의 `location.file`은 검사를 정의한 파일입니다. 전에는 감싼 함수의 파일(`motif/agent/app/checks.py`)에 정의한 파일의 줄 번호를 붙여 viewer가 엉뚱한 위치를 보였습니다.
 - `motif-agent check --static`은 앱 팩토리 함수 안에서 정의한 에이전트도 찾습니다. 전에는 모듈 최상위 함수만 찾아 명령줄 가이드의 `support.py`에서 `agent function 'answer' not found`로 실패했습니다.
 - 팩이 하나도 설치되지 않았을 때 `motif-agent pack list`는 코어 extra로 팩을 설치하라고 안내합니다(`pip install 'motif-agent[ko,pdf]'`).
 - `model_proxy`는 요청을 직접 짠 파서 대신 h11로 읽습니다. `anthropic`·`claude-agent-sdk` extra에 `h11`이 들어갑니다(httpx2가 이미 설치하던 배포본). h11이 받아 주지만 프록시는 거부하는 요청은 그대로 거부합니다: `Transfer-Encoding`과 `Content-Length`가 함께 온 요청, 접힌 헤더 줄, 64 KiB를 넘는 머리(한 번에 와도), HTTP/1.1 밖의 버전, origin-form 밖의 대상. 이제 `Host`가 없는 요청과 `HTTP/2` 요청줄은 400이며(전에는 `Host` 없이 받고, `HTTP/2`는 505), 잘못된 요청줄과 헤더의 오류 메시지는 `request head is not valid HTTP/1.1`입니다.

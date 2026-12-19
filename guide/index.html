@@ -1209,9 +1209,14 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">if</span> __name__ == <span class="syntax-string">&quot;__main__&quot;</span>:</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>asyncio.run(main())</span></code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> anthropic_agent.py</code></pre>
-<pre class="code" data-language="txt" tabindex="0"><code>trace: motif-agent trace --audit .motif/audit.jsonl --run &lt;run id&gt;
+<pre class="code" data-language="txt" tabindex="0"><code>[motif] development posture: not a production protection level
+[motif] run &lt;run id&gt;
+decision: release
+reason: ok
+value: &quot;A refund policy explains when and how customers can get their money back.&quot;
+trace: motif-agent trace --audit .motif/audit.jsonl --run &lt;run id&gt;
 <span class="syntax-success">release</span> A refund policy explains when and how customers can get their money back.</code></pre>
-<p>모델의 답변 문장은 실행할 때마다 다릅니다. 첫 줄은 이 실행의 추적을 보여 주는 명령입니다.</p>
+<p>모델의 답변 문장은 실행할 때마다 다릅니다. 첫 줄은 표준 오류로 나오는 개발 자세 안내입니다. <code>[motif] run</code>부터 <code>trace:</code>까지는 <code>App.development</code>가 출력하는 실행 요약이고, 마지막 <code>trace:</code> 줄이 이 실행의 추적을 보여 주는 명령입니다. 맨 끝 줄은 스크립트의 <code>print</code>입니다. 그 줄만 보려면 <code>App.development</code>에 <code>banner=False, summary=False</code>를 넘깁니다.</p>
 <table><thead><tr><th scope="col">코드</th><th scope="col">동작</th></tr></thead><tbody>
 <tr><th scope="row"><code>app.provider("anthropic", origins=[…], kind="model")</code></th><td>provider와 그 provider가 접근할 수 있는 유일한 업스트림 출처를 등록합니다. <code>kind="model"</code>이면 감사 로그에 모델 호출로 기록됩니다.</td></tr>
 <tr><th scope="row"><code>anthropic_client(ctx)</code></th><td>HTTP 요청이 실행의 중재 전송 계층을 거치는 <code>AsyncAnthropic</code> 클라이언트를 돌려줍니다. 에이전트 안에서 현재 <code>ctx</code>로 만드세요.</td></tr>
@@ -1306,9 +1311,14 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">if</span> __name__ == <span class="syntax-string">&quot;__main__&quot;</span>:</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>asyncio.run(main())</span></code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> anthropic_agent.py</code></pre>
-<pre class="code" data-language="txt" tabindex="0"><code>trace: motif-agent trace --audit .motif/audit.jsonl --run &lt;run id&gt;
+<pre class="code" data-language="txt" tabindex="0"><code>[motif] development posture: not a production protection level
+[motif] run &lt;run id&gt;
+decision: release
+reason: ok
+value: &quot;A refund policy explains when and how customers can get their money back.&quot;
+trace: motif-agent trace --audit .motif/audit.jsonl --run &lt;run id&gt;
 <span class="syntax-success">release</span> A refund policy explains when and how customers can get their money back.</code></pre>
-<p>The model’s wording differs between runs. The first line is the command that shows this run’s trace.</p>
+<p>The model’s wording differs between runs. The first line is the development posture banner on standard error. The lines from <code>[motif] run</code> to <code>trace:</code> are the run summary <code>App.development</code> prints, ending with the command that shows this run’s trace; the last line is the script’s own <code>print</code>. Pass <code>banner=False, summary=False</code> to <code>App.development</code> to print only that line.</p>
 <table><thead><tr><th scope="col">Code</th><th scope="col">What happens</th></tr></thead><tbody>
 <tr><th scope="row"><code>app.provider("anthropic", origins=[…], kind="model")</code></th><td>Registers the provider and the only upstream origin it may reach. <code>kind="model"</code> records its calls as model calls in the audit log.</td></tr>
 <tr><th scope="row"><code>anthropic_client(ctx)</code></th><td>Returns an <code>AsyncAnthropic</code> client whose HTTP requests go through the run’s mediated transport. Build it inside the agent, from the current <code>ctx</code>.</td></tr>

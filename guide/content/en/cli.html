@@ -43,7 +43,7 @@ view the run: motif-agent trace --audit audit.jsonl --run r1</code></pre>
 <tr><th scope="row"><code>--agent NAME</code></th><td>Registered agent to run. Required without <code>--json</code> and refused with it.</td></tr>
 <tr><th scope="row"><code>--input JSON</code></th><td>Keyword arguments as a JSON object. Defaults to <code>{}</code>. Refused with <code>--json</code>.</td></tr>
 <tr><th scope="row"><code>--run-id ID</code></th><td>Run ID. A new one is generated when omitted.</td></tr>
-<tr><th scope="row"><code>--replay DIR</code></th><td>Recording directory. Models and tools are replayed from it instead of called.</td></tr>
+<tr><th scope="row"><code>--replay DIR</code></th><td>Recording directory. Models and tools are replayed from it instead of called. See <a href="#testing/replay">Record model calls and replay them</a>.</td></tr>
 <tr><th scope="row"><code>--fail-on-block</code></th><td>Exit with 3 when the release decision is anything other than <code>release</code>. A value released only because the app is in report mode prints a warning instead.</td></tr>
 <tr><th scope="row"><code>--json</code></th><td>Read <code>{"agent": ..., "input": {...}}</code> from standard input and write one JSON response, the contract the viewer's run button uses.</td></tr>
 </tbody></table>

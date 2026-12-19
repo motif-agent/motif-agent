@@ -62,6 +62,8 @@ def build(*, embed_code_styles=True):
         "CUSTOM_VERIFIER": HERE / "snippets/custom_verifier.py",
         "CUSTOM_RULE": HERE / "snippets/custom_rule.py",
         "AUDIT_SINK": HERE / "snippets/audit_sink.py",
+        "AUDIT_STORAGE": HERE / "snippets/audit_storage.py",
+        "RECORD_REPLAY": HERE / "snippets/record_replay.py",
         "CUSTOM_PACK": HERE / "snippets/custom_pack.py",
         "ANTHROPIC_AGENT": HERE / "models/anthropic_agent.py",
         "OPENAI_AGENT": HERE / "models/openai_agent.py",

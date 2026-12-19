@@ -456,7 +456,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 코어의 필수 의존성을 더할 때.
 - 배포본이나 저장소 구조처럼 되돌리기 어려운 결정을 바꿀 때.
 
-ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost, Verification, Removal Criteria를 이 순서로 적고 `docs/adr/README.md`의 목록에 더합니다 [CI]. 직접 구현의 Verification에는 참조 구현과 비교하는 차등 테스트를 둡니다(11절). 결정을 바꾸면 기존 ADR의 상태를 `대체됨(NNNN)`으로 고치고 새 ADR을 씁니다.
+ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost, Verification, Removal Criteria를 이 순서로 적고 `docs/adr/README.md`의 목록에 더합니다 [CI]. 직접 구현의 Verification에는 참조 구현과 비교하는 차등 테스트를 둡니다(11절). 결정을 바꾸면 새 ADR을 쓰고 기존 ADR은 지웁니다. 평가만 하고 결정을 미룬 주제는 ADR이 아니라 `ROADMAP.md`의 "Open evaluations"에 적습니다.
 
 ## 9. 팩 구현
 

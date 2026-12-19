@@ -29,6 +29,6 @@ curl -i -X POST http://127.0.0.1:8000/refunds/A-100</code></pre>
 <ul>
 <li>It runs with <code>MOTIF_ENV=development</code>: no signed policy or receipt keys, and every request uses the default principal. For a service, build the app as in <a href="#production">Configure a production runtime</a> and pass <code>principal=</code> to <code>install</code>.</li>
 <li>There is no authentication or TLS, and every port is published on <code>127.0.0.1</code> only.</li>
-<li>The audit log is one file on one volume, so keep one app replica per audit volume. To run more replicas, give each an <code>OutboxAuditSink</code> on its own disk and run <code>OutboxShipper(path, insert)</code> as a separate job that copies the records into a central store such as PostgreSQL (<a href="#audit/storage">Configure audit storage</a>).</li>
+<li>The audit log is one file on one volume, so keep one app replica per audit volume. To run more replicas, give each an <code>OutboxAuditSink</code> on its own disk and run <code>OutboxShipper(path, insert)</code> as a separate job that copies the records into a central store such as PostgreSQL (<a href="#audit/storage">Choose where audit events are stored</a>).</li>
 <li><code>motif-agent dev</code> refuses a non-loopback <code>--host</code> because its page can run agents. Serve the static page from <code>motif-viewer page</code> instead, as the demo does.</li>
 </ul>

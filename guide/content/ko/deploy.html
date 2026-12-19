@@ -29,6 +29,6 @@ curl -i -X POST http://127.0.0.1:8000/refunds/A-100</code></pre>
 <ul>
 <li><code>MOTIF_ENV=development</code>로 실행합니다. 서명된 정책과 영수증 키가 없고 모든 요청이 기본 주체로 실행됩니다. 서비스로 쓰려면 <a href="#production">운영 런타임 구성하기</a>처럼 앱을 만들고 <code>install</code>에 <code>principal=</code>을 넘깁니다.</li>
 <li>인증과 TLS가 없고 모든 포트는 <code>127.0.0.1</code>에만 열립니다.</li>
-<li>PostgreSQL 감사 싱크가 없습니다. 감사 볼륨 하나에 앱 복제본 하나를 두거나, 여러 복제본이 함께 쓸 수 있는 감사 싱크를 씁니다.</li>
+<li>감사 로그는 볼륨 하나의 파일이므로 감사 볼륨 하나에 앱 복제본 하나를 둡니다. 복제본을 늘리려면 복제본마다 자기 디스크에 <code>OutboxAuditSink</code>를 두고, 별도 작업으로 <code>OutboxShipper(path, insert)</code>를 돌려 PostgreSQL 같은 중앙 저장소로 기록을 옮깁니다(<a href="#audit/storage">감사 이벤트 저장소 고르기</a>).</li>
 <li><code>motif-agent dev</code>는 페이지에서 에이전트를 실행할 수 있어서 루프백이 아닌 <code>--host</code>를 거부합니다. 데모처럼 <code>motif-viewer page</code>의 정적 페이지를 대신 엽니다.</li>
 </ul>

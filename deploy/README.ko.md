@@ -82,7 +82,7 @@ docker compose -f deploy/docker/compose.yaml down -v
 - 개발 posture(`MOTIF_ENV=development`)로 실행합니다. 서명된 정책과 영수증 키가 없고 모든 요청이 기본 주체로 실행됩니다. 서비스로 쓰려면 가이드의 운영 런타임 페이지처럼 SECURE 앱을 만들고 `install`에 `principal=`을 넘깁니다.
 - 인증, TLS, 리버스 프록시가 없습니다. 포트를 루프백에 두거나 인증하는 프록시를 앞에 둡니다.
 - 데이터베이스 비밀번호는 데모 값입니다. 바꾸려면 처음 `up` 하기 전에 `POSTGRES_PASSWORD`를 설정합니다.
-- 감사 로그는 볼륨 하나의 파일입니다. 현재 코드에는 PostgreSQL 감사 싱크가 없으므로 감사 볼륨 하나에 `agent-api` 복제본 하나를 둡니다.
+- 감사 로그는 볼륨 하나의 파일이므로 감사 볼륨 하나에 `agent-api` 복제본 하나를 둡니다. 복제본을 늘리려면 복제본마다 자기 디스크에 `OutboxAuditSink`를 두고, 별도 작업으로 `OutboxShipper(path, insert)`를 돌려 PostgreSQL 같은 중앙 저장소로 기록을 옮깁니다.
 - `motif-agent dev`를 컨테이너에서 열지 않습니다. 그 페이지는 에이전트를 실행할 수 있어서 루프백에만 바인딩합니다. 이 묶음은 대신 정적 페이지를 엽니다.
 - 메트릭, Prometheus, Grafana는 없습니다. 앱은 스팬만 보냅니다.
 

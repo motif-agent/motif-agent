@@ -4048,7 +4048,7 @@ central [&#x27;request-2&#x27;]</code></pre>
 <ul>
 <li><code>MOTIF_ENV=development</code>로 실행합니다. 서명된 정책과 영수증 키가 없고 모든 요청이 기본 주체로 실행됩니다. 서비스로 쓰려면 <a href="#production">운영 런타임 구성하기</a>처럼 앱을 만들고 <code>install</code>에 <code>principal=</code>을 넘깁니다.</li>
 <li>인증과 TLS가 없고 모든 포트는 <code>127.0.0.1</code>에만 열립니다.</li>
-<li>PostgreSQL 감사 싱크가 없습니다. 감사 볼륨 하나에 앱 복제본 하나를 두거나, 여러 복제본이 함께 쓸 수 있는 감사 싱크를 씁니다.</li>
+<li>감사 로그는 볼륨 하나의 파일이므로 감사 볼륨 하나에 앱 복제본 하나를 둡니다. 복제본을 늘리려면 복제본마다 자기 디스크에 <code>OutboxAuditSink</code>를 두고, 별도 작업으로 <code>OutboxShipper(path, insert)</code>를 돌려 PostgreSQL 같은 중앙 저장소로 기록을 옮깁니다(<a href="#audit/storage">감사 이벤트 저장소 고르기</a>).</li>
 <li><code>motif-agent dev</code>는 페이지에서 에이전트를 실행할 수 있어서 루프백이 아닌 <code>--host</code>를 거부합니다. 데모처럼 <code>motif-viewer page</code>의 정적 페이지를 대신 엽니다.</li>
 </ul>
 </template><template data-language="en"><h1>Deploy with Docker Compose</h1><p class="lead">Run the same agent code as a container stack with PostgreSQL, an OpenTelemetry Collector, Jaeger and a static viewer page.</p>
@@ -4082,7 +4082,7 @@ central [&#x27;request-2&#x27;]</code></pre>
 <ul>
 <li>It runs with <code>MOTIF_ENV=development</code>: no signed policy or receipt keys, and every request uses the default principal. For a service, build the app as in <a href="#production">Configure a production runtime</a> and pass <code>principal=</code> to <code>install</code>.</li>
 <li>There is no authentication or TLS, and every port is published on <code>127.0.0.1</code> only.</li>
-<li>There is no PostgreSQL audit sink. Keep one app replica per audit volume, or use an audit sink that several replicas can share.</li>
+<li>The audit log is one file on one volume, so keep one app replica per audit volume. To run more replicas, give each an <code>OutboxAuditSink</code> on its own disk and run <code>OutboxShipper(path, insert)</code> as a separate job that copies the records into a central store such as PostgreSQL (<a href="#audit/storage">Configure audit storage</a>).</li>
 <li><code>motif-agent dev</code> refuses a non-loopback <code>--host</code> because its page can run agents. Serve the static page from <code>motif-viewer page</code> instead, as the demo does.</li>
 </ul>
 </template></section>

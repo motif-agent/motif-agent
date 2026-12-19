@@ -82,7 +82,7 @@ Spans go through a batch exporter. When the Collector is down (`docker compose s
 - It runs in the development posture (`MOTIF_ENV=development`): no signed policy, no receipt keys, and every request uses the default principal. For a service, build a SECURE app as in the guide's production page and pass `principal=` to `install`.
 - There is no authentication, TLS or reverse proxy. Keep the ports on loopback, or put an authenticating proxy in front.
 - The database password is a demo value. Set `POSTGRES_PASSWORD` before the first `up` to change it.
-- The audit log is a file on one volume. The current code has no PostgreSQL audit sink, so run one `agent-api` replica per audit volume.
+- The audit log is a file on one volume, so run one `agent-api` replica per audit volume. To run more replicas, give each one an `OutboxAuditSink` on its own disk and run `OutboxShipper(path, insert)` as a separate job that copies the records into a central store such as PostgreSQL.
 - Do not serve `motif-agent dev` from a container. Its page can run agents, so it binds loopback only; this stack serves the static page instead.
 - There are no metrics, Prometheus or Grafana. The app sends spans only.
 

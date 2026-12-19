@@ -3672,6 +3672,7 @@
    ".policy_version:property",
    ".posture:property",
    ".recall_diagnostics:method(self:positional_or_keyword,receipt_id:positional_or_keyword)",
+   ".reconcile_effect:method(self:positional_or_keyword,effect_id:positional_or_keyword,lookup:positional_or_keyword,operator:keyword_only)",
    ".recover_effects:method(self:positional_or_keyword)",
    ".release_policy:property",
    ".released:property",

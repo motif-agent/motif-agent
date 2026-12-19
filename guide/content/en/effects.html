@@ -22,12 +22,13 @@ second call refused: effect already recorded</code></pre>
 <h2 id="recovery">Recover an uncertain effect</h2>
 <table><thead><tr><th scope="col">RecoveryMode value</th><th scope="col">When to use</th></tr></thead><tbody>
 <tr><th scope="row"><code>idempotent_key</code></th><td>Provider deduplicates the same effect key.</td></tr>
-<tr><th scope="row"><code>status_lookup</code></th><td>Provider can report whether the effect was applied. Reconcile before retrying an unknown effect.</td></tr>
+<tr><th scope="row"><code>status_lookup</code></th><td>Provider can report whether the effect was applied. Reconcile an unknown effect with <code>runtime.reconcile_effect</code> before retrying it.</td></tr>
 <tr><th scope="row"><code>none</code></th><td>Default without a recovery contract. Refer uncertain effects for reconciliation.</td></tr>
 </tbody></table>
 <ol>
 <li>Find the existing effect ID and keep its original route and payload.</li>
 <li>Use <code>ctx.retry</code> for a recorded <code>failed</code> effect, or for an <code>unknown</code> idempotent-key effect after its dispatch deadline. The provider must actually deduplicate that key.</li>
+<li>For an unknown <code>status_lookup</code> effect, <code>await runtime.reconcile_effect(effect_id, lookup, operator=...)</code> calls <code>lookup(effect_id)</code>, an async function that asks the provider and returns a <code>LookupResult</code> (<code>motif.agent.kernel.effects.state</code>). <code>applied</code> records <code>confirmed</code>, <code>not_applied</code> records <code>failed</code> once the dispatch deadline has passed, and <code>uncertain</code> records <code>human_review</code>. A lookup that raises or returns anything else leaves the effect <code>unknown</code>. The call is audited as the operator.</li>
 <li>For an uncertain effect without a safe retry, check the provider and record the verified outcome with <code>runtime.resolve_effect</code>. A live dispatch deadline can prevent a <code>failed</code> resolution.</li>
 </ol>
 <p>Resolution records a decision and performs no external action. Keep access to this API behind your operator authorization. A journal cannot make an arbitrary provider call exactly-once. Choose a <a href="#production/storage">journal suited to your worker topology</a>.</p>

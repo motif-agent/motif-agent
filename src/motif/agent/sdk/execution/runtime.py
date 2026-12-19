@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Self
 from motif.agent._internal.runtime.runs.run_identity import RunSequence
 from motif.agent.kernel.clock import Clock
 from motif.agent.kernel.dimensions import AssuranceRegistry
+from motif.agent.kernel.effects.outcome import Lookup
 from motif.agent.kernel.effects.state import EffectState, RecoveryMode
 from motif.agent.kernel.labels import Declassifier, Destination, SecurityLabel
 from motif.agent.kernel.operation import Adapter, Route, Rule
@@ -33,7 +34,11 @@ from motif.agent.sdk.execution.development import (
 )
 from motif.agent.sdk.execution.health import RuntimeHealth, check_health
 from motif.agent.sdk.execution.limits import DEFAULT_CLOSING_SECONDS, DEFAULT_LIMITS, RuntimeLimits
-from motif.agent.sdk.execution.resolution import EffectResolution, resolve_effect
+from motif.agent.sdk.execution.resolution import (
+    EffectResolution,
+    reconcile_effect,
+    resolve_effect,
+)
 from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from motif.agent.sdk.execution.services import RuntimeServices
 from motif.agent.sdk.execution.wiring import (
@@ -253,6 +258,20 @@ class Runtime:
             services.audit,
             effect_id,
             outcome,
+            operator=operator,
+            closed=services.released,
+        )
+
+    async def reconcile_effect(
+        self, effect_id: str, lookup: Lookup, *, operator: str
+    ) -> EffectState:
+        """Asks ``lookup`` whether an unknown status_lookup effect was applied and records it."""
+        services = self._services
+        return await reconcile_effect(
+            services.effects,
+            services.audit,
+            effect_id,
+            lookup,
             operator=operator,
             closed=services.released,
         )

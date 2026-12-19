@@ -109,6 +109,88 @@ def build() -> AgentApp:
     assert slot["active"] == [{"implementation": f"{name}.search", "version": None}]
 
 
+def test_calls_inside_an_unmarked_project_helper_are_credited_to_the_caller(
+    modules: ModuleWriter, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    module = modules.load(
+        HEADER
+        + """
+@register("documents", "search")
+async def search(query: str) -> dict[str, Any]:
+    return {"hits": []}
+
+
+def fetch(ctx: Context, query: str) -> Any:
+    return search(ctx, query)
+
+
+async def ask(ctx: Context) -> Any:
+    await ctx.invoke(OperationKind.MODEL_CALL, "chat-model", MODEL_ACTION, {})
+    return await again(ctx)
+
+
+async def again(ctx: Context) -> Any:
+    return await ask(ctx)
+
+
+@agent
+async def chat(ctx: Context, query: str, flag: bool) -> dict[str, Any]:
+    await fetch(ctx, query)
+    if flag:
+        await ask(ctx)
+    return await ctx.release({})
+
+
+def build() -> AgentApp:
+    runtime = Runtime.development(models={"chat-model": echo}, registered=[search])
+    return AgentApp(runtime=runtime, agents=[chat])
+"""
+    )
+    name = module.__name__
+    manifest = manifest_of(module)
+    assert edges(manifest) == {
+        (f"{name}.chat", f"{name}.search"): "confirmed",
+        (f"{name}.chat", "model_call:chat-model.complete"): "possible",
+        (f"{name}.search", "tool_call:documents.search"): "confirmed",
+    }
+    assert found(manifest, "route_unreferenced") == []
+
+
+def test_an_unmarked_helper_outside_the_project_is_not_followed(
+    modules: ModuleWriter, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "elsewhere").mkdir()
+    monkeypatch.chdir(tmp_path / "elsewhere")
+    module = modules.load(
+        HEADER
+        + """
+@register("documents", "search")
+async def search(query: str) -> dict[str, Any]:
+    return {"hits": []}
+
+
+def fetch(ctx: Context, query: str) -> Any:
+    return search(ctx, query)
+
+
+@agent
+async def chat(ctx: Context, query: str) -> dict[str, Any]:
+    await fetch(ctx, query)
+    return await ctx.release({})
+
+
+def build() -> AgentApp:
+    return AgentApp(runtime=Runtime.development(registered=[search]), agents=[chat])
+"""
+    )
+    manifest = manifest_of(module)
+    assert edges(manifest) == {}
+    assert [d["node_id"] for d in found(manifest, "route_unreferenced")] == [
+        "tool_call:documents.search"
+    ]
+
+
 def test_a_call_inside_a_condition_is_only_possible(modules: ModuleWriter) -> None:
     module = modules.load(
         HEADER

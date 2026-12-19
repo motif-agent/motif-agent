@@ -5,11 +5,11 @@ from typing import Any
 import httpx2
 import pytest
 
-from motif.agent import App
-from motif.agent.bridge import http
-from motif.agent.bridge.anthropic import anthropic_client
-from motif.agent.sdk import Context, SdkError
-from motif.agent.sdk.execution.providers import ProviderClients
+from tystio.agent import App
+from tystio.agent.bridge import http
+from tystio.agent.bridge.anthropic import anthropic_client
+from tystio.agent.sdk import Context, SdkError
+from tystio.agent.sdk.execution.providers import ProviderClients
 
 API = "https://api.anthropic.com"
 MESSAGE = {
@@ -149,12 +149,12 @@ async def test_anthropic_client_without_the_package_gives_the_install_hint(
         return anthropic_client(ctx)
 
     monkeypatch.setattr(builtins, "__import__", refuse)
-    with pytest.raises(SdkError, match=r"motif-agent\[anthropic\]"):
+    with pytest.raises(SdkError, match=r"tystio-agent\[anthropic\]"):
         await app.arun(ask)
 
 
 async def test_a_context_outside_an_app_has_no_providers() -> None:
-    from motif.agent.sdk import Runtime
+    from tystio.agent.sdk import Runtime
 
     runtime = Runtime.development()
     async with runtime.run("loose") as ctx:
@@ -163,7 +163,7 @@ async def test_a_context_outside_an_app_has_no_providers() -> None:
 
 
 async def test_a_run_opened_on_the_runtime_closes_its_clients_too() -> None:
-    from motif.agent.bridge.http import clients_of
+    from tystio.agent.bridge.http import clients_of
 
     app = app_with_provider([])
     opened: list[httpx2.AsyncClient] = []
@@ -205,7 +205,7 @@ async def test_a_delegated_run_closes_the_clients_it_opened() -> None:
 
 
 async def test_a_refused_duplicate_run_leaves_the_active_run_clients_open() -> None:
-    from motif.agent.sdk import RunIdActive
+    from tystio.agent.sdk import RunIdActive
 
     app = app_with_provider([])
     async with app.runtime.run("shared-id") as ctx:
@@ -279,7 +279,7 @@ async def test_http_client_takes_request_options_and_ignores_the_environment_pro
 
 
 async def test_a_client_is_refused_once_its_run_has_closed() -> None:
-    from motif.agent.bridge.http import clients_of
+    from tystio.agent.bridge.http import clients_of
 
     app = app_with_provider([])
     async with app.runtime.run("closed") as ctx:
@@ -290,8 +290,8 @@ async def test_a_client_is_refused_once_its_run_has_closed() -> None:
 
 
 async def test_http_client_works_with_a_provider_given_to_the_runtime() -> None:
-    from motif.agent.bridge.transport import MediatedHttp
-    from motif.agent.sdk import Runtime
+    from tystio.agent.bridge.transport import MediatedHttp
+    from tystio.agent.sdk import Runtime
 
     seen: list[httpx2.Request] = []
     provider = MediatedHttp("anthropic", origins=[API], transport=upstream(seen), kind="model")
@@ -307,7 +307,7 @@ async def test_http_client_works_with_a_provider_given_to_the_runtime() -> None:
 async def test_a_context_that_is_not_a_run_context_is_refused() -> None:
     from types import SimpleNamespace
 
-    from motif.agent.sdk.execution.frame import frame_of
+    from tystio.agent.sdk.execution.frame import frame_of
 
     app = app_with_provider([])
     async with app.runtime.run("real") as ctx:
@@ -319,9 +319,9 @@ async def test_a_context_that_is_not_a_run_context_is_refused() -> None:
 
 
 async def test_the_runtime_owns_its_provider_clients_and_closes_the_providers() -> None:
-    from motif.agent.bridge.http import clients_of
-    from motif.agent.bridge.transport import MediatedHttp
-    from motif.agent.sdk import Runtime
+    from tystio.agent.bridge.http import clients_of
+    from tystio.agent.bridge.transport import MediatedHttp
+    from tystio.agent.sdk import Runtime
 
     closed: list[str] = []
 

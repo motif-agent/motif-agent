@@ -1,13 +1,13 @@
-# motif.packs.ja
+# tystio.packs.ja
 
-Japanese language pack for [motif-agent](https://github.com/motif-agent/motif-agent): numbers, era dates, periods, quantities and kana normalization in Japanese.
+Japanese language pack for [tystio-agent](https://github.com/motif-agent/motif-agent): numbers, era dates, periods, quantities and kana normalization in Japanese.
 
 ```bash
-pip install "motif-agent[ja]"
+pip install "tystio-agent[ja]"
 ```
 
 ```python
-from motif.packs import ja
+from tystio.packs import ja
 ```
 
-The pack ships in `motif-packs`; the `ja` extra installs it and its third-party packages.
+The pack ships in `tystio-packs`; the `ja` extra installs it and its third-party packages.

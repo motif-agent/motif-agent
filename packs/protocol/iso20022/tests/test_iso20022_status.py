@@ -1,9 +1,9 @@
 from datetime import datetime
 from decimal import Decimal
 
-from motif.agent.contracts import Money
-from motif.packs.iso20022.message import status
-from motif.packs.iso20022.message.status import Reason
+from tystio.agent.contracts import Money
+from tystio.packs.iso20022.message import status
+from tystio.packs.iso20022.message.status import Reason
 
 REPORT = """<?xml version="1.0" encoding="UTF-8"?>
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.002.001.10">

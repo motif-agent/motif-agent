@@ -1,4 +1,4 @@
-<p class="lead">Extend Motif from your own package without changing this repository: check results your way, refuse calls by your own rules, send audit events to your system, keep effects in your store, and publish tools as a pack.</p>
+<p class="lead">Extend Tystio from your own package without changing this repository: check results your way, refuse calls by your own rules, send audit events to your system, keep effects in your store, and publish tools as a pack.</p>
 
 <h2 id="points">Choose an extension point</h2>
 <table><thead><tr><th scope="col">To</th><th scope="col">Implement</th><th scope="col">Defined in</th><th scope="col">Pass it as</th></tr></thead><tbody>
@@ -9,9 +9,9 @@
 <tr><th scope="row">Watch events or results</th><td><code>EventObserver</code>, <code>ResultObserver</code></td><td><code>ports.audit</code>, <code>sdk</code></td><td><code>observers=</code>, <code>result_observers=</code></td></tr>
 <tr><th scope="row">Keep tool effects in your store</th><td><code>EffectJournal</code></td><td><code>ports.journal</code></td><td><code>App.*(journal=)</code>, <code>Runtime.local(journal=)</code></td></tr>
 <tr><th scope="row">Look up grants</th><td><code>PrincipalDirectory</code></td><td><code>kernel.permission</code></td><td><code>App.secure(principals=)</code></td></tr>
-<tr><th scope="row">Publish tools for a language, place or domain</th><td><code>Pack</code></td><td><code>app.pack</code></td><td><code>app.include(pack)</code> and a <code>motif.packs</code> entry point</td></tr>
+<tr><th scope="row">Publish tools for a language, place or domain</th><td><code>Pack</code></td><td><code>app.pack</code></td><td><code>app.include(pack)</code> and a <code>tystio.packs</code> entry point</td></tr>
 </tbody></table>
-<p>Module paths are under <code>motif.agent</code>. Import protocols from the module that defines them; names in those modules are in the Extension tier and change only in a minor release, as <a href="#stability">API stability</a> describes. Everything listed here runs inside your application's process with its privileges, so Motif does not sandbox it.</p>
+<p>Module paths are under <code>tystio.agent</code>. Import protocols from the module that defines them; names in those modules are in the Extension tier and change only in a minor release, as <a href="#stability">API stability</a> describes. Everything listed here runs inside your application's process with its privileges, so Tystio does not sandbox it.</p>
 
 <h2 id="verifiers">Write a verifier</h2>
 <p>A verifier decides one dimension, such as <code>refund.window</code>, for one candidate. Write a class when the check has settings or must declare how it checks. For a plain function, <code>@app.check</code> and <code>@verifier</code> in <a href="#api/decorators">the API reference</a> are shorter.</p>
@@ -42,7 +42,7 @@ abstain unknown:refund.window []</code></pre>
 <div class="snip"><div class="snip-head"><span>custom_rule.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%CUSTOM_RULE_CODE%%</code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code>python custom_rule.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>denied: refunds_paused</code></pre>
-<p>The <code>Operation</code> carries <code>kind</code>, <code>resource</code>, <code>action</code>, <code>principal</code>, <code>run_id</code>, <code>operation_id</code>, <code>effect_id</code> and <code>payload_digest</code>; it does not carry the payload itself. Rules run after Motif's own scope, policy and information-flow rules, in the order given, and the first reason wins. They must be synchronous and fast, because every call waits for them. An exception raised by a rule reaches the caller and the call is not dispatched. Choose reason strings that do not collide with the <a href="#troubleshooting/denials">built-in reasons</a>.</p>
+<p>The <code>Operation</code> carries <code>kind</code>, <code>resource</code>, <code>action</code>, <code>principal</code>, <code>run_id</code>, <code>operation_id</code>, <code>effect_id</code> and <code>payload_digest</code>; it does not carry the payload itself. Rules run after Tystio's own scope, policy and information-flow rules, in the order given, and the first reason wins. They must be synchronous and fast, because every call waits for them. An exception raised by a rule reaches the caller and the call is not dispatched. Choose reason strings that do not collide with the <a href="#troubleshooting/denials">built-in reasons</a>.</p>
 
 <h2 id="adapters">Connect a model or service</h2>
 <p><code>app.model(name, function)</code> registers an async function that takes one decoded JSON value and returns JSON-compatible data. Use it unless you need the raw request. A low-level <code>Adapter</code> is <code>async (content: bytes, operation: Operation) -&gt; bytes</code>: it receives canonical JSON bytes and returns JSON bytes. <code>json_adapter(function)</code> converts one into the other.</p>
@@ -76,7 +76,7 @@ abstain unknown:refund.window []</code></pre>
 <tr><th scope="row"><code>meta_of(effect_id)</code>, <code>history(effect_id)</code></th><td>The stored metadata and every state in order.</td></tr>
 <tr><th scope="row"><code>unfinished()</code></th><td>IDs whose latest state is <code>intent_recorded</code>, <code>authorized</code> or <code>dispatched</code>. Recovery reads them: before the first run for a durable <code>process_local</code> journal, and when an operator awaits <code>runtime.recover_effects()</code> for a shared one, since another process may still be dispatching. Each is closed as <code>abandoned</code> before dispatch or <code>unknown</code> after it, and <code>RuntimeHealth.stalled_effects</code> counts the ones no call of this process holds.</td></tr>
 </tbody></table>
-<p>Raise <code>JournalUnavailable</code> when the store cannot be reached; Motif then does not dispatch. The allowed transitions are:</p>
+<p>Raise <code>JournalUnavailable</code> when the store cannot be reached; Tystio then does not dispatch. The allowed transitions are:</p>
 <pre class="code" data-language="txt" tabindex="0"><code>intent_recorded → authorized | abandoned
 authorized      → dispatched | abandoned
 dispatched      → confirmed | failed | unknown
@@ -86,7 +86,7 @@ confirmed, human_review, abandoned: final</code></pre>
 <table><thead><tr><th scope="col">Attribute</th><th scope="col">When absent</th><th scope="col">Declare it when</th></tr></thead><tbody>
 <tr><th scope="row"><code>durable</code></th><td>Required: a journal that does not declare it is refused when the runtime is built (<code>SecurityConfigurationError</code>).</td><td>Always. <code>True</code> when records survive a restart. With <code>False</code>, SECURE refuses the journal unless <code>allow_volatile_effect_journal=True</code>; DEVELOPMENT accepts it without the waiver, and the waiver beside a durable journal is refused in either posture.</td></tr>
 <tr><th scope="row"><code>process_local = True</code></th><td>Shared</td><td>Other processes cannot see its records.</td></tr>
-<tr><th scope="row"><code>blocking = True</code></th><td>Non-blocking</td><td>Calls do I/O; Motif then calls it off the event loop.</td></tr>
+<tr><th scope="row"><code>blocking = True</code></th><td>Non-blocking</td><td>Calls do I/O; Tystio then calls it off the event loop.</td></tr>
 <tr><th scope="row"><code>write_many(writes)</code>, <code>max_batch</code></th><td>One write at a time</td><td>The store can write several records in one round trip.</td></tr>
 <tr><th scope="row"><code>max_dispatch_seconds</code></th><td>No deadline</td><td>A lease limits how long a dispatch may take.</td></tr>
 <tr><th scope="row"><code>dispatch_settled(effect_id)</code></th><td>Every dispatch counts as settled (a warning for a shared journal)</td><td>A shared journal can tell whether another process's dispatch has settled, so an effect never runs twice.</td></tr>
@@ -94,7 +94,7 @@ confirmed, human_review, abandoned: final</code></pre>
 <tr><th scope="row"><code>owner_pid</code></th><td>Not checked</td><td>One process locks the store; runs in a forked process are refused.</td></tr>
 <tr><th scope="row"><code>close()</code></th><td>Not closed</td><td>The journal holds a resource to close with the runtime.</td></tr>
 </tbody></table>
-<p>Optional members are read in one place, <code>journal_traits(journal)</code>. A member declared with the wrong type (<code>blocking = "yes"</code>, <code>max_batch = 0</code>, <code>write_many</code> without <code>max_batch</code>, a <code>dispatch_settled</code> that is not a method) does not fall back to the default: the runtime refuses it with <code>SecurityConfigurationError</code> when it is built. The Protocols in <code>motif.agent.ports.journal</code> (<code>BlockingJournal</code>, <code>BatchingJournal</code>, <code>SettlementTrackingJournal</code> and the rest) give each member's type.</p>
+<p>Optional members are read in one place, <code>journal_traits(journal)</code>. A member declared with the wrong type (<code>blocking = "yes"</code>, <code>max_batch = 0</code>, <code>write_many</code> without <code>max_batch</code>, a <code>dispatch_settled</code> that is not a method) does not fall back to the default: the runtime refuses it with <code>SecurityConfigurationError</code> when it is built. The Protocols in <code>tystio.agent.ports.journal</code> (<code>BlockingJournal</code>, <code>BatchingJournal</code>, <code>SettlementTrackingJournal</code> and the rest) give each member's type.</p>
 <p>The repository's <code>tests/journal_contract.py</code> runs the same model-based tests against every journal it ships; copy it to test yours.</p>
 
 <h2 id="directories">Look up grants from your identity system</h2>
@@ -112,8 +112,8 @@ confirmed, human_review, abandoned: final</code></pre>
 <tr><th scope="row"><code>languages</code> are two lowercase letters and <code>locales</code> two uppercase letters. <code>license</code> is an SPDX expression.</th><td><code>Pack(...)</code></td></tr>
 <tr><th scope="row">Each tool is named <code>&lt;subject&gt;.&lt;verb&gt;</code> and becomes <code>&lt;pack&gt;.&lt;subject&gt;.&lt;verb&gt;</code>. The verb is one of the approved verbs, such as <code>parse</code>, <code>extract</code>, <code>calculate</code>, <code>validate</code> or <code>convert</code>.</th><td><code>pack.tool(...)</code></td></tr>
 </tbody></table>
-<p>To let applications find the pack, publish it as a distribution with an entry point in the <code>motif.packs</code> group whose name is the pack name. Then <code>motif-agent pack list --load</code> lists and checks it.</p>
-<pre class="code" data-language="toml" tabindex="0"><code>[project.entry-points.&quot;motif.packs&quot;]
+<p>To let applications find the pack, publish it as a distribution with an entry point in the <code>tystio.packs</code> group whose name is the pack name. Then <code>tystio-agent pack list --load</code> lists and checks it.</p>
+<pre class="code" data-language="toml" tabindex="0"><code>[project.entry-points.&quot;tystio.packs&quot;]
 shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <p>Applications grant the pack's tools with <code>pack.permissions()</code> or <code>pack.permissions("fee.calculate")</code>. Declare third-party libraries the pack needs as dependencies of its distribution; <code>pack list --load</code> reports a missing one as <code>NEEDS EXTRA</code>. The packs in this repository follow further rules on I/O and layering, described in <code>CONTRIBUTING.ko.md</code>.</p>
 
@@ -123,7 +123,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 
 <h2 id="compatibility">Keep an extension compatible</h2>
 <ul>
-<li>Pin <code>motif-agent</code> to a minor series, such as <code>&gt;=0.4,&lt;0.5</code>. Extension protocols can change in a minor release, and a new required method is listed as a breaking change in the change log.</li>
+<li>Pin <code>tystio-agent</code> to a minor series, such as <code>&gt;=0.4,&lt;0.5</code>. Extension protocols can change in a minor release, and a new required method is listed as a breaking change in the change log.</li>
 <li>Import from Public and Extension modules only. Other modules are Internal and may change in a patch.</li>
 <li>Test the failure paths: a verifier that raises, a sink that fails, a journal that refuses a duplicate <code>begin</code>.</li>
 </ul>

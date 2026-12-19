@@ -2,7 +2,7 @@ import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from motif.agent.app import (
+from tystio.agent.app import (
     Ed25519Signer,
     FileStateLog,
     Permission,
@@ -13,10 +13,10 @@ from motif.agent.app import (
     generate_private_key,
     seal,
 )
-from motif.agent.ext.trust.asymmetric import KeyRing, KeyRingVerifier
-from motif.agent.ext.trust.authoring import approve_relaxation
-from motif.agent.kernel.policy.bundle import BundleRejected
-from motif.agent.sdk import MODEL_ACTION
+from tystio.agent.ext.trust.asymmetric import KeyRing, KeyRingVerifier
+from tystio.agent.ext.trust.authoring import approve_relaxation
+from tystio.agent.kernel.policy.bundle import BundleRejected
+from tystio.agent.sdk import MODEL_ACTION
 
 CHAT = Permission("chat", MODEL_ACTION)
 SEARCH = Permission("search", "query")

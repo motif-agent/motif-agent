@@ -8,16 +8,16 @@ from typing import Any
 import pytest
 from pypdf import PdfWriter
 
-from motif.agent.blocks import document
-from motif.agent.blocks.document import MAX_PAGE_CHARS, MAX_PAGES
-from motif.agent.sdk import Runtime
-from motif.packs import pdf
-from motif.packs.pdf import PdfParser, _reader, form, metadata, outline, text
-from motif.packs.pdf.form import FieldKind, FormField
-from motif.packs.pdf.metadata import Metadata
-from motif.packs.pdf.outline import Bookmark
-from motif.packs.pdf.parser import MEDIA_TYPES
-from motif.packs.pdf.text import PageText
+from tystio.agent.blocks import document
+from tystio.agent.blocks.document import MAX_PAGE_CHARS, MAX_PAGES
+from tystio.agent.sdk import Runtime
+from tystio.packs import pdf
+from tystio.packs.pdf import PdfParser, _reader, form, metadata, outline, text
+from tystio.packs.pdf.form import FieldKind, FormField
+from tystio.packs.pdf.metadata import Metadata
+from tystio.packs.pdf.outline import Bookmark
+from tystio.packs.pdf.parser import MEDIA_TYPES
+from tystio.packs.pdf.text import PageText
 
 PDF = "application/pdf"
 NOT_TEXT: Any = b"secret"

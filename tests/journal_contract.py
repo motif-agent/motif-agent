@@ -10,19 +10,19 @@ import pytest
 
 from hypothesis_support import run_machine
 from journal_model_support import JournalMachine
-from motif.agent._internal.runtime.effects.managed import ManagedEffect
-from motif.agent._internal.runtime.mediation import Kernel
-from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
-from motif.agent.kernel.digest import snapshot_of
-from motif.agent.kernel.effects.errors import (
+from tystio.agent._internal.runtime.effects.managed import ManagedEffect
+from tystio.agent._internal.runtime.mediation import Kernel
+from tystio.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from tystio.agent.kernel.digest import snapshot_of
+from tystio.agent.kernel.effects.errors import (
     DefinitelyNotExecuted,
     EffectAlreadyRecorded,
     EffectRecordExists,
     IllegalTransition,
     JournalUnavailable,
 )
-from motif.agent.kernel.effects.outcome import EffectOutcome
-from motif.agent.kernel.effects.state import (
+from tystio.agent.kernel.effects.outcome import EffectOutcome
+from tystio.agent.kernel.effects.state import (
     LEGAL_TRANSITIONS,
     EffectCertainty,
     EffectState,
@@ -30,9 +30,9 @@ from motif.agent.kernel.effects.state import (
     RecoveryMode,
     certainty_of,
 )
-from motif.agent.kernel.operation import Operation, OperationKind
-from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
-from motif.agent.ports.journal import EffectJournal, EffectMeta
+from tystio.agent.kernel.operation import Operation, OperationKind
+from tystio.agent.kernel.principal import PrincipalContext, PrincipalRef
+from tystio.agent.ports.journal import EffectJournal, EffectMeta
 
 S = EffectState
 ROUTE = (OperationKind.TOOL_CALL, "pay", "charge")

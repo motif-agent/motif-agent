@@ -1,6 +1,6 @@
 import re
 
-from motif.packs._shared import text
+from tystio.packs._shared import text
 
 
 def test_one_of_prefers_the_longest_word_and_escapes_markup() -> None:

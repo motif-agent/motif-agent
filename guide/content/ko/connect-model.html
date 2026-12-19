@@ -1,30 +1,30 @@
-<p class="lead">로컬 함수 대신 호스팅된 모델을 연결합니다. Motif는 provider의 SDK 클라이언트를 등록된 provider를 거치게 하므로, 이 호출도 다른 호출과 똑같이 중재되고 감사 로그에 남습니다.</p>
+<p class="lead">로컬 함수 대신 호스팅된 모델을 연결합니다. Tystio는 provider의 SDK 클라이언트를 등록된 provider를 거치게 하므로, 이 호출도 다른 호출과 똑같이 중재되고 감사 로그에 남습니다.</p>
 
 <h2 id="install">SDK extra 설치하기</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[anthropic]==0.4.0&quot;
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;tystio-agent[anthropic]==0.4.0&quot;
 export ANTHROPIC_API_KEY=...</code></pre>
-<p>extra는 공급사 SDK를 설치합니다. Motif는 키를 읽지 않습니다. Motif 없이 쓸 때와 마찬가지로 SDK가 평소의 환경 변수에서 키를 읽습니다.</p>
+<p>extra는 공급사 SDK를 설치합니다. Tystio는 키를 읽지 않습니다. Tystio 없이 쓸 때와 마찬가지로 SDK가 평소의 환경 변수에서 키를 읽습니다.</p>
 
 <h2 id="anthropic">에이전트에서 Claude 호출하기</h2>
 <div class="snip"><div class="snip-head"><span>anthropic_agent.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%ANTHROPIC_AGENT_CODE%%</code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code>python anthropic_agent.py</code></pre>
-<pre class="code" data-language="txt" tabindex="0"><code>[motif] development posture: not a production protection level
-[motif] run &lt;run id&gt;
+<pre class="code" data-language="txt" tabindex="0"><code>[tystio] development posture: not a production protection level
+[tystio] run &lt;run id&gt;
 decision: release
 reason: ok
 value: "A refund policy explains when and how customers can get their money back."
-trace: motif-agent trace --audit .motif/audit.jsonl --run &lt;run id&gt;
+trace: tystio-agent trace --audit .tystio/audit.jsonl --run &lt;run id&gt;
 release A refund policy explains when and how customers can get their money back.</code></pre>
-<p>모델의 답변 문장은 실행할 때마다 다릅니다. 첫 줄은 표준 오류로 나오는 개발 자세 안내입니다. <code>[motif] run</code>부터 <code>trace:</code>까지는 <code>App.development</code>가 출력하는 실행 요약이고, 마지막 <code>trace:</code> 줄이 이 실행의 추적을 보여 주는 명령입니다. 맨 끝 줄은 스크립트의 <code>print</code>입니다. 그 줄만 보려면 <code>App.development</code>에 <code>banner=False, summary=False</code>를 넘깁니다.</p>
+<p>모델의 답변 문장은 실행할 때마다 다릅니다. 첫 줄은 표준 오류로 나오는 개발 자세 안내입니다. <code>[tystio] run</code>부터 <code>trace:</code>까지는 <code>App.development</code>가 출력하는 실행 요약이고, 마지막 <code>trace:</code> 줄이 이 실행의 추적을 보여 주는 명령입니다. 맨 끝 줄은 스크립트의 <code>print</code>입니다. 그 줄만 보려면 <code>App.development</code>에 <code>banner=False, summary=False</code>를 넘깁니다.</p>
 <table><thead><tr><th scope="col">코드</th><th scope="col">동작</th></tr></thead><tbody>
 <tr><th scope="row"><code>app.provider("anthropic", origins=[…], kind="model")</code></th><td>provider와 그 provider가 접근할 수 있는 유일한 업스트림 출처를 등록합니다. <code>kind="model"</code>이면 감사 로그에 모델 호출로 기록됩니다.</td></tr>
 <tr><th scope="row"><code>anthropic_client(ctx)</code></th><td>HTTP 요청이 실행의 중재 전송 계층을 거치는 <code>AsyncAnthropic</code> 클라이언트를 돌려줍니다. 에이전트 안에서 현재 <code>ctx</code>로 만드세요.</td></tr>
 <tr><th scope="row"><code>ctx.release(message.content[0].text)</code></th><td>모델의 답변을 송출 게이트에 제출하고, 게이트가 <code>answer.present</code> 검사를 실행합니다.</td></tr>
 </tbody></table>
-<p><code>origins</code>에 없는 출처로 가는 요청은 프로세스를 떠나기 전에 <code>RequestRefused</code>로 거부됩니다. <code>AsyncAnthropic()</code>으로 직접 만든 클라이언트는 중재되지 않습니다. Motif는 브리지가 돌려준 클라이언트를 거친 호출만 봅니다.</p>
+<p><code>origins</code>에 없는 출처로 가는 요청은 프로세스를 떠나기 전에 <code>RequestRefused</code>로 거부됩니다. <code>AsyncAnthropic()</code>으로 직접 만든 클라이언트는 중재되지 않습니다. Tystio는 브리지가 돌려준 클라이언트를 거친 호출만 봅니다.</p>
 
 <h2 id="openai">OpenAI 또는 호환 서버 사용하기</h2>
-<p><code>motif-agent[openai]</code>를 설치하고 <code>OPENAI_API_KEY</code>를 설정하세요. SDK 클라이언트에 <code>http.client(ctx, name)</code>을 넘기면 됩니다. Azure OpenAI, vLLM, Groq도 같은 방식이며, 각 <code>base_url</code>의 출처를 허용하면 됩니다.</p>
+<p><code>tystio-agent[openai]</code>를 설치하고 <code>OPENAI_API_KEY</code>를 설정하세요. SDK 클라이언트에 <code>http.client(ctx, name)</code>을 넘기면 됩니다. Azure OpenAI, vLLM, Groq도 같은 방식이며, 각 <code>base_url</code>의 출처를 허용하면 됩니다.</p>
 <div class="snip"><div class="snip-head"><span>openai_agent.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%OPENAI_AGENT_CODE%%</code></pre></div>
 
 <h2 id="other">다른 provider와 프레임워크</h2>

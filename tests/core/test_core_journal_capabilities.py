@@ -3,16 +3,16 @@ from pathlib import Path
 
 import pytest
 
-from motif.agent._internal.runtime.effects.managed import JournalCapabilityWarning, ManagedEffect
-from motif.agent._internal.runtime.mediation import Kernel
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.ext.storage.postgres import PostgresEffectJournal
-from motif.agent.kernel.effects.errors import RetryNotSafe
-from motif.agent.kernel.effects.state import EffectState, RecoveryMode
-from motif.agent.kernel.operation import OperationKind
-from motif.agent.ports.journal import EffectJournal, EffectMeta
-from motif.agent.sdk.security.assembly import ClosedEffectJournal
+from tystio.agent._internal.runtime.effects.managed import JournalCapabilityWarning, ManagedEffect
+from tystio.agent._internal.runtime.mediation import Kernel
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.ext.storage.journal import FileEffectJournal
+from tystio.agent.ext.storage.postgres import PostgresEffectJournal
+from tystio.agent.kernel.effects.errors import RetryNotSafe
+from tystio.agent.kernel.effects.state import EffectState, RecoveryMode
+from tystio.agent.kernel.operation import OperationKind
+from tystio.agent.ports.journal import EffectJournal, EffectMeta
+from tystio.agent.sdk.security.assembly import ClosedEffectJournal
 
 S = EffectState
 NO_KERNEL: Kernel = None  # type: ignore[assignment]

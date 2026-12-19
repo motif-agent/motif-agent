@@ -12,8 +12,8 @@ from pathlib import Path
 
 from workspace import ROOT, Rule, pack_code, rule_table
 
-CORE = ROOT / "src" / "motif" / "agent"
-CORE_CODES = frozenset({"MOT104", "MOT105", "MOT106", "MOT108"})
+CORE = ROOT / "src" / "tystio" / "agent"
+CORE_CODES = frozenset({"TYS104", "TYS105", "TYS106", "TYS108"})
 POLICY_WORDS = frozenset(
     "timeout timeouts deadline retry retries attempts limit limits max capacity "
     "delay backoff interval ttl seconds bytes".split()
@@ -48,7 +48,7 @@ def positional_defaults(function: Function) -> Iterator[Finding]:
     if function.args.defaults:
         yield Finding(
             function.lineno,
-            "MOT101",
+            "TYS101",
             f"{function.name}: an argument with a default is positional; put it after *",
         )
 
@@ -77,7 +77,7 @@ def fixed_tuples(function: Function, aliases: Aliases) -> Iterator[Finding]:
         if not variable and len(items) > MAX_TUPLE_ITEMS and mixed_kinds(items):
             yield Finding(
                 function.lineno,
-                "MOT102",
+                "TYS102",
                 f"{function.name}: returns {len(items)} values of different kinds; "
                 "return a frozen dataclass",
             )
@@ -143,7 +143,7 @@ def keyword_numbers(owner: str, nodes: Iterable[ast.AST]) -> Iterator[Finding]:
             if names_a_policy(keyword.arg) and is_number(keyword.value):
                 yield Finding(
                     keyword.value.lineno,
-                    "MOT103",
+                    "TYS103",
                     f"{owner}: {keyword.arg}= takes a bare number; name it as a module constant",
                 )
 
@@ -153,7 +153,7 @@ def policy_numbers(function: Function) -> Iterator[Finding]:
         if names_a_policy(argument.arg) and is_number(default):
             yield Finding(
                 argument.lineno,
-                "MOT103",
+                "TYS103",
                 f"{function.name}: the default of {argument.arg} is a bare number; "
                 "name it as a DEFAULT_ or MAX_ constant",
             )
@@ -223,7 +223,7 @@ def string_states(function: Function) -> Iterator[Finding]:
         if len(values) > MAX_STRING_STATES:
             yield Finding(
                 function.lineno,
-                "MOT104",
+                "TYS104",
                 f"{function.name}: {name} is compared with {len(values)} strings; use an enum",
             )
 
@@ -244,7 +244,7 @@ def loop_names(function: Function) -> Iterator[Finding]:
     if len(names) > MAX_LOOP_NAMES:
         yield Finding(
             function.lineno,
-            "MOT105",
+            "TYS105",
             f"{function.name}: {len(names)} names change inside loops; "
             "keep the state in one object",
         )
@@ -304,7 +304,7 @@ def chains(function: Function) -> Iterator[Finding]:
     if longest > MAX_CHAIN:
         yield Finding(
             function.lineno,
-            "MOT106",
+            "TYS106",
             f"{function.name}: {longest} branches in a row; map the cases to functions",
         )
 
@@ -319,7 +319,7 @@ def number_names(tree: ast.Module) -> Iterator[Finding]:
             words = set(name.lower().split("_"))
             if name.isupper() and words <= NUMBER_WORDS:
                 yield Finding(
-                    node.lineno, "MOT108", f"{name} names a number; name what the number means"
+                    node.lineno, "TYS108", f"{name} names a number; name what the number means"
                 )
 
 
@@ -380,12 +380,12 @@ def problems() -> list[str]:
 
 RULES = (
     Rule(
-        "MOT101",
+        "TYS101",
         "팩 소스",
         "위치 인자에 기본값이 있음",
     ),
     Rule(
-        "MOT102",
+        "TYS102",
         "팩 소스",
         "공개 모듈의 공개 함수·메서드(이름이 `_`로 시작하지 않고 다른 함수 안에 있지 않음)의 "
         "반환 타입 `tuple[...]`이 항목 3개 이상이고 항목의 타입이 모두 같지는 않음. 같은 "
@@ -393,7 +393,7 @@ RULES = (
         "...]`, `tuple[int, int, int]`, `_`로 시작하는 모듈은 통과",
     ),
     Rule(
-        "MOT103",
+        "TYS103",
         "팩 소스(함수 본문, 모듈·클래스 본문, 데코레이터)",
         "이름을 `_`로 나눈 낱말에 `POLICY_WORDS`(`timeout`, `deadline`, `retries`, "
         "`attempts`, `limit`, `max`, `capacity`, `delay`, `backoff`, `interval`, `ttl`, "
@@ -401,26 +401,26 @@ RULES = (
         "숫자 리터럴(부호 포함)을 씀. 그 밖의 숫자(인덱스, `months * 12`)는 검사하지 않음",
     ),
     Rule(
-        "MOT104",
-        "코어 `src/motif/agent`, 팩 소스",
+        "TYS104",
+        "코어 `src/tystio/agent`, 팩 소스",
         "한 함수에서 같은 이름이나 속성(`x`, `x.kind`)을 서로 다른 문자열 3개 이상과 비교함. "
         '`==`·`!=`(어느 쪽에 있든), `x in ("a", "b")`, `match x`의 `case "a"`를 셈. '
         '`"a" in x`(키 확인)는 세지 않음',
     ),
     Rule(
-        "MOT105",
-        "코어 `src/motif/agent`, 팩 소스",
+        "TYS105",
+        "코어 `src/tystio/agent`, 팩 소스",
         "루프 안에서 값이 바뀌는 이름이 10개 초과",
     ),
     Rule(
-        "MOT106",
-        "코어 `src/motif/agent`, 팩 소스",
+        "TYS106",
+        "코어 `src/tystio/agent`, 팩 소스",
         '`if`/`elif` 사슬, 또는 `else` 없이 같은 값을 `x[...]`, `x.get(...)`, `"키" in '
         "x`로 시험하는 `if`가 5번 이상 이어짐",
     ),
     Rule(
-        "MOT108",
-        "코어 `src/motif/agent`, 팩 소스",
+        "TYS108",
+        "코어 `src/tystio/agent`, 팩 소스",
         "숫자 값을 가진 대문자 상수의 이름이 숫자 낱말로만 됨(`TWELVE`, `ONE_HUNDRED`)",
     ),
 )

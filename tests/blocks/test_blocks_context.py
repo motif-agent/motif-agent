@@ -4,11 +4,11 @@ from functools import partial
 import pytest
 
 from block_fakes import EventLog, running
-from motif.agent.blocks import context
-from motif.agent.blocks.context import Dropped, Packed
-from motif.agent.blocks.context.service import packed
-from motif.agent.blocks.repository.search import Document
-from motif.agent.sdk.testing import GROWTH, LINEAR_LIMIT, size_growth
+from tystio.agent.blocks import context
+from tystio.agent.blocks.context import Dropped, Packed
+from tystio.agent.blocks.context.service import packed
+from tystio.agent.blocks.repository.search import Document
+from tystio.agent.sdk.testing import GROWTH, LINEAR_LIMIT, size_growth
 
 RANKED = (
     Document("a", "환불은 7일 이내", 0.9),

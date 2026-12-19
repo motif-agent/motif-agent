@@ -4,9 +4,9 @@ from typing import Any
 import pytest
 
 from docx_support import cell, document, para, style, styles, table, tablerow
-from motif.agent import App
-from motif.agent.sdk import Context
-from motif.packs.docx import _tools, pack
+from tystio.agent import App
+from tystio.agent.sdk import Context
+from tystio.packs.docx import _tools, pack
 
 DATA = base64.b64encode(
     document(

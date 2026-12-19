@@ -73,9 +73,9 @@ def test_importing_a_private_name_from_another_package_is_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(checker, "FRIENDS", {})
-    modules = {"sdk/runtime.py": ast.parse("from motif.agent.core.ids import _fresh\n")}
+    modules = {"sdk/runtime.py": ast.parse("from tystio.agent.core.ids import _fresh\n")}
     assert codes(checker.private_access(modules)) == ["STR101"]
-    inside = {"core/user.py": ast.parse("from motif.agent.core._ids import fresh\n")}
+    inside = {"core/user.py": ast.parse("from tystio.agent.core._ids import fresh\n")}
     assert codes(checker.private_access(inside)) == []
 
 
@@ -225,7 +225,7 @@ def test_engines_are_built_only_in_assembly() -> None:
 
 
 def test_only_the_run_engine_reads_frames() -> None:
-    source = ast.parse("from motif.agent.sdk.execution.frame import frame_of, Frame\n")
+    source = ast.parse("from tystio.agent.sdk.execution.frame import frame_of, Frame\n")
     outside = list(checker.engine_access_outside(checker.ROOT / "x.py", "bridge/http.py", source))
     assert [finding.code for finding in outside] == ["STR108"]
     inside = checker.engine_access_outside(checker.ROOT / "x.py", "sdk/agents/x.py", source)

@@ -10,14 +10,14 @@ import pytest
 
 psycopg = pytest.importorskip("psycopg")
 
-from motif.agent._internal.runtime.effects.managed import ManagedEffect  # noqa: E402
-from motif.agent.ext.storage.postgres import PostgresEffectJournal, create_schema  # noqa: E402
-from motif.agent.kernel.effects.errors import IllegalTransition, JournalUnavailable  # noqa: E402
-from motif.agent.kernel.effects.state import EffectState, RecoveryMode  # noqa: E402
-from motif.agent.kernel.operation import OperationKind  # noqa: E402
-from motif.agent.ports.journal import EffectMeta  # noqa: E402
+from tystio.agent._internal.runtime.effects.managed import ManagedEffect  # noqa: E402
+from tystio.agent.ext.storage.postgres import PostgresEffectJournal, create_schema  # noqa: E402
+from tystio.agent.kernel.effects.errors import IllegalTransition, JournalUnavailable  # noqa: E402
+from tystio.agent.kernel.effects.state import EffectState, RecoveryMode  # noqa: E402
+from tystio.agent.kernel.operation import OperationKind  # noqa: E402
+from tystio.agent.ports.journal import EffectMeta  # noqa: E402
 
-DSN_VARIABLE = "MOTIF_TEST_POSTGRES_DSN"
+DSN_VARIABLE = "TYSTIO_TEST_POSTGRES_DSN"
 LIVE_DSN = os.environ.get(DSN_VARIABLE, "")
 META = EffectMeta((OperationKind.TOOL_CALL, "crm", "update"), "a" * 64, RecoveryMode.NONE)
 S = EffectState
@@ -28,7 +28,7 @@ pytestmark = pytest.mark.skipif(not LIVE_DSN, reason=f"{DSN_VARIABLE} is not set
 
 @pytest.fixture
 def dsn() -> Iterator[str]:
-    schema = f"motif_{uuid.uuid4().hex[:12]}"
+    schema = f"tystio_{uuid.uuid4().hex[:12]}"
     with psycopg.connect(LIVE_DSN, autocommit=True) as admin:
         admin.execute(f"CREATE SCHEMA {schema}")
     scoped = psycopg.conninfo.make_conninfo(LIVE_DSN, options=f"-csearch_path={schema}")

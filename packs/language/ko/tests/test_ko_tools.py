@@ -3,10 +3,10 @@ from typing import Any
 
 import pytest
 
-from motif.agent import App
-from motif.agent.app.pack import find_packs, load_pack
-from motif.agent.sdk import Context
-from motif.packs.ko import _tools, pack
+from tystio.agent import App
+from tystio.agent.app.pack import find_packs, load_pack
+from tystio.agent.sdk import Context
+from tystio.packs.ko import _tools, pack
 
 TOOLS = {
     "ko.number.parse",
@@ -31,7 +31,7 @@ def test_the_pack_declares_its_metadata_and_canonical_tools() -> None:
 
 def test_the_installed_entry_point_finds_this_pack() -> None:
     [found] = [item for item in find_packs() if item.name == "ko"]
-    assert found.target == "motif.packs.ko:pack"
+    assert found.target == "tystio.packs.ko:pack"
     assert load_pack(found) is pack
 
 

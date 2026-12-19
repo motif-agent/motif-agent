@@ -3,16 +3,16 @@ from typing import Any
 import pytest
 
 from block_fakes import FakeCalls, codes, plain, plain_asked, running, scripted, verified
-from motif.agent.blocks.generate import (
+from tystio.agent.blocks.generate import (
     GROUNDING_PROMPT,
     CitationVerifier,
     GenerationInvalid,
     GroundingVerifier,
     generate,
 )
-from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import MODEL_ACTION, ReleaseDecision, Verdict, agent
+from tystio.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import MODEL_ACTION, ReleaseDecision, Verdict, agent
 
 DOCUMENTS = {
     "d1": "The quarterly revenue grew by 12 percent in Seoul.",

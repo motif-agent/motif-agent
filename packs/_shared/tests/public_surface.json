@@ -1,5 +1,5 @@
 {
- "motif.packs.antimoneylaundering": {
+ "tystio.packs.antimoneylaundering": {
   "CurrencyVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -18,7 +18,7 @@
   "suspicious": "module",
   "verifiers": "module"
  },
- "motif.packs.antimoneylaundering.currency": {
+ "tystio.packs.antimoneylaundering.currency": {
   "CashTransaction": [
    "customer:positional_or_keyword",
    "day:positional_or_keyword",
@@ -56,7 +56,7 @@
    "transactions:positional_or_keyword"
   ]
  },
- "motif.packs.antimoneylaundering.diligence": {
+ "tystio.packs.antimoneylaundering.diligence": {
   "Diligence": [
    "kind:positional_or_keyword",
    "on:positional_or_keyword",
@@ -73,11 +73,11 @@
    "amount:keyword_only="
   ]
  },
- "motif.packs.antimoneylaundering.glossary": {
+ "tystio.packs.antimoneylaundering.glossary": {
   "AVOID": "mappingproxy",
   "TERMS": "mappingproxy"
  },
- "motif.packs.antimoneylaundering.suspicious": {
+ "tystio.packs.antimoneylaundering.suspicious": {
   "GROUNDS": "tuple",
   "Suspicion": [
    "on:positional_or_keyword",
@@ -92,7 +92,7 @@
    "on:positional_or_keyword"
   ]
  },
- "motif.packs.antimoneylaundering.verifiers": {
+ "tystio.packs.antimoneylaundering.verifiers": {
   "CurrencyVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -101,7 +101,7 @@
    ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ]
  },
- "motif.packs.business": {
+ "tystio.packs.business": {
   "KeyTransport": [
    "key:positional_or_keyword=",
    "upstream:keyword_only=",
@@ -121,7 +121,7 @@
   "status": "module",
   "transport": "module"
  },
- "motif.packs.business.authenticity": {
+ "tystio.packs.business.authenticity": {
   "Authenticity": [
    "number:positional_or_keyword",
    "valid:positional_or_keyword",
@@ -151,7 +151,7 @@
    "payload:positional_or_keyword"
   ]
  },
- "motif.packs.business.number": {
+ "tystio.packs.business.number": {
   "normalize": [
    "value:positional_or_keyword"
   ],
@@ -159,7 +159,7 @@
    "value:positional_or_keyword"
   ]
  },
- "motif.packs.business.response": {
+ "tystio.packs.business.response": {
   "OK": "str",
   "ResponseError": [
    "status:positional_or_keyword",
@@ -169,7 +169,7 @@
    "payload:positional_or_keyword"
   ]
  },
- "motif.packs.business.status": {
+ "tystio.packs.business.status": {
   "MAX_NUMBERS": "int",
   "PATH": "str",
   "STATES": "frozenset",
@@ -202,7 +202,7 @@
    "payload:positional_or_keyword"
   ]
  },
- "motif.packs.business.transport": {
+ "tystio.packs.business.transport": {
   "ENVIRONMENT": "str",
   "KEY_PARAMETER": "str",
   "KeyTransport": [
@@ -214,7 +214,7 @@
   "ORIGIN": "str",
   "PROVIDER": "str"
  },
- "motif.packs.cn": {
+ "tystio.packs.cn": {
   "identifier": "module",
   "pack": [
    "group:locale",
@@ -233,11 +233,11 @@
    "setting:pii.patterns"
   ]
  },
- "motif.packs.cn.glossary": {
+ "tystio.packs.cn.glossary": {
   "AVOID": "mappingproxy",
   "TERMS": "mappingproxy"
  },
- "motif.packs.cn.identifier": {
+ "tystio.packs.cn.identifier": {
   "Identifier": [
    "kind:positional_or_keyword",
    "value:positional_or_keyword",
@@ -259,11 +259,11 @@
    "kind:positional_or_keyword"
   ]
  },
- "motif.packs.cn.patterns": {
+ "tystio.packs.cn.patterns": {
   "CHINESE_PATTERNS": "mappingproxy",
   "PATTERNS": "mappingproxy"
  },
- "motif.packs.cn.phone": {
+ "tystio.packs.cn.phone": {
   "Kind": "GenericAlias",
   "Phone": [
    "kind:positional_or_keyword",
@@ -282,12 +282,12 @@
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.cn.postal": {
+ "tystio.packs.cn.postal": {
   "validate": [
    "value:positional_or_keyword"
   ]
  },
- "motif.packs.dart": {
+ "tystio.packs.dart": {
   "KeyTransport": [
    "key:positional_or_keyword=",
    "upstream:keyword_only=",
@@ -308,17 +308,17 @@
   "statement": "module",
   "transport": "module"
  },
- "motif.packs.dart.amount": {
+ "tystio.packs.dart.amount": {
   "parse": [
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.dart.corporation": {
+ "tystio.packs.dart.corporation": {
   "validate": [
    "code:positional_or_keyword"
   ]
  },
- "motif.packs.dart.filing": {
+ "tystio.packs.dart.filing": {
   "Filing": [
    "corp_code:positional_or_keyword",
    "corp_name:positional_or_keyword",
@@ -363,7 +363,7 @@
    "payload:positional_or_keyword"
   ]
  },
- "motif.packs.dart.response": {
+ "tystio.packs.dart.response": {
   "NO_DATA": "str",
   "OK": "str",
   "ResponseError": [
@@ -375,7 +375,7 @@
    "payload:positional_or_keyword"
   ]
  },
- "motif.packs.dart.statement": {
+ "tystio.packs.dart.statement": {
   "Account": [
    "receipt_number:positional_or_keyword",
    "year:positional_or_keyword",
@@ -417,7 +417,7 @@
    "division:keyword_only="
   ]
  },
- "motif.packs.dart.transport": {
+ "tystio.packs.dart.transport": {
   "ENVIRONMENT": "str",
   "KEY_PARAMETER": "str",
   "KeyTransport": [
@@ -429,7 +429,7 @@
   "ORIGIN": "str",
   "PROVIDER": "str"
  },
- "motif.packs.docx": {
+ "tystio.packs.docx": {
   "DocxParser": [
    "name:positional_or_keyword=",
    ".action:str",
@@ -455,7 +455,7 @@
   "table": "module",
   "text": "module"
  },
- "motif.packs.docx.body": {
+ "tystio.packs.docx.body": {
   "Block": "TypeAliasType",
   "ListItem": [
    "level:positional_or_keyword",
@@ -471,7 +471,7 @@
    "data:positional_or_keyword"
   ]
  },
- "motif.packs.docx.parser": {
+ "tystio.packs.docx.parser": {
   "DocxParser": [
    "name:positional_or_keyword=",
    ".action:str",
@@ -489,18 +489,18 @@
   ],
   "MEDIA_TYPES": "frozenset"
  },
- "motif.packs.docx.table": {
+ "tystio.packs.docx.table": {
   "Table": "TypeAliasType",
   "extract": [
    "data:positional_or_keyword"
   ]
  },
- "motif.packs.docx.text": {
+ "tystio.packs.docx.text": {
   "extract": [
    "data:positional_or_keyword"
   ]
  },
- "motif.packs.ecos": {
+ "tystio.packs.ecos": {
   "KeyTransport": [
    "key:positional_or_keyword=",
    "upstream:keyword_only=",
@@ -523,7 +523,7 @@
   "table": "module",
   "transport": "module"
  },
- "motif.packs.ecos.indicator": {
+ "tystio.packs.ecos.indicator": {
   "Indicator": [
    "group:positional_or_keyword",
    "name:positional_or_keyword",
@@ -548,7 +548,7 @@
    "payload:positional_or_keyword"
   ]
  },
- "motif.packs.ecos.item": {
+ "tystio.packs.ecos.item": {
   "Item": [
    "table:positional_or_keyword",
    "code:positional_or_keyword",
@@ -584,7 +584,7 @@
    "payload:positional_or_keyword"
   ]
  },
- "motif.packs.ecos.response": {
+ "tystio.packs.ecos.response": {
   "NO_DATA": "str",
   "ResponseError": [
    "status:positional_or_keyword",
@@ -596,7 +596,7 @@
    "service:positional_or_keyword"
   ]
  },
- "motif.packs.ecos.series": {
+ "tystio.packs.ecos.series": {
   "Cycle": "GenericAlias",
   "Label": [
    "code:positional_or_keyword",
@@ -643,7 +643,7 @@
    "payload:positional_or_keyword"
   ]
  },
- "motif.packs.ecos.table": {
+ "tystio.packs.ecos.table": {
   "SERVICE": "str",
   "Table": [
    "code:positional_or_keyword",
@@ -675,7 +675,7 @@
    "payload:positional_or_keyword"
   ]
  },
- "motif.packs.ecos.transport": {
+ "tystio.packs.ecos.transport": {
   "ENVIRONMENT": "str",
   "KeyTransport": [
    "key:positional_or_keyword=",
@@ -686,7 +686,7 @@
   "ORIGIN": "str",
   "PROVIDER": "str"
  },
- "motif.packs.en": {
+ "tystio.packs.en": {
   "date": "module",
   "number": "module",
   "pack": [
@@ -702,13 +702,13 @@
   ],
   "quantity": "module"
  },
- "motif.packs.en.date": {
+ "tystio.packs.en.date": {
   "resolve": [
    "expression:positional_or_keyword",
    "today:positional_or_keyword"
   ]
  },
- "motif.packs.en.number": {
+ "tystio.packs.en.number": {
   "extract": [
    "text:positional_or_keyword"
   ],
@@ -716,17 +716,17 @@
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.en.period": {
+ "tystio.packs.en.period": {
   "parse": [
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.en.quantity": {
+ "tystio.packs.en.quantity": {
   "parse": [
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.finance": {
+ "tystio.packs.finance": {
   "loan": "module",
   "pack": [
    "group:domain",
@@ -738,11 +738,11 @@
   ],
   "valuation": "module"
  },
- "motif.packs.finance.glossary": {
+ "tystio.packs.finance.glossary": {
   "AVOID": "mappingproxy",
   "TERMS": "mappingproxy"
  },
- "motif.packs.finance.loan": {
+ "tystio.packs.finance.loan": {
   "InterestVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -762,7 +762,7 @@
   "schedule": "module",
   "verifiers": "module"
  },
- "motif.packs.finance.loan.interest": {
+ "tystio.packs.finance.loan.interest": {
   "CONVENTIONS": "tuple",
   "Convention": "GenericAlias",
   "Interest": [
@@ -785,7 +785,7 @@
    "places:keyword_only="
   ]
  },
- "motif.packs.finance.loan.repayment": {
+ "tystio.packs.finance.loan.repayment": {
   "Repayment": [
    "method:positional_or_keyword",
    "principal:positional_or_keyword",
@@ -804,7 +804,7 @@
    "places:keyword_only="
   ]
  },
- "motif.packs.finance.loan.schedule": {
+ "tystio.packs.finance.loan.schedule": {
   "Installment": [
    "period:positional_or_keyword",
    "payment:positional_or_keyword",
@@ -832,7 +832,7 @@
    "places:keyword_only="
   ]
  },
- "motif.packs.finance.loan.verifiers": {
+ "tystio.packs.finance.loan.verifiers": {
   "InterestVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -848,25 +848,25 @@
    ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ]
  },
- "motif.packs.finance.valuation": {
+ "tystio.packs.finance.valuation": {
   "irr": "module",
   "npv": "module"
  },
- "motif.packs.finance.valuation.irr": {
+ "tystio.packs.finance.valuation.irr": {
   "DEFAULT_PLACES": "int",
   "calculate": [
    "flows:positional_or_keyword",
    "places:keyword_only="
   ]
  },
- "motif.packs.finance.valuation.npv": {
+ "tystio.packs.finance.valuation.npv": {
   "calculate": [
    "rate:positional_or_keyword",
    "flows:positional_or_keyword",
    "places:keyword_only="
   ]
  },
- "motif.packs.hwpx": {
+ "tystio.packs.hwpx": {
   "HwpxParser": [
    "name:positional_or_keyword=",
    ".action:str",
@@ -890,7 +890,7 @@
   "table": "module",
   "text": "module"
  },
- "motif.packs.hwpx.parser": {
+ "tystio.packs.hwpx.parser": {
   "HwpxParser": [
    "name:positional_or_keyword=",
    ".action:str",
@@ -908,18 +908,18 @@
   ],
   "MEDIA_TYPES": "frozenset"
  },
- "motif.packs.hwpx.table": {
+ "tystio.packs.hwpx.table": {
   "Table": "TypeAliasType",
   "extract": [
    "data:positional_or_keyword"
   ]
  },
- "motif.packs.hwpx.text": {
+ "tystio.packs.hwpx.text": {
   "extract": [
    "data:positional_or_keyword"
   ]
  },
- "motif.packs.iso20022": {
+ "tystio.packs.iso20022": {
   "TotalsVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -944,40 +944,40 @@
   "totals": "module",
   "verifiers": "module"
  },
- "motif.packs.iso20022.amount": {
+ "tystio.packs.iso20022.amount": {
   "validate": [
    "value:positional_or_keyword",
    "currency:positional_or_keyword"
   ]
  },
- "motif.packs.iso20022.currency": {
+ "tystio.packs.iso20022.currency": {
   "MINOR_UNITS": "mappingproxy",
   "validate": [
    "code:positional_or_keyword"
   ]
  },
- "motif.packs.iso20022.identifier": {
+ "tystio.packs.iso20022.identifier": {
   "bic": "module",
   "iban": "module",
   "lei": "module"
  },
- "motif.packs.iso20022.identifier.bic": {
+ "tystio.packs.iso20022.identifier.bic": {
   "validate": [
    "value:positional_or_keyword"
   ]
  },
- "motif.packs.iso20022.identifier.iban": {
+ "tystio.packs.iso20022.identifier.iban": {
   "LENGTHS": "mappingproxy",
   "validate": [
    "value:positional_or_keyword"
   ]
  },
- "motif.packs.iso20022.identifier.lei": {
+ "tystio.packs.iso20022.identifier.lei": {
   "validate": [
    "value:positional_or_keyword"
   ]
  },
- "motif.packs.iso20022.message": {
+ "tystio.packs.iso20022.message": {
   "Kind": [
    "values:var_positional",
    ".INITIATION:member",
@@ -997,7 +997,7 @@
   "status": "module",
   "transfer": "module"
  },
- "motif.packs.iso20022.message.initiation": {
+ "tystio.packs.iso20022.message.initiation": {
   "CreditTransfer": [
    "end_to_end:positional_or_keyword",
    "amount:positional_or_keyword",
@@ -1048,7 +1048,7 @@
    "data:positional_or_keyword"
   ]
  },
- "motif.packs.iso20022.message.kind": {
+ "tystio.packs.iso20022.message.kind": {
   "Kind": [
    "values:var_positional",
    ".INITIATION:member",
@@ -1067,7 +1067,7 @@
    "data:positional_or_keyword"
   ]
  },
- "motif.packs.iso20022.message.party": {
+ "tystio.packs.iso20022.message.party": {
   "Account": [
    "iban:positional_or_keyword=",
    "other:positional_or_keyword=",
@@ -1109,7 +1109,7 @@
    ".unstructured:tuple"
   ]
  },
- "motif.packs.iso20022.message.statement": {
+ "tystio.packs.iso20022.message.statement": {
   "AccountStatement": [
    "statement_id:positional_or_keyword",
    "account:positional_or_keyword",
@@ -1182,7 +1182,7 @@
    "data:positional_or_keyword"
   ]
  },
- "motif.packs.iso20022.message.status": {
+ "tystio.packs.iso20022.message.status": {
   "PaymentStatus": [
    "payment_id:positional_or_keyword",
    "status:positional_or_keyword=",
@@ -1233,7 +1233,7 @@
    "data:positional_or_keyword"
   ]
  },
- "motif.packs.iso20022.message.transfer": {
+ "tystio.packs.iso20022.message.transfer": {
   "CustomerTransfer": [
    "end_to_end:positional_or_keyword",
    "amount:positional_or_keyword",
@@ -1282,7 +1282,7 @@
    "data:positional_or_keyword"
   ]
  },
- "motif.packs.iso20022.totals": {
+ "tystio.packs.iso20022.totals": {
   "Discrepancy": [
    "code:positional_or_keyword",
    "target:positional_or_keyword",
@@ -1294,7 +1294,7 @@
    "message:positional_or_keyword"
   ]
  },
- "motif.packs.iso20022.verifiers": {
+ "tystio.packs.iso20022.verifiers": {
   "TotalsVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -1303,7 +1303,7 @@
    ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ]
  },
- "motif.packs.ja": {
+ "tystio.packs.ja": {
   "date": "module",
   "number": "module",
   "pack": [
@@ -1321,13 +1321,13 @@
   "quantity": "module",
   "text": "module"
  },
- "motif.packs.ja.date": {
+ "tystio.packs.ja.date": {
   "resolve": [
    "expression:positional_or_keyword",
    "today:positional_or_keyword"
   ]
  },
- "motif.packs.ja.number": {
+ "tystio.packs.ja.number": {
   "extract": [
    "text:positional_or_keyword"
   ],
@@ -1335,23 +1335,23 @@
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.ja.period": {
+ "tystio.packs.ja.period": {
   "parse": [
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.ja.quantity": {
+ "tystio.packs.ja.quantity": {
   "parse": [
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.ja.text": {
+ "tystio.packs.ja.text": {
   "STEPS": "tuple",
   "normalize": [
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.jp": {
+ "tystio.packs.jp": {
   "identifier": "module",
   "pack": [
    "group:locale",
@@ -1371,11 +1371,11 @@
    "setting:pii.patterns"
   ]
  },
- "motif.packs.jp.glossary": {
+ "tystio.packs.jp.glossary": {
   "AVOID": "mappingproxy",
   "TERMS": "mappingproxy"
  },
- "motif.packs.jp.identifier": {
+ "tystio.packs.jp.identifier": {
   "Identifier": [
    "kind:positional_or_keyword",
    "value:positional_or_keyword",
@@ -1397,11 +1397,11 @@
    "kind:positional_or_keyword"
   ]
  },
- "motif.packs.jp.patterns": {
+ "tystio.packs.jp.patterns": {
   "JAPANESE_PATTERNS": "mappingproxy",
   "PATTERNS": "mappingproxy"
  },
- "motif.packs.jp.phone": {
+ "tystio.packs.jp.phone": {
   "Kind": "GenericAlias",
   "Phone": [
    "kind:positional_or_keyword",
@@ -1418,7 +1418,7 @@
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.jp.postal": {
+ "tystio.packs.jp.postal": {
   "PostalCode": [
    "value:positional_or_keyword",
    "start:positional_or_keyword",
@@ -1431,7 +1431,7 @@
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.ko": {
+ "tystio.packs.ko": {
   "date": "module",
   "hangul": "module",
   "number": "module",
@@ -1452,13 +1452,13 @@
   "quantity": "module",
   "text": "module"
  },
- "motif.packs.ko.date": {
+ "tystio.packs.ko.date": {
   "resolve": [
    "expression:positional_or_keyword",
    "today:positional_or_keyword"
   ]
  },
- "motif.packs.ko.hangul": {
+ "tystio.packs.ko.hangul": {
   "compose": [
    "text:positional_or_keyword"
   ],
@@ -1467,7 +1467,7 @@
    "initials:keyword_only="
   ]
  },
- "motif.packs.ko.number": {
+ "tystio.packs.ko.number": {
   "extract": [
    "text:positional_or_keyword"
   ],
@@ -1475,23 +1475,23 @@
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.ko.period": {
+ "tystio.packs.ko.period": {
   "parse": [
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.ko.quantity": {
+ "tystio.packs.ko.quantity": {
   "parse": [
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.ko.text": {
+ "tystio.packs.ko.text": {
   "STEPS": "tuple",
   "normalize": [
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.kosis": {
+ "tystio.packs.kosis": {
   "KeyTransport": [
    "key:positional_or_keyword=",
    "upstream:keyword_only=",
@@ -1510,7 +1510,7 @@
   "table": "module",
   "transport": "module"
  },
- "motif.packs.kosis.data": {
+ "tystio.packs.kosis.data": {
   "CYCLES": "frozenset",
   "Classification": [
    "code:positional_or_keyword",
@@ -1558,7 +1558,7 @@
    "payload:positional_or_keyword"
   ]
  },
- "motif.packs.kosis.response": {
+ "tystio.packs.kosis.response": {
   "NO_DATA": "str",
   "ResponseError": [
    "status:positional_or_keyword",
@@ -1569,7 +1569,7 @@
    "payload:positional_or_keyword"
   ]
  },
- "motif.packs.kosis.table": {
+ "tystio.packs.kosis.table": {
   "ORDERS": "frozenset",
   "Order": "GenericAlias",
   "PATH": "str",
@@ -1602,7 +1602,7 @@
    "payload:positional_or_keyword"
   ]
  },
- "motif.packs.kosis.transport": {
+ "tystio.packs.kosis.transport": {
   "ENVIRONMENT": "str",
   "KEY_PARAMETER": "str",
   "KeyTransport": [
@@ -1614,7 +1614,7 @@
   "ORIGIN": "str",
   "PROVIDER": "str"
  },
- "motif.packs.kr": {
+ "tystio.packs.kr": {
   "identifier": "module",
   "pack": [
    "group:locale",
@@ -1629,11 +1629,11 @@
    "setting:pii.patterns"
   ]
  },
- "motif.packs.kr.glossary": {
+ "tystio.packs.kr.glossary": {
   "AVOID": "mappingproxy",
   "TERMS": "mappingproxy"
  },
- "motif.packs.kr.identifier": {
+ "tystio.packs.kr.identifier": {
   "Identifier": [
    "kind:positional_or_keyword",
    "value:positional_or_keyword",
@@ -1651,11 +1651,11 @@
    "kind:positional_or_keyword"
   ]
  },
- "motif.packs.kr.patterns": {
+ "tystio.packs.kr.patterns": {
   "KOREAN_PATTERNS": "mappingproxy",
   "PATTERNS": "mappingproxy"
  },
- "motif.packs.kr.phone": {
+ "tystio.packs.kr.phone": {
   "normalize": [
    "text:positional_or_keyword"
   ],
@@ -1663,7 +1663,7 @@
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.pdf": {
+ "tystio.packs.pdf": {
   "PdfParser": [
    "name:positional_or_keyword=",
    "password:keyword_only=",
@@ -1695,7 +1695,7 @@
   ],
   "text": "module"
  },
- "motif.packs.pdf.form": {
+ "tystio.packs.pdf.form": {
   "FieldKind": [
    "values:var_positional",
    ".CHECKBOX:member",
@@ -1715,7 +1715,7 @@
    "password:keyword_only="
   ]
  },
- "motif.packs.pdf.metadata": {
+ "tystio.packs.pdf.metadata": {
   "Metadata": [
    "title:positional_or_keyword",
    "author:positional_or_keyword",
@@ -1733,7 +1733,7 @@
    "password:keyword_only="
   ]
  },
- "motif.packs.pdf.outline": {
+ "tystio.packs.pdf.outline": {
   "Bookmark": [
    "title:positional_or_keyword",
    "level:positional_or_keyword",
@@ -1744,7 +1744,7 @@
    "password:keyword_only="
   ]
  },
- "motif.packs.pdf.parser": {
+ "tystio.packs.pdf.parser": {
   "MEDIA_TYPES": "frozenset",
   "PdfParser": [
    "name:positional_or_keyword=",
@@ -1766,7 +1766,7 @@
    ".route:property"
   ]
  },
- "motif.packs.pdf.text": {
+ "tystio.packs.pdf.text": {
   "PageText": [
    "number:positional_or_keyword",
    "text:positional_or_keyword"
@@ -1779,7 +1779,7 @@
    "password:keyword_only="
   ]
  },
- "motif.packs.pptx": {
+ "tystio.packs.pptx": {
   "PptxParser": [
    "name:positional_or_keyword=",
    "notes:keyword_only=",
@@ -1807,7 +1807,7 @@
   "table": "module",
   "text": "module"
  },
- "motif.packs.pptx.parser": {
+ "tystio.packs.pptx.parser": {
   "MEDIA_TYPES": "frozenset",
   "PptxParser": [
    "name:positional_or_keyword=",
@@ -1827,7 +1827,7 @@
    ".route:property"
   ]
  },
- "motif.packs.pptx.slide": {
+ "tystio.packs.pptx.slide": {
   "Content": "TypeAliasType",
   "Slide": [
    "number:positional_or_keyword",
@@ -1842,19 +1842,19 @@
    "notes:keyword_only="
   ]
  },
- "motif.packs.pptx.table": {
+ "tystio.packs.pptx.table": {
   "Table": "TypeAliasType",
   "extract": [
    "data:positional_or_keyword"
   ]
  },
- "motif.packs.pptx.text": {
+ "tystio.packs.pptx.text": {
   "extract": [
    "data:positional_or_keyword",
    "notes:keyword_only="
   ]
  },
- "motif.packs.privacy": {
+ "tystio.packs.privacy": {
   "RetentionVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -1869,11 +1869,11 @@
   "retention": "module",
   "verifiers": "module"
  },
- "motif.packs.privacy.glossary": {
+ "tystio.packs.privacy.glossary": {
   "AVOID": "mappingproxy",
   "TERMS": "mappingproxy"
  },
- "motif.packs.privacy.retention": {
+ "tystio.packs.privacy.retention": {
   "CATEGORIES": "tuple",
   "Obligation": [
    "values:var_positional",
@@ -1897,7 +1897,7 @@
    "purpose_ended:keyword_only="
   ]
  },
- "motif.packs.privacy.verifiers": {
+ "tystio.packs.privacy.verifiers": {
   "RetentionVerifier": [
    "dimension_id:positional_or_keyword",
    "field:keyword_only=",
@@ -1906,7 +1906,7 @@
    ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ]
  },
- "motif.packs.us": {
+ "tystio.packs.us": {
   "identifier": "module",
   "pack": [
    "group:locale",
@@ -1927,11 +1927,11 @@
   ],
   "routing": "module"
  },
- "motif.packs.us.glossary": {
+ "tystio.packs.us.glossary": {
   "AVOID": "mappingproxy",
   "TERMS": "mappingproxy"
  },
- "motif.packs.us.identifier": {
+ "tystio.packs.us.identifier": {
   "Identifier": [
    "kind:positional_or_keyword",
    "value:positional_or_keyword",
@@ -1953,11 +1953,11 @@
    "kind:positional_or_keyword"
   ]
  },
- "motif.packs.us.patterns": {
+ "tystio.packs.us.patterns": {
   "PATTERNS": "mappingproxy",
   "US_PATTERNS": "mappingproxy"
  },
- "motif.packs.us.phone": {
+ "tystio.packs.us.phone": {
   "Phone": [
    "area:positional_or_keyword",
    "exchange:positional_or_keyword",
@@ -1975,17 +1975,17 @@
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.us.postal": {
+ "tystio.packs.us.postal": {
   "validate": [
    "value:positional_or_keyword"
   ]
  },
- "motif.packs.us.routing": {
+ "tystio.packs.us.routing": {
   "validate": [
    "value:positional_or_keyword"
   ]
  },
- "motif.packs.xlsx": {
+ "tystio.packs.xlsx": {
   "XlsxParser": [
    "name:positional_or_keyword=",
    ".action:str",
@@ -2009,7 +2009,7 @@
   "sheet": "module",
   "table": "module"
  },
- "motif.packs.xlsx.parser": {
+ "tystio.packs.xlsx.parser": {
   "MEDIA_TYPES": "frozenset",
   "XlsxParser": [
    "name:positional_or_keyword=",
@@ -2027,7 +2027,7 @@
    ".route:property"
   ]
  },
- "motif.packs.xlsx.sheet": {
+ "tystio.packs.xlsx.sheet": {
   "Cell": [
    "reference:positional_or_keyword",
    "row:positional_or_keyword",
@@ -2051,7 +2051,7 @@
    "formulas:keyword_only="
   ]
  },
- "motif.packs.xlsx.table": {
+ "tystio.packs.xlsx.table": {
   "Row": "TypeAliasType",
   "Table": [
    "sheet:positional_or_keyword",
@@ -2063,7 +2063,7 @@
    "name:keyword_only="
   ]
  },
- "motif.packs.zh": {
+ "tystio.packs.zh": {
   "date": "module",
   "number": "module",
   "pack": [
@@ -2079,13 +2079,13 @@
   ],
   "quantity": "module"
  },
- "motif.packs.zh.date": {
+ "tystio.packs.zh.date": {
   "resolve": [
    "expression:positional_or_keyword",
    "today:positional_or_keyword"
   ]
  },
- "motif.packs.zh.number": {
+ "tystio.packs.zh.number": {
   "extract": [
    "text:positional_or_keyword"
   ],
@@ -2093,12 +2093,12 @@
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.zh.period": {
+ "tystio.packs.zh.period": {
   "parse": [
    "text:positional_or_keyword"
   ]
  },
- "motif.packs.zh.quantity": {
+ "tystio.packs.zh.quantity": {
   "parse": [
    "text:positional_or_keyword"
   ]

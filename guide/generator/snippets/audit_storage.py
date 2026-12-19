@@ -2,10 +2,10 @@ import asyncio
 import tempfile
 from pathlib import Path
 
-from motif.agent.app import App, JsonlAuditSink
-from motif.agent.ext.audit.outbox import OutboxAuditSink, OutboxShipper
-from motif.agent.ext.audit.sqlite import SqliteAuditSink
-from motif.agent.sdk import AuditSink, Context, ReleaseResult
+from tystio.agent.app import App, JsonlAuditSink
+from tystio.agent.ext.audit.outbox import OutboxAuditSink, OutboxShipper
+from tystio.agent.ext.audit.sqlite import SqliteAuditSink
+from tystio.agent.sdk import AuditSink, Context, ReleaseResult
 
 
 async def answer_once(sink: AuditSink, run_id: str) -> None:

@@ -3,10 +3,10 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.contracts import Money
-from motif.packs.iso20022 import totals
-from motif.packs.iso20022.message import transfer
-from motif.packs.iso20022.message.party import Account, Agent, Party, Remittance
+from tystio.agent.contracts import Money
+from tystio.packs.iso20022 import totals
+from tystio.packs.iso20022.message import transfer
+from tystio.packs.iso20022.message.party import Account, Agent, Party, Remittance
 
 INTERBANK = """<?xml version="1.0" encoding="UTF-8"?>
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:pacs.008.001.08">

@@ -6,13 +6,13 @@ from google.oauth2.credentials import Credentials
 from openai import AsyncAzureOpenAI, AsyncOpenAI
 
 from app_support import Recorded
-from motif.agent import App
-from motif.agent.bridge import http
-from motif.agent.bridge.contract import RequestRefused
-from motif.agent.bridge.gemini import gemini_client
-from motif.agent.bridge.transport import CredentialTransport
-from motif.agent.ext.redaction import WITHHELD, withheld
-from motif.agent.sdk import Context
+from tystio.agent import App
+from tystio.agent.bridge import http
+from tystio.agent.bridge.contract import RequestRefused
+from tystio.agent.bridge.gemini import gemini_client
+from tystio.agent.bridge.transport import CredentialTransport
+from tystio.agent.ext.redaction import WITHHELD, withheld
+from tystio.agent.sdk import Context
 
 AZURE = "https://example-resource.openai.azure.com"
 API_VERSION = "2024-10-21"

@@ -4,9 +4,9 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs.iso20022 import amount, currency
-from motif.packs.iso20022.identifier import bic, iban, lei
-from motif.packs.iso20022.message import initiation, kind, statement, status, transfer
+from tystio.packs.iso20022 import amount, currency
+from tystio.packs.iso20022.identifier import bic, iban, lei
+from tystio.packs.iso20022.message import initiation, kind, statement, status, transfer
 
 FUZZ = settings(max_examples=150, derandomize=True, database=None, deadline=None)
 NAMESPACE = "urn:iso:std:iso:20022:tech:xsd:"

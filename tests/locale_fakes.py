@@ -4,8 +4,8 @@ import unicodedata
 from datetime import date, timedelta
 from types import MappingProxyType
 
-from motif.agent.blocks.normalize import STEPS, NormalizeStep
-from motif.agent.blocks.pii import DEFAULT_PATTERNS, Patterns
+from tystio.agent.blocks.normalize import STEPS, NormalizeStep
+from tystio.agent.blocks.pii import DEFAULT_PATTERNS, Patterns
 
 DAY_WORDS = MappingProxyType({"오늘": 0, "내일": 1, "모레": 2})
 NEXT_MONDAY = "다음 주 월요일"

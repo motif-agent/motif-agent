@@ -1,4 +1,4 @@
-<p class="lead">You do not need every part of Motif to start. Each level below works on its own, adds one kind of protection, and needs only the concepts listed for it. Stop at the level that covers your risk.</p>
+<p class="lead">You do not need every part of Tystio to start. Each level below works on its own, adds one kind of protection, and needs only the concepts listed for it. Stop at the level that covers your risk.</p>
 
 <h2 id="levels">Adoption levels</h2>
 %%DIAGRAM:architecture%%
@@ -7,40 +7,40 @@
 <tr><th scope="row">2. Run agents</th><td>Model and tool calls go through the runtime and are limited to the routes each agent declares.</td><td><code>App</code>, <code>Context</code>, routes, <code>calls=</code></td><td><a href="#getting-started">Run your first agent</a>, <a href="https://github.com/motif-agent/motif-agent/blob/main/examples/04_controlled_tool_execution.py"><code>04_controlled_tool_execution.py</code></a></td></tr>
 <tr><th scope="row">3. Apply policy</th><td>A signed policy and per-tenant grants decide every call and release, for the authenticated requester.</td><td>Policy layers, bundles, principals</td><td><a href="#policy">Policy, permissions and principals</a></td></tr>
 <tr><th scope="row">4. Operate and recover</th><td>Every decision is audited, every tool effect is journaled, and an uncertain effect is never repeated by accident.</td><td>Audit sinks, effect keys, journal states</td><td><a href="#effects">Record and recover tool effects</a>, <a href="https://github.com/motif-agent/motif-agent/blob/main/examples/05_uncertain_payment.py"><code>05_uncertain_payment.py</code></a></td></tr>
-<tr><th scope="row">5. Extend</th><td>Your own checks, rules, storage and packs.</td><td>Extension protocols</td><td><a href="#extensions">Extend Motif</a></td></tr>
+<tr><th scope="row">5. Extend</th><td>Your own checks, rules, storage and packs.</td><td>Extension protocols</td><td><a href="#extensions">Extend Tystio</a></td></tr>
 </tbody></table>
 
 <h2 id="level-1">Level 1: check output from existing code</h2>
-<p>Put an <code>OutputGate</code> between the code that produces an answer and the code that sends it. Nothing else in the application changes, and no model call goes through Motif. <a href="#integration/output">Check a result from existing code</a> walks through it.</p>
+<p>Put an <code>OutputGate</code> between the code that produces an answer and the code that sends it. Nothing else in the application changes, and no model call goes through Tystio. <a href="#integration/output">Check a result from existing code</a> walks through it.</p>
 <p>What is protected: only delivery. The answer reaches the user only through the gate's decision. Calls the existing code makes are not mediated.</p>
 
-<h2 id="level-2">Level 2: run agents through Motif</h2>
-<p>Register models and tools on an <code>App</code> and call them through <code>ctx</code>. Each agent declares the routes it may use, and Motif refuses others before they run. Release decisions work as in level 1, inside the run.</p>
+<h2 id="level-2">Level 2: run agents through Tystio</h2>
+<p>Register models and tools on an <code>App</code> and call them through <code>ctx</code>. Each agent declares the routes it may use, and Tystio refuses others before they run. Release decisions work as in level 1, inside the run.</p>
 <p>What is protected: calls made through <code>ctx</code> or a configured bridge. A direct SDK call or arbitrary Python in the agent is not mediated. <a href="#integration/bridges">Reuse an SDK client or framework</a> connects an existing client so its calls are mediated too.</p>
 
 <h2 id="level-3">Level 3: apply a signed policy</h2>
 <p>Move from <code>App.development</code> to <code>App.secure</code>. Policy comes from a signed bundle, every run carries the authenticated principal, and grants are checked per tenant. <a href="#production">Configure a production runtime</a> builds this app end to end.</p>
 
 <h2 id="level-4">Level 4: audit and recover</h2>
-<p>Give tools stable effect keys with <code>key=</code> and a <code>key_scope</code> (<code>"global"</code> for one effect per key value across runs, <code>"run"</code> for one within a run), use a durable journal, and keep an audit sink. After a timeout, the journal tells you whether the effect may have happened, and Motif refuses to repeat it. <a href="#audit">Audit and trace executions</a> shows how to read a run back.</p>
+<p>Give tools stable effect keys with <code>key=</code> and a <code>key_scope</code> (<code>"global"</code> for one effect per key value across runs, <code>"run"</code> for one within a run), use a durable journal, and keep an audit sink. After a timeout, the journal tells you whether the effect may have happened, and Tystio refuses to repeat it. <a href="#audit">Audit and trace executions</a> shows how to read a run back.</p>
 
 <h2 id="level-5">Level 5: extend</h2>
-<p>Write a verifier for your domain, a rule for your organization, an audit sink for your log system, a journal for your database, or a pack others can install. <a href="#extensions">Extend Motif</a> lists the contracts.</p>
+<p>Write a verifier for your domain, a rule for your organization, an audit sink for your log system, a journal for your database, or a pack others can install. <a href="#extensions">Extend Tystio</a> lists the contracts.</p>
 
 <h2 id="verify-install">Check the installation</h2>
 <p>After <a href="#getting-started/install">installing</a>, these commands confirm the package and its entry points. None needs a network connection or an API key.</p>
-<pre class="code" data-language="bash" tabindex="0"><code>python -c &quot;from importlib.metadata import version; print(version(&#x27;motif-agent&#x27;))&quot;
-motif-agent pack list</code></pre>
+<pre class="code" data-language="bash" tabindex="0"><code>python -c &quot;from importlib.metadata import version; print(version(&#x27;tystio-agent&#x27;))&quot;
+tystio-agent pack list</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>0.4.0
-antimoneylaundering  motif.packs.antimoneylaundering:pack  (motif-agent)
-business  motif.packs.business:pack  (motif-agent)
+antimoneylaundering  tystio.packs.antimoneylaundering:pack  (tystio-agent)
+business  tystio.packs.business:pack  (tystio-agent)
 ...</code></pre>
 <p>Then run <a href="#getting-started/run"><code>first_agent.py</code></a>; it prints <code>refunds</code>. If something fails:</p>
 <table><thead><tr><th scope="col">Symptom</th><th scope="col">Cause and fix</th></tr></thead><tbody>
-<tr><th scope="row"><code>ERROR: ... requires a different Python</code></th><td>Motif needs Python 3.12 or later. Create the virtual environment with <code>python3.12</code> or newer.</td></tr>
-<tr><th scope="row"><code>motif-agent: command not found</code></th><td>The virtual environment is not active. Run <code>source .venv/bin/activate</code>, or call <code>python -m motif.agent.cli</code>.</td></tr>
-<tr><th scope="row"><code>SecurityConfigurationError: ... MOTIF_ENV=production does not allow the DEVELOPMENT posture</code></th><td>The shell has <code>MOTIF_ENV=production</code>, which refuses development apps. Unset it for local work.</td></tr>
-<tr><th scope="row"><code>needs motif-viewer, which is not installed</code></th><td>Commands with <code>--app</code> need the <code>viewer</code> extra. See <a href="#cli/commands">the command line</a>.</td></tr>
+<tr><th scope="row"><code>ERROR: ... requires a different Python</code></th><td>Tystio needs Python 3.12 or later. Create the virtual environment with <code>python3.12</code> or newer.</td></tr>
+<tr><th scope="row"><code>tystio-agent: command not found</code></th><td>The virtual environment is not active. Run <code>source .venv/bin/activate</code>, or call <code>python -m tystio.agent.cli</code>.</td></tr>
+<tr><th scope="row"><code>SecurityConfigurationError: ... TYSTIO_ENV=production does not allow the DEVELOPMENT posture</code></th><td>The shell has <code>TYSTIO_ENV=production</code>, which refuses development apps. Unset it for local work.</td></tr>
+<tr><th scope="row"><code>needs tystio-viewer, which is not installed</code></th><td>Commands with <code>--app</code> need the <code>viewer</code> extra. See <a href="#cli/commands">the command line</a>.</td></tr>
 </tbody></table>
 
 <h2 id="environments">Development and production</h2>
@@ -49,14 +49,14 @@ business  motif.packs.business:pack  (motif-agent)
 <tr><th scope="row">Policy</th><td>Static: each agent's <code>requires=</code> and <code>calls=</code>.</td><td>A signed bundle in a <code>PolicyHolder</code>.</td></tr>
 <tr><th scope="row">Principal</th><td>A local default principal.</td><td>Required on every run, from the authenticated request.</td></tr>
 <tr><th scope="row">Receipt keys</th><td>A development key published in the source code.</td><td>Your own signing keys.</td></tr>
-<tr><th scope="row">Audit</th><td><code>.motif/audit.jsonl</code>; a write failure is counted.</td><td>Required; a write failure withholds the result.</td></tr>
+<tr><th scope="row">Audit</th><td><code>.tystio/audit.jsonl</code>; a write failure is counted.</td><td>Required; a write failure withholds the result.</td></tr>
 <tr><th scope="row">Effect journal</th><td>In memory, lost on exit.</td><td>Required and durable: a file or PostgreSQL.</td></tr>
 <tr><th scope="row">Agent returns</th><td>Any value.</td><td>Only what <code>ctx.release</code> decided in the run (<code>require_released_returns</code>), or <code>None</code>.</td></tr>
 <tr><th scope="row">Report mode</th><td><code>mode="report"</code> releases verification shortfalls and records them.</td><td>Refused.</td></tr>
 <tr><th scope="row">Output</th><td>A banner on standard error and a run summary on standard output, including released values.</td><td>A summary with decisions and value types only.</td></tr>
-<tr><th scope="row">Under <code>MOTIF_ENV=production</code></th><td>Refused.</td><td>Allowed.</td></tr>
+<tr><th scope="row">Under <code>TYSTIO_ENV=production</code></th><td>Refused.</td><td>Allowed.</td></tr>
 </tbody></table>
-<p>Run <code>motif-agent check --posture secure --live</code> in your deployment pipeline to catch an app that was built the development way.</p>
+<p>Run <code>tystio-agent check --posture secure --live</code> in your deployment pipeline to catch an app that was built the development way.</p>
 
-<h2 id="remove">Remove Motif again</h2>
-<p>Each level can be taken out without rewriting the application. At level 1, call the existing code's answer directly instead of the gate. At level 2, agents are ordinary async functions that take a context: replace <code>ctx.model(...)</code> with the model function and <code>ctx.release(value)</code> with <code>value</code>. Audit logs and journals are JSON Lines or PostgreSQL rows that stay readable without Motif.</p>
+<h2 id="remove">Remove Tystio again</h2>
+<p>Each level can be taken out without rewriting the application. At level 1, call the existing code's answer directly instead of the gate. At level 2, agents are ordinary async functions that take a context: replace <code>ctx.model(...)</code> with the model function and <code>ctx.release(value)</code> with <code>value</code>. Audit logs and journals are JSON Lines or PostgreSQL rows that stay readable without Tystio.</p>

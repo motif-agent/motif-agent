@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from motif.packs.us import routing
+from tystio.packs.us import routing
 
 WEIGHTS = (3, 7, 1, 3, 7, 1, 3, 7)
 PREFIXES = {*range(1, 13), *range(21, 33), *range(61, 73), 80}

@@ -3,9 +3,9 @@ from datetime import date
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs._shared.digits import ascii_digits
-from motif.packs.ko import date as dates
-from motif.packs.ko import number
+from tystio.packs._shared.digits import ascii_digits
+from tystio.packs.ko import date as dates
+from tystio.packs.ko import number
 
 FUZZ = settings(max_examples=200, derandomize=True, database=None, deadline=None)
 PIECES = st.sampled_from(

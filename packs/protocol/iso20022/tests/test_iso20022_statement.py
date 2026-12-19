@@ -3,11 +3,11 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.contracts import Money
-from motif.packs.iso20022 import totals
-from motif.packs.iso20022.message import statement
-from motif.packs.iso20022.message.party import Account, Remittance
-from motif.packs.iso20022.message.statement import Direction
+from tystio.agent.contracts import Money
+from tystio.packs.iso20022 import totals
+from tystio.packs.iso20022.message import statement
+from tystio.packs.iso20022.message.party import Account, Remittance
+from tystio.packs.iso20022.message.statement import Direction
 
 CURRENT = """<?xml version="1.0" encoding="UTF-8"?>
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">

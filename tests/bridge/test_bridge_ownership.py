@@ -4,10 +4,10 @@ import httpx2
 import pytest
 
 from bridge_fakes import API, running
-from motif.agent import App
-from motif.agent.bridge import transport as transport_module
-from motif.agent.bridge.transport import EnvironmentTransport, MediatedHttp
-from motif.agent.bridge.transport_httpx import HttpxBridge
+from tystio.agent import App
+from tystio.agent.bridge import transport as transport_module
+from tystio.agent.bridge.transport import EnvironmentTransport, MediatedHttp
+from tystio.agent.bridge.transport_httpx import HttpxBridge
 
 
 class CountingTransport(httpx2.AsyncBaseTransport):

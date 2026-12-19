@@ -1,8 +1,8 @@
 import pytest
 
-from motif.agent.blocks.normalize import STEPS, normalize
-from motif.agent.sdk.testing import running
-from motif.packs.ja import text
+from tystio.agent.blocks.normalize import STEPS, normalize
+from tystio.agent.sdk.testing import running
+from tystio.packs.ja import text
 
 
 @pytest.mark.parametrize(

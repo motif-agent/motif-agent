@@ -4,8 +4,8 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.sdk import json_value
-from motif.packs.dart import amount, corporation, filing, response, statement
+from tystio.agent.sdk import json_value
+from tystio.packs.dart import amount, corporation, filing, response, statement
 
 SAMSUNG = "00126380"
 

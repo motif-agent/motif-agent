@@ -7,9 +7,9 @@ from types import ModuleType
 import pytest
 
 import workspace
-from motif.agent.app.pack import Pack
-from motif.agent.blocks import pii
-from motif.agent.sdk.profile import Profile, Setting
+from tystio.agent.app.pack import Pack
+from tystio.agent.blocks import pii
+from tystio.agent.sdk.profile import Profile, Setting
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -72,9 +72,9 @@ def test_public_paths_are_checked_and_private_ones_are_not(
     monkeypatch.setattr(checker, "SOURCE", tmp_path)
     monkeypatch.setattr(checker, "ROOT", tmp_path)
     assert checker.path_problems(["packs"]) == [
-        "motif.packs.fin.parse_amount: 'parse_amount' is not lowercase letters and digits "
+        "tystio.packs.fin.parse_amount: 'parse_amount' is not lowercase letters and digits "
         "without underscores",
-        "motif.packs.fin: 'fin' is an abbreviation; write 'finance'",
+        "tystio.packs.fin: 'fin' is an abbreviation; write 'finance'",
     ]
 
 
@@ -105,9 +105,9 @@ def test_underscored_paths_are_reported_under_the_standard_blocks_and_packs(
     monkeypatch.setattr(checker, "SOURCE", tmp_path)
     monkeypatch.setattr(checker, "ROOT", tmp_path)
     assert checker.path_problems(["agent/blocks", "packs"]) == [
-        "motif.agent.blocks.mask_pii: 'mask_pii' is not lowercase letters and digits "
+        "tystio.agent.blocks.mask_pii: 'mask_pii' is not lowercase letters and digits "
         "without underscores",
-        "motif.packs.demo.mask_pii: 'mask_pii' is not lowercase letters and digits "
+        "tystio.packs.demo.mask_pii: 'mask_pii' is not lowercase letters and digits "
         "without underscores",
     ]
 
@@ -166,8 +166,8 @@ def test_exported_functions_are_one_approved_verb() -> None:
 
 
 def test_the_block_packages_export_only_verbs_as_functions() -> None:
-    assert "motif.agent.blocks.pii" in checker.block_modules()
-    assert "motif.agent.blocks.normalize" in checker.block_modules()
+    assert "tystio.agent.blocks.pii" in checker.block_modules()
+    assert "tystio.agent.blocks.normalize" in checker.block_modules()
     assert checker.export_problems(checker.block_modules()) == []
     assert "detect" in pii.__all__
 
@@ -179,19 +179,22 @@ def guardrail() -> None:
 def test_a_one_word_block_package_exporting_a_non_verb_function_is_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    widget = ModuleType("motif.agent.blocks.widget")
+    widget = ModuleType("tystio.agent.blocks.widget")
     widget.find_things = find_things  # type: ignore[attr-defined]
     widget.parse = parse  # type: ignore[attr-defined]
     widget.__all__ = ["find_things", "parse"]  # type: ignore[attr-defined]
-    noun = ModuleType("motif.agent.blocks.guardrail")
+    noun = ModuleType("tystio.agent.blocks.guardrail")
     noun.guardrail = guardrail  # type: ignore[attr-defined]
     noun.__all__ = ["guardrail"]  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, widget.__name__, widget)
     monkeypatch.setitem(sys.modules, noun.__name__, noun)
     monkeypatch.setattr(checker, "standard_names", lambda: frozenset({"widget", "guardrail"}))
-    assert checker.block_modules() == ("motif.agent.blocks.guardrail", "motif.agent.blocks.widget")
+    assert checker.block_modules() == (
+        "tystio.agent.blocks.guardrail",
+        "tystio.agent.blocks.widget",
+    )
     assert checker.export_problems(checker.block_modules()) == [
-        "motif.agent.blocks.widget.find_things: an exported function is named by one approved verb"
+        "tystio.agent.blocks.widget.find_things: an exported function is named by one approved verb"
     ]
 
 
@@ -207,7 +210,7 @@ def test_the_noun_block_is_allowed_only_in_block_packages() -> None:
 
 def test_every_contract_module_is_checked() -> None:
     modules = checker.contract_modules()
-    assert {"motif.agent.contracts", "motif.agent.contracts.money"} <= set(modules)
+    assert {"tystio.agent.contracts", "tystio.agent.contracts.money"} <= set(modules)
     assert not any("._" in module for module in modules)
     assert checker.export_problems(modules) == []
 
@@ -215,14 +218,14 @@ def test_every_contract_module_is_checked() -> None:
 def test_stale_and_unchecked_exemptions_are_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     exempt = {
         **checker.EXEMPT_FUNCTIONS,
-        "motif.agent.blocks.pii": checker.Exempt(frozenset({"find_pii"}), "removed"),
-        "motif.agent.blocks.gone": checker.Exempt(frozenset({"x"}), "gone"),
+        "tystio.agent.blocks.pii": checker.Exempt(frozenset({"find_pii"}), "removed"),
+        "tystio.agent.blocks.gone": checker.Exempt(frozenset({"x"}), "gone"),
     }
     monkeypatch.setattr(checker, "EXEMPT_FUNCTIONS", exempt)
     monkeypatch.setattr(checker, "pack_modules", lambda: ())
     assert checker.export_problems() == [
-        "motif.agent.blocks.gone: is exempt but not checked",
-        "motif.agent.blocks.pii.find_pii: is exempt but is not an exported function",
+        "tystio.agent.blocks.gone: is exempt but not checked",
+        "tystio.agent.blocks.pii.find_pii: is exempt but is not an exported function",
     ]
 
 
@@ -294,7 +297,7 @@ def test_identifiers_split_into_words(name: str, words: list[str]) -> None:
 
 def write_pack(root: Path, group: str, files: dict[str, str]) -> Path:
     project = root / "packs" / group / "acme"
-    source = project / "src" / "motif" / "packs" / "acme"
+    source = project / "src" / "tystio" / "packs" / "acme"
     source.mkdir(parents=True)
     (project / "pyproject.toml").write_text("", "utf-8")
     for name, text in files.items():

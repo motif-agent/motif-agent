@@ -3,8 +3,8 @@ from typing import Any
 
 import pytest
 
-from motif.agent.bridge.ruleset import Endpoint, Ruleset, ToolRules
-from motif.agent.bridge.ruleset_json import ruleset_from_json, ruleset_to_json
+from tystio.agent.bridge.ruleset import Endpoint, Ruleset, ToolRules
+from tystio.agent.bridge.ruleset_json import ruleset_from_json, ruleset_to_json
 
 FULL = Ruleset(
     (

@@ -5,8 +5,8 @@ from typing import Any
 
 import pytest
 
-from motif.agent.contracts import Money, ParsedDate, ParsedNumber, ParsedPeriod, ParsedQuantity
-from motif.agent.kernel.values import json_value
+from tystio.agent.contracts import Money, ParsedDate, ParsedNumber, ParsedPeriod, ParsedQuantity
+from tystio.agent.kernel.values import json_value
 
 
 def unchecked(value: object) -> Any:
@@ -82,7 +82,7 @@ def test_values_outside_the_contract_are_refused(build: Any, message: str) -> No
 
 
 def test_a_validation_carries_a_reason_only_when_invalid() -> None:
-    from motif.agent.contracts import Validation
+    from tystio.agent.contracts import Validation
 
     assert json_value(Validation(True, "124-81-00998")) == {
         "valid": True,

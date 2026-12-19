@@ -7,13 +7,13 @@ from typing import Any
 import pytest
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
-from motif.agent.devtools.app import AgentApp, AppLoadError, agent_spec
-from motif.agent.devtools.manifest import build_manifest
-from motif.agent.sdk import NodeKind
-from motif.agent.sdk.execution.services import RuntimeServices
-from motif.agent.sdk.security.release_basis import ReleaseBasis
-from motif.viewer.analysis import display_path
-from motif.viewer.schema import ManifestError, validate_manifest
+from tystio.agent.devtools.app import AgentApp, AppLoadError, agent_spec
+from tystio.agent.devtools.manifest import build_manifest
+from tystio.agent.sdk import NodeKind
+from tystio.agent.sdk.execution.services import RuntimeServices
+from tystio.agent.sdk.security.release_basis import ReleaseBasis
+from tystio.viewer.analysis import display_path
+from tystio.viewer.schema import ManifestError, validate_manifest
 
 MOMENT = datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 
@@ -40,8 +40,8 @@ def codes(manifest: dict[str, Any]) -> set[str]:
 HEADER = """
 from typing import Any
 
-from motif.agent.devtools.app import AgentApp
-from motif.agent.sdk import (
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.sdk import (
     MODEL_ACTION,
     Context,
     OperationKind,
@@ -110,7 +110,7 @@ def test_the_manifest_describes_agents_nodes_slots_and_policy(chat: ModuleType) 
             "active": [
                 {
                     "implementation": (
-                        "motif.agent.sdk.execution.adapters.json_adapter.<locals>.adapter"
+                        "tystio.agent.sdk.execution.adapters.json_adapter.<locals>.adapter"
                     ),
                     "version": None,
                 }
@@ -185,8 +185,8 @@ def test_an_app_check_is_located_in_the_file_that_defines_it(modules: ModuleWrit
         """
 from typing import Any
 
-from motif.agent.app import App
-from motif.agent.sdk import Context, ReleaseResult
+from tystio.agent.app import App
+from tystio.agent.sdk import Context, ReleaseResult
 
 app = App.development(audit=None, banner=False, summary=False, trace=False)
 
@@ -619,7 +619,7 @@ def build() -> AgentApp:
         "ollama.AsyncClient",
     ]
     assert messages["genai.Client"].endswith(
-        "Make the client with gemini_client(ctx) from motif.agent.bridge.gemini."
+        "Make the client with gemini_client(ctx) from tystio.agent.bridge.gemini."
     )
     assert "mistral_client(ctx)" in messages["Mistral"]
     assert "cohere_client(ctx)" in messages["AsyncClientV2"]
@@ -798,8 +798,8 @@ def build() -> AgentApp:
 INPUTS_APP = """
 from typing import Any
 
-from motif.agent.devtools.app import AgentApp
-from motif.agent.sdk import Context, Runtime, agent
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.sdk import Context, Runtime, agent
 
 
 @agent
@@ -838,5 +838,5 @@ def test_agent_inputs_are_null_when_the_source_cannot_be_read(
     modules: ModuleWriter, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     app = modules.load(CHAT_APP, "chat").build()
-    monkeypatch.setattr("motif.agent.devtools.manifest.interface_of", lambda value: None)
+    monkeypatch.setattr("tystio.agent.devtools.manifest.interface_of", lambda value: None)
     assert {agent["inputs"] for agent in manifest_of(app)["agents"]} == {None}

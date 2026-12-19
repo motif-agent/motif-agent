@@ -8,16 +8,16 @@ from typing import Any
 import pytest
 
 from app_support import TEST_PRINCIPAL, secure_kwargs
-from motif.agent import App
-from motif.agent._internal.runtime.receipts import ReceiptAuthority
-from motif.agent._internal.runtime.release import ReleaseGate
-from motif.agent._internal.runtime.runs.run_identity import OpenRuns
-from motif.agent.kernel.digest import snapshot_of
-from motif.agent.kernel.receipts import Receipt, SealedReceiptSet, signed_receipt_bytes
-from motif.agent.kernel.release import ReleasePolicy
-from motif.agent.kernel.signing import HmacVerifier, hmac_tag
-from motif.agent.platform.clock import wall_clock
-from motif.agent.sdk import (
+from tystio.agent import App
+from tystio.agent._internal.runtime.receipts import ReceiptAuthority
+from tystio.agent._internal.runtime.release import ReleaseGate
+from tystio.agent._internal.runtime.runs.run_identity import OpenRuns
+from tystio.agent.kernel.digest import snapshot_of
+from tystio.agent.kernel.receipts import Receipt, SealedReceiptSet, signed_receipt_bytes
+from tystio.agent.kernel.release import ReleasePolicy
+from tystio.agent.kernel.signing import HmacVerifier, hmac_tag
+from tystio.agent.platform.clock import wall_clock
+from tystio.agent.sdk import (
     GateMode,
     OutputGate,
     ReleaseDecision,
@@ -28,8 +28,8 @@ from motif.agent.sdk import (
     VerificationResult,
     verifier,
 )
-from motif.agent.sdk.execution.runtime import services_of
-from motif.agent.sdk.release.verification import UNENFORCED_REASON_PREFIX
+from tystio.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.release.verification import UNENFORCED_REASON_PREFIX
 
 KEY = b"k" * 32
 VALUE = {"answer": "x"}

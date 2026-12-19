@@ -6,13 +6,13 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.kernel.audit import AuditEvent, AuditEventType
-from motif.agent.kernel.release import ReleaseDecision
-from motif.agent.sdk.audit.emitter import AuditEmitter, FailureTally, OperationAudit
-from motif.agent.sdk.testing import RecordedEvents
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType
+from tystio.agent.kernel.release import ReleaseDecision
+from tystio.agent.sdk.audit.emitter import AuditEmitter, FailureTally, OperationAudit
+from tystio.agent.sdk.testing import RecordedEvents
 
 T = AuditEventType
-AUDIT_LOGGER = "motif.agent.sdk.audit.emitter"
+AUDIT_LOGGER = "tystio.agent.sdk.audit.emitter"
 SECRET = "user-secret-4242"
 
 
@@ -202,8 +202,8 @@ class RefusesPolicyChanges(Kept):
 async def test_an_unrecorded_policy_change_stops_the_next_fail_closed_event(
     threaded: bool,
 ) -> None:
-    from motif.agent.ext.audit.asynchronous import ThreadedAuditSink
-    from motif.agent.sdk.audit.emitter import AuditWriteFailed
+    from tystio.agent.ext.audit.asynchronous import ThreadedAuditSink
+    from tystio.agent.sdk.audit.emitter import AuditWriteFailed
 
     inner = RefusesPolicyChanges()
     sink: Any = ThreadedAuditSink(inner) if threaded else inner
@@ -222,9 +222,9 @@ def test_policy_changes_are_recorded_from_one_event_loop_after_another() -> None
     import asyncio
     import time
 
-    from motif.agent.ext.audit.asynchronous import ThreadedAuditSink
-    from motif.agent.kernel.operation import Operation, OperationKind
-    from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+    from tystio.agent.ext.audit.asynchronous import ThreadedAuditSink
+    from tystio.agent.kernel.operation import Operation, OperationKind
+    from tystio.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 
     class Slow(Kept):
         def append(self, event: AuditEvent) -> None:
@@ -256,7 +256,7 @@ class RefusesEverything(Kept):
 
 
 async def test_a_run_end_that_was_not_recorded_still_reaches_observers_marked_as_such() -> None:
-    from motif.agent.sdk.audit.emitter import UNRECORDED_ATTRIBUTE, AuditWriteFailed
+    from tystio.agent.sdk.audit.emitter import UNRECORDED_ATTRIBUTE, AuditWriteFailed
 
     seen = RecordedEvents()
     emitter = AuditEmitter(
@@ -314,7 +314,7 @@ def test_a_deferred_policy_change_is_recorded_once_when_two_event_loops_drain_it
 
 
 async def test_a_policy_change_that_failed_is_recorded_again_ahead_of_later_ones() -> None:
-    from motif.agent.sdk.audit.emitter import AuditWriteFailed
+    from tystio.agent.sdk.audit.emitter import AuditWriteFailed
 
     class RefusesOnce(AsyncKept):
         refused = False

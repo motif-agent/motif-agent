@@ -17,8 +17,8 @@ python -m pytest test_support.py</code></pre>
 <p>저널을 쓰는 도구라면 전송 후 provider 응답을 잃은 경우도 테스트하세요. <a href="#effects/recovery">결과를 알 수 없는 효과 복구하기</a>를 참고하세요.</p>
 
 <h2 id="ci">CI에서 에이전트 실행하기</h2>
-<p><code>motif-agent run</code>은 개발 구성으로 에이전트를 한 번 실행합니다. <code>--app</code>에는 <code>support.py</code>의 <code>agent_app</code>처럼 <code>App.agent_app()</code>을 돌려주는 함수를 적습니다.</p>
-<pre class="code" data-language="bash" tabindex="0"><code>motif-agent run --app support:agent_app --agent answer --fail-on-block</code></pre>
+<p><code>tystio-agent run</code>은 개발 구성으로 에이전트를 한 번 실행합니다. <code>--app</code>에는 <code>support.py</code>의 <code>agent_app</code>처럼 <code>App.agent_app()</code>을 돌려주는 함수를 적습니다.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>tystio-agent run --app support:agent_app --agent answer --fail-on-block</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>decision: release
 reason: ok
 content: {"answer":"Refunds are accepted within 30 days."}
@@ -31,7 +31,7 @@ run_id: try-…</code></pre>
 <p>키워드 인자는 <code>--input '{"route": "local"}'</code>처럼 JSON으로 넘깁니다. <code>--json</code>을 주면 표준 입력에서 <code>{agent, input}</code>을 읽고 JSON 응답 하나를 씁니다.</p>
 
 <h2 id="replay">모델 호출을 녹화하고 재생하기</h2>
-<p>실제 모델과 도구로 실행 하나의 호출을 녹화한 뒤, 네트워크 없이 녹화본으로 다시 실행합니다. <code>Recorder.wrap(adapter)</code>는 요청과 응답을 저장하고, <code>Replayer.adapter()</code>는 같은 요청에 저장된 응답을 돌려줍니다. 둘 다 <code>motif.agent.ext.replay.recording</code>에 있습니다.</p>
+<p>실제 모델과 도구로 실행 하나의 호출을 녹화한 뒤, 네트워크 없이 녹화본으로 다시 실행합니다. <code>Recorder.wrap(adapter)</code>는 요청과 응답을 저장하고, <code>Replayer.adapter()</code>는 같은 요청에 저장된 응답을 돌려줍니다. 둘 다 <code>tystio.agent.ext.replay.recording</code>에 있습니다.</p>
 <div class="snip"><div class="snip-head"><span>record_replay.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%RECORD_REPLAY_CODE%%</code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code>python record_replay.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>live {&#x27;answer&#x27;: &#x27;refunds within 30 days&#x27;} calls 1
@@ -43,5 +43,5 @@ hits 1 misses 1</code></pre>
 <tr><th scope="row"><code>Recorder(vault, ledger, clock, *, label)</code></th><td>호출마다 녹화하고, 응답 다이제스트를 담은 <code>RecordingEntry</code>를 <code>ledger</code>에 더합니다. 실패한 호출은 예외 종류만 녹화합니다. 가린 메시지까지 남기려면 <code>redact=</code>를 넘기세요. 호출이 끝난 뒤 저장에 실패해도 호출 결과는 그대로 돌아오고, <code>recorder.unrecorded</code>에 그 호출이 남습니다.</td></tr>
 <tr><th scope="row"><code>Replayer(vault, *, reader="replay", fallback=None, ledger=None)</code></th><td>경로, 요청 바이트, 앞서 같은 요청이 몇 번 왔는지로 호출을 맞춥니다. 맞는 녹화본이 없으면 <code>ReplayMiss</code>를 일으키거나, <code>fallback</code>을 호출하고 <code>live_calls</code>에 셉니다. 실패로 녹화된 호출은 <code>RecordedFailure</code>를 일으킵니다. <code>ledger</code>를 주면 원장이 보증하지 않는 응답은 <code>RecordingUnvouched</code>를 일으킵니다. <code>hits</code>와 <code>misses</code>가 맞은 수와 못 맞춘 수를 셉니다.</td></tr>
 </tbody></table>
-<p><code>RecordingLedger()</code>는 항목을 메모리에 둡니다. 녹화본과 함께 보관하려면 <code>motif.agent.ext.storage.ledger</code>의 <code>FileRecordingLedger(path, RecordingEntry)</code>를 쓰세요. 녹화본에는 요청과 응답 본문이 들어 있으니 그 내용을 보관해도 되는 곳에 두세요.</p>
-<p><code>motif-agent run --replay DIR</code>과 <code>motif-agent dev --replay DIR</code>은 읽기 주체 <code>replay</code>로 녹화한 디렉터리에서 등록된 모든 경로를 원장 없이 응답합니다. 녹화본이 없는 호출이 하나라도 있으면 실행이 실패합니다. 정보 라벨이나 승인을 강제하는 런타임은 재생이 이를 우회하므로 재생을 거부합니다.</p>
+<p><code>RecordingLedger()</code>는 항목을 메모리에 둡니다. 녹화본과 함께 보관하려면 <code>tystio.agent.ext.storage.ledger</code>의 <code>FileRecordingLedger(path, RecordingEntry)</code>를 쓰세요. 녹화본에는 요청과 응답 본문이 들어 있으니 그 내용을 보관해도 되는 곳에 두세요.</p>
+<p><code>tystio-agent run --replay DIR</code>과 <code>tystio-agent dev --replay DIR</code>은 읽기 주체 <code>replay</code>로 녹화한 디렉터리에서 등록된 모든 경로를 원장 없이 응답합니다. 녹화본이 없는 호출이 하나라도 있으면 실행이 실패합니다. 정보 라벨이나 승인을 강제하는 런타임은 재생이 이를 우회하므로 재생을 거부합니다.</p>

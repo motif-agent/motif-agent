@@ -2,7 +2,7 @@ import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from motif.agent.app import (
+from tystio.agent.app import (
     Ed25519Signer,
     Ed25519Verifier,
     FileStateLog,
@@ -12,10 +12,10 @@ from motif.agent.app import (
     StateMode,
     generate_private_key,
 )
-from motif.agent.ext.replay.guard import FileReplayGuard
-from motif.agent.ext.trust.authoring import DelegationIssuer
-from motif.agent.kernel.principal import DelegationProofVerifier
-from motif.agent.sdk import MODEL_ACTION
+from tystio.agent.ext.replay.guard import FileReplayGuard
+from tystio.agent.ext.trust.authoring import DelegationIssuer
+from tystio.agent.kernel.principal import DelegationProofVerifier
+from tystio.agent.sdk import MODEL_ACTION
 
 
 def now() -> datetime:

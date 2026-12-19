@@ -2,8 +2,8 @@ import random
 
 import pytest
 
-from motif.agent.sdk import json_value
-from motif.packs.cn import identifier
+from tystio.agent.sdk import json_value
+from tystio.packs.cn import identifier
 
 RESIDENT_WEIGHTS = [pow(2, 17 - position, 11) for position in range(17)]
 CREDIT_CHARACTERS = "0123456789ABCDEFGHJKLMNPQRTUWXY"

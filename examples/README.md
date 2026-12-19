@@ -1,14 +1,14 @@
 # Examples
 
-Each example runs on its own with `motif-agent` installed: no API key, no database and no network. Run one from the repository root:
+Each example runs on its own with `tystio-agent` installed: no API key, no database and no network. Run one from the repository root:
 
 ```bash
-python examples/01_hello_motif.py
+python examples/01_hello_tystio.py
 ```
 
 `tests/project/test_project_examples.py` runs every example and compares its output with the block under it here.
 
-## [01_hello_motif.py](01_hello_motif.py): Hello Motif
+## [01_hello_tystio.py](01_hello_tystio.py): Hello Tystio
 
 First run: a local model answers, a check passes, and an empty answer is blocked.
 
@@ -78,13 +78,13 @@ Protected: Calls made through `ctx` inside `runtime.run`. The handler's direct `
 req-1: acme: ticket T-1 is waiting on the customer
 req-2 denied: node_scope
 tickets deleted by the tool: []
-customer lookups outside Motif: ['T-1', 'T-2']
+customer lookups outside Tystio: ['T-1', 'T-2']
 req-3 after close: refused
 ```
 
 ## Browser examples
 
-Two pages under [browser/](browser/) run Motif in the browser with Pyodide. A visitor picks who answers: Claude on the visitor's own Claude account, or a rule engine that needs no account. Either way, the release gate recomputes the answer from the rule data and shows only what passes. Demo switches damage the answer on purpose to show the gate blocking it.
+Two pages under [browser/](browser/) run Tystio in the browser with Pyodide. A visitor picks who answers: Claude on the visitor's own Claude account, or a rule engine that needs no account. Either way, the release gate recomputes the answer from the rule data and shows only what passes. Demo switches damage the answer on purpose to show the gate blocking it.
 
 | Page | Try it | What it checks |
 |---|---|---|
@@ -93,6 +93,6 @@ Two pages under [browser/](browser/) run Motif in the browser with Pyodide. A vi
 
 Each example's README describes its checks, demo switches, expected results and files. Each page links back to its code here.
 
-`python scripts/build_browser_examples.py` writes each page's files for this release into `dist/browser/<page>/`: the page, the app code, the rule data, the manifest, the agent viewer and the Motif source. Pyodide 0.27.7 is served next to them under `pyodide/` and is not built. `tests/project/test_project_browser_examples.py` runs both apps on the rule engine, including every demo switch.
+`python scripts/build_browser_examples.py` writes each page's files for this release into `dist/browser/<page>/`: the page, the app code, the rule data, the manifest, the agent viewer and the Tystio source. Pyodide 0.27.7 is served next to them under `pyodide/` and is not built. `tests/project/test_project_browser_examples.py` runs both apps on the rule engine, including every demo switch.
 
 The pages are prototypes, not legal or tax advice. The year-end statute texts are summaries that have not yet been checked against the official text.

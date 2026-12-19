@@ -21,7 +21,7 @@ def architecture(lang):
                   "애플리케이션이 Runtime을 구성합니다. Context는 관리되는 호출을 중재 커널을 거쳐 어댑터로, 후보 결과를 검증기를 거쳐 송출 게이트로 보냅니다. 저널과 감사 sink가 상태와 이벤트를 기록합니다."),
                 lang, min_width=780)
     d.region(16, 16, 828, 84, t("APPLICATION", "애플리케이션"), "group")
-    d.region(16, 124, 624, 284, t("MOTIF RUNTIME", "MOTIF 런타임"), "trust")
+    d.region(16, 124, 624, 284, t("TYSTIO RUNTIME", "TYSTIO 런타임"), "trust")
     appmod = d.node(40, 40, 130, 46, "App · Module", t("declarations", "선언"), "app")
     deliver = d.node(470, 40, 140, 46, t("Delivery", "전달 경로"), t("your code", "애플리케이션 코드"), "app", sub_mono=False)
     runtime = d.node(40, 168, 120, 48, "Runtime", t("config · lifecycle", "설정 · 수명주기"), "comp", sub_mono=False)
@@ -302,11 +302,11 @@ def trust_boundary(lang):
     t = pick(lang)
     d = Diagram("dg-trust-boundary", 860, 392,
                 t("Enforcement boundary", "강제 적용 경계"),
-                t("Calls sent through the Context or a configured bridge pass the mediation kernel before an adapter reaches a provider. Candidates submitted to the release gate are checked before delivery. Direct SDK, HTTP and delivery paths bypass Motif and remain the application's responsibility.",
-                  "Context나 설정된 bridge를 거친 호출은 어댑터가 제공자에 닿기 전에 중재 커널을 통과합니다. 송출 게이트에 제출한 후보는 전달 전에 검사됩니다. SDK나 HTTP를 직접 호출하거나 직접 전달하는 경로는 Motif를 거치지 않으며 애플리케이션의 책임입니다."),
+                t("Calls sent through the Context or a configured bridge pass the mediation kernel before an adapter reaches a provider. Candidates submitted to the release gate are checked before delivery. Direct SDK, HTTP and delivery paths bypass Tystio and remain the application's responsibility.",
+                  "Context나 설정된 bridge를 거친 호출은 어댑터가 제공자에 닿기 전에 중재 커널을 통과합니다. 송출 게이트에 제출한 후보는 전달 전에 검사됩니다. SDK나 HTTP를 직접 호출하거나 직접 전달하는 경로는 Tystio를 거치지 않으며 애플리케이션의 책임입니다."),
                 lang, min_width=780)
     d.region(8, 62, 172, 270, t("APPLICATION", "애플리케이션"), "group")
-    d.region(204, 62, 384, 270, t("MOTIF ENFORCES", "MOTIF가 강제"), "trust")
+    d.region(204, 62, 384, 270, t("TYSTIO ENFORCES", "TYSTIO가 강제"), "trust")
     d.region(628, 62, 224, 270, t("OUTSIDE", "외부"), "ext")
     agent = d.node(24, 120, 140, 156, t("Agent code", "에이전트 코드"), t("credentials · network", "자격 증명 · 네트워크"), "app", sub_mono=False)
     r1, r2 = 130, 270
@@ -342,7 +342,7 @@ def audit_flow(lang):
     prov = d.node(250, 160, 176, 52, "span_file_provider", t("spans", "span"), "comp", mono=True, sub_mono=False)
     aj = d.store(476, 60, 140, 60, "audit.jsonl", "JSON Lines")
     sj = d.store(476, 156, 140, 60, "spans.jsonl", "JSON Lines")
-    cli = d.node(664, 106, 180, 60, "motif-agent trace", "--audit · --spans", "gate", mono=True, sub_mono=True)
+    cli = d.node(664, 106, 180, 60, "tystio-agent trace", "--audit · --spans", "gate", mono=True, sub_mono=True)
     d.edge([rt.pt("r"), sink.pt("l")], "flow", label=t("events", "이벤트"), mono=False)
     d.edge([tr.pt("r"), prov.pt("l")], "flow", label=t("spans", "span"), mono=False)
     d.edge([sink.pt("r"), aj.pt("l")], "flow")
@@ -427,8 +427,8 @@ def bridges(lang):
     t = pick(lang)
     d = Diagram("dg-bridges", 860, 330,
                 t("Managed paths for SDK clients and frameworks", "SDK 클라이언트와 프레임워크의 관리 경로"),
-                t("HTTP clients, the Anthropic SDK, LangChain models and MCP tools reach a provider through Motif wrappers that route every call through the mediation kernel and an adapter. A client used without a wrapper bypasses mediation.",
-                  "HTTP 클라이언트, Anthropic SDK, LangChain 모델, MCP 도구는 Motif 래퍼를 거쳐 모든 호출이 중재 커널과 어댑터를 통해 제공자에 닿습니다. 래퍼 없이 쓰는 클라이언트는 중재를 거치지 않습니다."),
+                t("HTTP clients, the Anthropic SDK, LangChain models and MCP tools reach a provider through Tystio wrappers that route every call through the mediation kernel and an adapter. A client used without a wrapper bypasses mediation.",
+                  "HTTP 클라이언트, Anthropic SDK, LangChain 모델, MCP 도구는 Tystio 래퍼를 거쳐 모든 호출이 중재 커널과 어댑터를 통해 제공자에 닿습니다. 래퍼 없이 쓰는 클라이언트는 중재를 거치지 않습니다."),
                 lang, min_width=780)
     d.region(8, 16, 300, 252, t("WRAPPED IN A RUN", "run 안에서 래핑"), "group")
     items = [("HTTP", "http.client(ctx, name)"), ("Anthropic", "anthropic_client(ctx, …)"),
@@ -456,12 +456,12 @@ def bridges(lang):
 def readme_architecture(lang):
     t = pick(lang)
     d = Diagram("dg-readme", 900, 392,
-                t("Motif runtime: every call is mediated, only passing results are released",
-                  "Motif 런타임: 모든 호출을 중재하고, 통과한 결과만 송출"),
+                t("Tystio runtime: every call is mediated, only passing results are released",
+                  "Tystio 런타임: 모든 호출을 중재하고, 통과한 결과만 송출"),
                 t("Agent calls pass the mediation kernel and its permit before an adapter reaches a provider. A denied call raises MediationDenied. Candidates are verified into receipts and the release gate releases or blocks them. The audit trail and effect journal record both paths.",
                   "에이전트 호출은 어댑터가 제공자에 닿기 전에 중재 커널과 permit을 통과하고, 거부된 호출은 MediationDenied가 됩니다. 후보 결과는 검증되어 receipt가 되고 송출 게이트가 송출하거나 차단합니다. 감사 추적과 효과 저널이 두 경로를 기록합니다."),
                 lang, min_width=760)
-    d.region(176, 32, 556, 332, "MOTIF RUNTIME", "trust")
+    d.region(176, 32, 556, 332, "TYSTIO RUNTIME", "trust")
     agent = d.node(16, 96, 132, 196, t("Agent code", "에이전트 코드"), t("your Python", "내 Python"), "app", sub_mono=False)
     r1, r2 = 124, 244
     kernel = d.node(200, r1 - 26, 140, 52, t("Mediation kernel", "중재 커널"), t("permit per call", "호출마다 permit"), "core", sub_mono=False)

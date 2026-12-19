@@ -1,13 +1,13 @@
-# motif.packs.iso20022
+# tystio.packs.iso20022
 
-ISO 20022 protocol pack for [motif-agent](https://github.com/motif-agent/motif-agent): pain.001, pacs.008, camt.053 and pain.002 payment messages, with IBAN, BIC and LEI checks.
+ISO 20022 protocol pack for [tystio-agent](https://github.com/motif-agent/motif-agent): pain.001, pacs.008, camt.053 and pain.002 payment messages, with IBAN, BIC and LEI checks.
 
 ```bash
-pip install "motif-agent[iso20022]"
+pip install "tystio-agent[iso20022]"
 ```
 
 ```python
-from motif.packs import iso20022
+from tystio.packs import iso20022
 ```
 
-The pack ships in `motif-packs`; the `iso20022` extra installs it and its third-party packages.
+The pack ships in `tystio-packs`; the `iso20022` extra installs it and its third-party packages.

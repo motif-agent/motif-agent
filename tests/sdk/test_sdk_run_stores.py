@@ -8,11 +8,11 @@ from typing import Any
 
 import pytest
 
-from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, RunSequence
-from motif.agent.app import FileEffectJournal, FileRunStore
-from motif.agent.ext.storage.records import RecordCorrupt
-from motif.agent.kernel.effects.state import EffectState
-from motif.agent.sdk import (
+from tystio.agent._internal.runtime.runs.run_identity import ExternalRunId, RunSequence
+from tystio.agent.app import FileEffectJournal, FileRunStore
+from tystio.agent.ext.storage.records import RecordCorrupt
+from tystio.agent.kernel.effects.state import EffectState
+from tystio.agent.sdk import (
     AgentRegistry,
     Context,
     ExecutionRequest,
@@ -26,8 +26,8 @@ from motif.agent.sdk import (
     SecurityConfig,
     register,
 )
-from motif.agent.sdk.execution._records import EffectEntry, RunRecord, RunState
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution._records import EffectEntry, RunRecord, RunState
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 
 STARTED_AT = datetime(2026, 12, 17, tzinfo=UTC)
 RUN_IDS = ("run-1", "orders:2026%", "주문-17", "a" * 300)
@@ -95,7 +95,7 @@ def test_the_file_store_keeps_records_across_instances(tmp_path: Path) -> None:
 
 
 def rewrite(path: Path, change: Callable[[dict[str, Any]], None]) -> None:
-    from motif.agent.kernel.digest import canonical_bytes, canonical_json, digest_of_bytes
+    from tystio.agent.kernel.digest import canonical_bytes, canonical_json, digest_of_bytes
 
     document = json.loads(path.read_text("utf-8"))
     change(document["value"])

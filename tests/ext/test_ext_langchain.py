@@ -2,11 +2,11 @@ from typing import Any
 
 from langchain_core.tools import tool
 
-from motif.agent.ext.integrations.langchain import LangChainTool
-from motif.agent.kernel.effects.ids import EffectIds
-from motif.agent.kernel.effects.outcome import EffectOutcome
-from motif.agent.kernel.effects.state import EffectState
-from motif.agent.kernel.operation import OperationKind
+from tystio.agent.ext.integrations.langchain import LangChainTool
+from tystio.agent.kernel.effects.ids import EffectIds
+from tystio.agent.kernel.effects.outcome import EffectOutcome
+from tystio.agent.kernel.effects.state import EffectState
+from tystio.agent.kernel.operation import OperationKind
 
 
 @tool(description="Add two numbers.")

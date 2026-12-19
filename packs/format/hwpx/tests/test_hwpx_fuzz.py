@@ -7,7 +7,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs.hwpx import table, text
+from tystio.packs.hwpx import table, text
 
 FUZZ = settings(max_examples=150, derandomize=True, database=None, deadline=None)
 TIME_LIMIT_SECONDS = 5

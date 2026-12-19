@@ -2,9 +2,9 @@ from dataclasses import replace
 
 import pytest
 
-from motif.agent.kernel.effects.state import RecoveryMode
-from motif.agent.kernel.operation import Operation
-from motif.agent.sdk import (
+from tystio.agent.kernel.effects.state import RecoveryMode
+from tystio.agent.kernel.operation import Operation
+from tystio.agent.sdk import (
     EffectIdConflict,
     EffectRecordExists,
     EffectState,
@@ -13,7 +13,7 @@ from motif.agent.sdk import (
     Runtime,
     SecurityConfig,
 )
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 
 ROUTE = (OperationKind.TOOL_CALL, "payment", "charge")
 CHARGE = {"payment_id": "P-7", "amount": 1200}

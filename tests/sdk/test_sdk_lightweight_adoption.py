@@ -9,12 +9,12 @@ from typing import Any
 
 import pytest
 
-from motif.agent.cli.run import print_result
-from motif.agent.devtools.audit_spans import trace_audit_as_spans
-from motif.agent.devtools.span_trace import span_trace_mermaid, span_trace_tree
-from motif.agent.ext.audit.jsonl import JsonlAuditSink
-from motif.agent.kernel.audit import AuditEvent, AuditEventType
-from motif.agent.sdk import (
+from tystio.agent.cli.run import print_result
+from tystio.agent.devtools.audit_spans import trace_audit_as_spans
+from tystio.agent.devtools.span_trace import span_trace_mermaid, span_trace_tree
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType
+from tystio.agent.sdk import (
     MODEL_ACTION,
     AssuranceRegistry,
     Diagnostic,
@@ -36,7 +36,7 @@ from motif.agent.sdk import (
     VerificationResult,
     verifier,
 )
-from motif.agent.sdk.release.verification import is_shortfall
+from tystio.agent.sdk.release.verification import is_shortfall
 from waiting import run_ready_tasks
 
 GROUNDED = "answer.grounded"
@@ -348,7 +348,7 @@ def test_a_given_runtime_owns_the_policy() -> None:
 async def test_a_released_gate_value_is_what_was_checked_not_the_callers_object() -> None:
     import asyncio
 
-    from motif.agent.sdk import OutputGate, Verdict
+    from tystio.agent.sdk import OutputGate, Verdict
 
     class Slow:
         verifier_id = "slow"

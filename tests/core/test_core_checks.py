@@ -1,6 +1,6 @@
 import pytest
 
-from motif.agent.kernel.checks import is_count, require_count, require_flag, require_text
+from tystio.agent.kernel.checks import is_count, require_count, require_flag, require_text
 
 
 @pytest.mark.parametrize("value", [0, 1, 10**6])
@@ -34,7 +34,7 @@ def test_text_and_flags_are_checked_by_type() -> None:
 def test_a_bool_limit_is_refused_where_it_used_to_count_as_one() -> None:
     from datetime import UTC, datetime, timedelta
 
-    from motif.agent.ext.replay.recording import RecordVault
+    from tystio.agent.ext.replay.recording import RecordVault
 
     with pytest.raises(ValueError, match="max_recordings: must be at least 1"):
         RecordVault(

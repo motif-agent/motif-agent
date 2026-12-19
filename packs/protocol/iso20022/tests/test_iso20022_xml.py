@@ -1,8 +1,8 @@
 import pytest
 
-from motif.packs.iso20022 import _xml
-from motif.packs.iso20022.message import kind
-from motif.packs.iso20022.message.kind import Kind, MessageType
+from tystio.packs.iso20022 import _xml
+from tystio.packs.iso20022.message import kind
+from tystio.packs.iso20022.message.kind import Kind, MessageType
 
 XML = "^packs/iso20022/_xml.py: data: "
 KIND = "^packs/iso20022/message/kind.py: data: "

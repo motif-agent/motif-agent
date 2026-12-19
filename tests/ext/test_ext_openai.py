@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.ext.integrations.providers.openai import (
+from tystio.agent.ext.integrations.providers.openai import (
     ModelRefused,
     openai_completion,
     openai_embedding,

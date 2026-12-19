@@ -1,14 +1,14 @@
-# motif-packs
+# tystio-packs
 
-Language, locale, format, protocol, integration, domain and governance packs for [motif-agent](https://github.com/motif-agent/motif-agent).
+Language, locale, format, protocol, integration, domain and governance packs for [tystio-agent](https://github.com/motif-agent/motif-agent).
 
-Install the packs through the core's extras, which pin the matching `motif-packs` version:
+Install the packs through the core's extras, which pin the matching `tystio-packs` version:
 
 ```bash
-pip install 'motif-agent[ko,pdf]'
+pip install 'tystio-agent[ko,pdf]'
 ```
 
-Every pack registers itself under the `motif.packs` entry point group, so `motif-agent pack list` shows all of them once `motif-packs` is installed. A pack extra such as `pdf` adds only the third-party packages that pack needs; `all` adds the packages of every pack.
+Every pack registers itself under the `tystio.packs` entry point group, so `tystio-agent pack list` shows all of them once `tystio-packs` is installed. A pack extra such as `pdf` adds only the third-party packages that pack needs; `all` adds the packages of every pack.
 
 | Group | Packs |
 |---|---|
@@ -20,4 +20,4 @@ Every pack registers itself under the `motif.packs` entry point group, so `motif
 | integration | `business`, `dart`, `ecos`, `kosis` |
 | protocol | `iso20022` |
 
-The guide's [pack reference](https://motif-agent.github.io/motif-agent/#pack-reference) describes each pack. `motif-packs` and `motif-agent` are released together with the same version.
+The guide's [pack reference](https://motif-agent.github.io/motif-agent/#pack-reference) describes each pack. `tystio-packs` and `tystio-agent` are released together with the same version.

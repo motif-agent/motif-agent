@@ -1,12 +1,12 @@
 [project]
-name = "motif-packs"
+name = "tystio-packs"
 version = "0.4.0"
-description = "Language, locale, format, domain and integration packs for motif-agent"
+description = "Language, locale, format, domain and integration packs for tystio-agent"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-dependencies = ["motif-agent==0.4.0"]
+dependencies = ["tystio-agent==0.4.0"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -22,28 +22,28 @@ classifiers = [
 Documentation = "https://motif-agent.github.io/motif-agent/"
 Repository = "https://github.com/motif-agent/motif-agent"
 
-[project.entry-points."motif.packs"]
-ko = "motif.packs.ko:pack"
-kr = "motif.packs.kr:pack"
-zh = "motif.packs.zh:pack"
-en = "motif.packs.en:pack"
-finance = "motif.packs.finance:pack"
-hwpx = "motif.packs.hwpx:pack"
-dart = "motif.packs.dart:pack"
-cn = "motif.packs.cn:pack"
-us = "motif.packs.us:pack"
-ecos = "motif.packs.ecos:pack"
-kosis = "motif.packs.kosis:pack"
-business = "motif.packs.business:pack"
-privacy = "motif.packs.privacy:pack"
-antimoneylaundering = "motif.packs.antimoneylaundering:pack"
-pdf = "motif.packs.pdf:pack"
-iso20022 = "motif.packs.iso20022:pack"
-ja = "motif.packs.ja:pack"
-jp = "motif.packs.jp:pack"
-xlsx = "motif.packs.xlsx:pack"
-docx = "motif.packs.docx:pack"
-pptx = "motif.packs.pptx:pack"
+[project.entry-points."tystio.packs"]
+ko = "tystio.packs.ko:pack"
+kr = "tystio.packs.kr:pack"
+zh = "tystio.packs.zh:pack"
+en = "tystio.packs.en:pack"
+finance = "tystio.packs.finance:pack"
+hwpx = "tystio.packs.hwpx:pack"
+dart = "tystio.packs.dart:pack"
+cn = "tystio.packs.cn:pack"
+us = "tystio.packs.us:pack"
+ecos = "tystio.packs.ecos:pack"
+kosis = "tystio.packs.kosis:pack"
+business = "tystio.packs.business:pack"
+privacy = "tystio.packs.privacy:pack"
+antimoneylaundering = "tystio.packs.antimoneylaundering:pack"
+pdf = "tystio.packs.pdf:pack"
+iso20022 = "tystio.packs.iso20022:pack"
+ja = "tystio.packs.ja:pack"
+jp = "tystio.packs.jp:pack"
+xlsx = "tystio.packs.xlsx:pack"
+docx = "tystio.packs.docx:pack"
+pptx = "tystio.packs.pptx:pack"
 
 [project.optional-dependencies]
 ko = []
@@ -78,28 +78,28 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = [
-    "_shared/src/motif",
-    "language/ko/src/motif",
-    "locale/kr/src/motif",
-    "language/zh/src/motif",
-    "language/en/src/motif",
-    "domain/finance/src/motif",
-    "format/hwpx/src/motif",
-    "integration/dart/src/motif",
-    "locale/cn/src/motif",
-    "locale/us/src/motif",
-    "integration/ecos/src/motif",
-    "integration/kosis/src/motif",
-    "integration/business/src/motif",
-    "governance/privacy/src/motif",
-    "governance/antimoneylaundering/src/motif",
-    "format/pdf/src/motif",
-    "protocol/iso20022/src/motif",
-    "language/ja/src/motif",
-    "locale/jp/src/motif",
-    "format/xlsx/src/motif",
-    "format/docx/src/motif",
-    "format/pptx/src/motif",
+    "_shared/src/tystio",
+    "language/ko/src/tystio",
+    "locale/kr/src/tystio",
+    "language/zh/src/tystio",
+    "language/en/src/tystio",
+    "domain/finance/src/tystio",
+    "format/hwpx/src/tystio",
+    "integration/dart/src/tystio",
+    "locale/cn/src/tystio",
+    "locale/us/src/tystio",
+    "integration/ecos/src/tystio",
+    "integration/kosis/src/tystio",
+    "integration/business/src/tystio",
+    "governance/privacy/src/tystio",
+    "governance/antimoneylaundering/src/tystio",
+    "format/pdf/src/tystio",
+    "protocol/iso20022/src/tystio",
+    "language/ja/src/tystio",
+    "locale/jp/src/tystio",
+    "format/xlsx/src/tystio",
+    "format/docx/src/tystio",
+    "format/pptx/src/tystio",
 ]
 dev-mode-dirs = [
     "_shared/src",

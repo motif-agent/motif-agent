@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 
 from block_fakes import EventLog, FakeCalls, codes, plain, plain_asked, running, scripted, verified
-from motif.agent.blocks.guardrail import (
+from tystio.agent.blocks.guardrail import (
     JUDGE_PROMPT,
     Ask,
     GuardrailDecision,
@@ -18,10 +18,10 @@ from motif.agent.blocks.guardrail import (
     Stage,
     guardrail,
 )
-from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.blocks.repository.search import Document
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import (
+from tystio.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
+from tystio.agent.blocks.repository.search import Document
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import (
     MODEL_ACTION,
     Context,
     ReleaseDecision,

@@ -3,9 +3,9 @@ from xml.etree.ElementTree import Element
 
 import pytest
 
-from motif.packs._shared import archive as shared
-from motif.packs._shared import package as opc
 from package_support import STRICT_RELATIONSHIP, archive, content_types, package, relationships
+from tystio.packs._shared import archive as shared
+from tystio.packs._shared import package as opc
 
 MAIN_TYPE = "application/vnd.example.main+xml"
 ACCEPTED = frozenset({MAIN_TYPE})

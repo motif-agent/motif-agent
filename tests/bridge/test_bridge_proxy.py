@@ -16,9 +16,9 @@ from bridge_fakes import (
     running,
     seam_for,
 )
-from motif.agent.bridge.contract import RequestRefused
-from motif.agent.bridge.proxy import model_proxy
-from motif.agent.bridge.transport import MediatedHttp
+from tystio.agent.bridge.contract import RequestRefused
+from tystio.agent.bridge.proxy import model_proxy
+from tystio.agent.bridge.transport import MediatedHttp
 
 BODY = {"model": "m", "max_tokens": 1, "messages": []}
 PAYLOAD = json.dumps(BODY).encode()

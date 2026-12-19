@@ -13,10 +13,10 @@
 <table><thead><tr><th scope="col">Term</th><th scope="col">Meaning</th></tr></thead><tbody>
 <tr><th scope="row"><a href="#mediation/routes">Route</a></th><td>The address of a managed call: a tuple of operation kind, resource and action, such as <code>(OperationKind.MODEL_CALL, "local", "complete")</code>.</td></tr>
 <tr><th scope="row"><a href="#mediation/routes">Adapter</a></th><td>The function that actually performs a route, for example your model function or a provider client.</td></tr>
-<tr><th scope="row"><a href="#mediation/permits">Mediation</a></th><td>Motif’s check of a call before its adapter runs. A denied call raises <code>MediationDenied</code> and the adapter is never called.</td></tr>
+<tr><th scope="row"><a href="#mediation/permits">Mediation</a></th><td>Tystio’s check of a call before its adapter runs. A denied call raises <code>MediationDenied</code> and the adapter is never called.</td></tr>
 <tr><th scope="row"><a href="#mediation/scopes">Call scope</a></th><td>The routes an agent may use, declared with <code>calls=</code> on <code>@app.agent</code>. A registered route outside it is denied with <code>node_scope</code>.</td></tr>
 <tr><th scope="row"><a href="#mediation/permits">Permit</a></th><td>A short-lived, single-use authorization issued for one approved call and checked again at dispatch.</td></tr>
-<tr><th scope="row"><a href="#integration/bridges">Provider / bridge</a></th><td>A registered upstream service (such as an LLM API) and the helper that routes an existing SDK client through Motif.</td></tr>
+<tr><th scope="row"><a href="#integration/bridges">Provider / bridge</a></th><td>A registered upstream service (such as an LLM API) and the helper that routes an existing SDK client through Tystio.</td></tr>
 </tbody></table>
 
 <h2 id="results">Verifying results</h2>
@@ -48,7 +48,7 @@
 <tr><th scope="row"><a href="#production/principals">Principal</a></th><td>Who a request is for and who acts on it: requester, actor (agent), service and tenant, passed as <code>PrincipalContext</code>.</td></tr>
 <tr><th scope="row"><a href="#production/configure">Policy bundle</a></th><td>A signed set of allowed permissions and required dimensions, loaded into a <code>PolicyHolder</code>.</td></tr>
 <tr><th scope="row"><a href="#troubleshooting/denials">Label / destination</a></th><td>Information-flow controls. A run carries labels for what it read; a state write must target a declared destination cleared for them.</td></tr>
-<tr><th scope="row"><a href="#audit/events">Audit event</a></th><td>A record of what Motif authorized, verified and decided, written to an audit sink such as <code>JsonlAuditSink</code>.</td></tr>
+<tr><th scope="row"><a href="#audit/events">Audit event</a></th><td>A record of what Tystio authorized, verified and decided, written to an audit sink such as <code>JsonlAuditSink</code>.</td></tr>
 </tbody></table>
 
 <h2 id="extend">Building blocks</h2>

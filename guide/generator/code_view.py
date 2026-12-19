@@ -12,7 +12,7 @@ CODE_BLOCK = re.compile(
 SHELL_TOKEN = re.compile(
     r"""(?P<string>"[^"\n]*"|'[^'\n]*')|(?P<comment>\#[^\n]*)|"""
     r"(?P<option>(?<![\w-])--?[a-zA-Z][\w-]*)|"
-    r"(?P<command>^[ \t]*(?:source|python[\d.]*|uvicorn|curl|motif-agent)\b)",
+    r"(?P<command>^[ \t]*(?:source|python[\d.]*|uvicorn|curl|tystio-agent)\b)",
     re.MULTILINE,
 )
 OUTPUT_TOKEN = re.compile(

@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.kernel.digest import (
+from tystio.agent.kernel.digest import (
     MAX_JSON_DEPTH,
     MAX_OBJECT_STARTS,
     JsonRefused,

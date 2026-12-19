@@ -1,0 +1,40 @@
+from collections.abc import Sequence
+
+from tystio.agent.blocks.context.service import Measure, Packed, packed
+from tystio.agent.blocks.repository.search import Document
+from tystio.agent.kernel.checks import is_count, require_count
+from tystio.agent.sdk import Context, block
+
+MODULE = "blocks/context/block.py"
+
+
+def require_consistent_arguments(
+    documents: Sequence[Document], budget: int, per_document: int, limit: int | None
+) -> None:
+    require_count(MODULE, "budget", budget, at_least=1)
+    if not is_count(per_document) or per_document < 0:
+        raise ValueError(f"{MODULE}: per_document: must not be negative")
+    if limit is not None:
+        require_count(MODULE, "limit", limit, at_least=1)
+    if not all(isinstance(document, Document) for document in documents):
+        raise ValueError(f"{MODULE}: documents: every item must be a Document")
+
+
+@block(
+    role="context.pack",
+    description="Fit ranked documents into a context budget, dropping duplicates first",
+)
+async def pack(
+    ctx: Context,
+    documents: Sequence[Document],
+    *,
+    budget: int,
+    measure: Measure = len,
+    per_document: int = 0,
+    limit: int | None = None,
+) -> Packed:
+    require_consistent_arguments(documents, budget, per_document, limit)
+    result = packed(documents, budget, measure, per_document, limit=limit)
+    if any(dropped.reason == "over_budget" for dropped in result.dropped):
+        ctx.annotate("budget", "exhausted")
+    return result

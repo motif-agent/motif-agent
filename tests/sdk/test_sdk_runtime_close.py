@@ -7,13 +7,13 @@ from typing import Any
 import pytest
 
 from app_support import TEST_PRINCIPAL, secure_kwargs
-from motif.agent import App
-from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink
-from motif.agent.kernel.effects.state import RecoveryMode
-from motif.agent.kernel.operation import OperationKind
-from motif.agent.ports.journal import EffectMeta
-from motif.agent.sdk import Context, Runtime, SdkError
-from motif.agent.sdk.execution.runtime import services_of
+from tystio.agent import App
+from tystio.agent.ext.audit.asynchronous import AsyncJsonlAuditSink
+from tystio.agent.kernel.effects.state import RecoveryMode
+from tystio.agent.kernel.operation import OperationKind
+from tystio.agent.ports.journal import EffectMeta
+from tystio.agent.sdk import Context, Runtime, SdkError
+from tystio.agent.sdk.execution.runtime import services_of
 
 
 async def test_closing_a_runtime_closes_its_sink_and_journal_and_refuses_new_runs(
@@ -44,7 +44,7 @@ async def test_closing_a_runtime_closes_its_sink_and_journal_and_refuses_new_run
 async def test_closing_an_app_closes_the_provider_connections_it_owns(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from motif.agent.bridge import transport
+    from tystio.agent.bridge import transport
 
     closed: list[str] = []
 
@@ -74,7 +74,7 @@ def test_the_fastapi_lifespan_closes_the_runtime_when_the_server_stops() -> None
     fastapi = pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
 
-    from motif.agent.ext.integrations.fastapi import install
+    from tystio.agent.ext.integrations.fastapi import install
 
     runtime = Runtime.development()
     api = fastapi.FastAPI()

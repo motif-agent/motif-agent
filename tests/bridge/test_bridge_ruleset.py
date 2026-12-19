@@ -2,8 +2,8 @@ from typing import Any
 
 import pytest
 
-from motif.agent.bridge.contract import RequestRefused
-from motif.agent.bridge.ruleset import Endpoint, Ruleset, RulesetDiff, ToolRules, refusal
+from tystio.agent.bridge.contract import RequestRefused
+from tystio.agent.bridge.ruleset import Endpoint, Ruleset, RulesetDiff, ToolRules, refusal
 
 M = "test/module.py"
 

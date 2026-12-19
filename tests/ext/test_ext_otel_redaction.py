@@ -11,14 +11,14 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from motif.agent import App
-from motif.agent.ext.integrations.otel.bridge import OtelBridge
-from motif.agent.ext.integrations.otel.decorator import observe
-from motif.agent.ext.integrations.otel.mapping import INPUT_ATTRIBUTE, OUTPUT_ATTRIBUTE
-from motif.agent.ext.redaction import REDACTION_FAILED
-from motif.agent.ext.replay.recording import Recorder, RecordingLedger, RecordVault
-from motif.agent.kernel.operation import Operation, OperationKind
-from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
+from tystio.agent import App
+from tystio.agent.ext.integrations.otel.bridge import OtelBridge
+from tystio.agent.ext.integrations.otel.decorator import observe
+from tystio.agent.ext.integrations.otel.mapping import INPUT_ATTRIBUTE, OUTPUT_ATTRIBUTE
+from tystio.agent.ext.redaction import REDACTION_FAILED
+from tystio.agent.ext.replay.recording import Recorder, RecordingLedger, RecordVault
+from tystio.agent.kernel.operation import Operation, OperationKind
+from tystio.agent.kernel.principal import PrincipalContext, PrincipalRef
 
 API = "https://api.example.com"
 SECRET_REPLY = "patient John has HIV"
@@ -170,7 +170,7 @@ def test_record_exchange_withholds_text_that_is_not_utf8() -> None:
 
 
 def _event(kind: str) -> Any:
-    from motif.agent.kernel.audit import AuditEvent, AuditEventType
+    from tystio.agent.kernel.audit import AuditEvent, AuditEventType
 
     return AuditEvent(
         event_id="e",

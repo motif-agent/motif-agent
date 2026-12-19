@@ -1,13 +1,13 @@
-# motif.packs.en
+# tystio.packs.en
 
-English language pack for [motif-agent](https://github.com/motif-agent/motif-agent): numbers, dates, periods and quantities in English.
+English language pack for [tystio-agent](https://github.com/motif-agent/motif-agent): numbers, dates, periods and quantities in English.
 
 ```bash
-pip install "motif-agent[en]"
+pip install "tystio-agent[en]"
 ```
 
 ```python
-from motif.packs import en
+from tystio.packs import en
 ```
 
-The pack ships in `motif-packs`; the `en` extra installs it and its third-party packages.
+The pack ships in `tystio-packs`; the `en` extra installs it and its third-party packages.

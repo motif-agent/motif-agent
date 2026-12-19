@@ -16,8 +16,8 @@ def test_the_core_source_is_scanned_here_and_the_installed_core_elsewhere(tmp_pa
 def test_only_findings_in_this_repository_are_reported() -> None:
     report = (
         "packs/a.py:3: unused variable 'x' (60% confidence)\n"
-        "/venv/site-packages/motif/agent/b.py:9: unused method 'y' (60% confidence)\n"
-        ".venv/lib/site-packages/motif/agent/c.py:1: unused function 'z' (60% confidence)\n"
+        "/venv/site-packages/tystio/agent/b.py:9: unused method 'y' (60% confidence)\n"
+        ".venv/lib/site-packages/tystio/agent/c.py:1: unused function 'z' (60% confidence)\n"
     )
     assert checker.own_findings(report) == ["packs/a.py:3: unused variable 'x' (60% confidence)"]
 

@@ -15,7 +15,7 @@ RULE_ID = re.compile(r"[a-z][a-z0-9_]*")
 ARTICLE = re.compile(r"제[0-9]+조")
 REQUIRED = ("id", "term", "source", "effective")
 DATA_STATEMENTS = (ast.ImportFrom, ast.Assign, ast.AnnAssign)
-DATA_SOURCES = frozenset({"datetime", "decimal", "motif"})
+DATA_SOURCES = frozenset({"datetime", "decimal", "tystio"})
 LOGIC_NODES = (
     ast.Lambda,
     ast.IfExp,
@@ -70,7 +70,7 @@ def _statement_problems(where: str, tree: ast.Module) -> Iterator[str]:
             yield f"{where}:{node.lineno}: rule modules hold data only, not {type(node).__name__}"
             continue
         if isinstance(node, ast.ImportFrom) and not _data_import(node):
-            yield f"{where}:{node.lineno}: rule modules import only from datetime, decimal, motif"
+            yield f"{where}:{node.lineno}: rule modules import only from datetime, decimal, tystio"
             continue
         for inner in ast.walk(node):
             if isinstance(inner, LOGIC_NODES):
@@ -175,7 +175,7 @@ RULES = (
     Rule(
         "RUL104",
         "연도 폴더의 모듈",
-        "`datetime`·`decimal`·`motif` 밖에서 import하거나, 그 모듈이 import한 이름 밖의 것을 "
+        "`datetime`·`decimal`·`tystio` 밖에서 import하거나, 그 모듈이 import한 이름 밖의 것을 "
         "부름(`open()`, `date.today()` 등)",
     ),
     Rule(

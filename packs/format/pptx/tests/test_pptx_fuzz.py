@@ -3,9 +3,9 @@ import time
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from motif.packs.pptx import slide, table, text
 from pptx_support import NAMESPACES, paragraph, presentation, shape, title
 from pptx_support import slide as page
+from tystio.packs.pptx import slide, table, text
 
 FUZZ = settings(max_examples=150, derandomize=True, database=None, deadline=None)
 TIME_LIMIT_SECONDS = 5

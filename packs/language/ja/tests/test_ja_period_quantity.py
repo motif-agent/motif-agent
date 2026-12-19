@@ -1,7 +1,7 @@
 import pytest
 
-from motif.agent.sdk import json_value
-from motif.packs.ja import period, quantity
+from tystio.agent.sdk import json_value
+from tystio.packs.ja import period, quantity
 
 
 @pytest.mark.parametrize(

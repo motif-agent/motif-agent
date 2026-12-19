@@ -5,11 +5,11 @@ from typing import Any
 import pytest
 
 from block_fakes import running, scripted
-from motif.agent.blocks.generate import GenerationInvalid, GroundingVerifier
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.repository.search import Document
-from motif.agent.recipes.summarization import COMBINE_PROMPT, summarize_document
-from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, agent
+from tystio.agent.blocks.generate import GenerationInvalid, GroundingVerifier
+from tystio.agent.blocks.repository.model import ModelProvider, ModelRequest
+from tystio.agent.blocks.repository.search import Document
+from tystio.agent.recipes.summarization import COMBINE_PROMPT, summarize_document
+from tystio.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, agent
 
 
 def counting() -> tuple[ModelProvider, list[ModelRequest]]:

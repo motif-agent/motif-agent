@@ -2,17 +2,17 @@ from typing import Any
 
 import pytest
 
-from motif.agent.kernel.digest import snapshot_of
-from motif.agent.kernel.labels import ClassificationLevel, Destination, SecurityLabel
-from motif.agent.kernel.operation import MediationDenied, OperationKind, Route
-from motif.agent.sdk import Runtime
-from motif.agent.sdk.execution import effect_calls
-from motif.agent.sdk.execution.adapters import json_adapter
-from motif.agent.sdk.execution.development import declared_registry
-from motif.agent.sdk.execution.frame import frame_of
-from motif.agent.sdk.execution.runtime import services_of
-from motif.agent.sdk.security.config import OUTBOUND_SOURCE_KINDS, SecurityConfig
-from motif.agent.sdk.security.validation import DISCLOSURE_KINDS
+from tystio.agent.kernel.digest import snapshot_of
+from tystio.agent.kernel.labels import ClassificationLevel, Destination, SecurityLabel
+from tystio.agent.kernel.operation import MediationDenied, OperationKind, Route
+from tystio.agent.sdk import Runtime
+from tystio.agent.sdk.execution import effect_calls
+from tystio.agent.sdk.execution.adapters import json_adapter
+from tystio.agent.sdk.execution.development import declared_registry
+from tystio.agent.sdk.execution.frame import frame_of
+from tystio.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.security.config import OUTBOUND_SOURCE_KINDS, SecurityConfig
+from tystio.agent.sdk.security.validation import DISCLOSURE_KINDS
 
 CONFIDENTIAL = SecurityLabel(ClassificationLevel.CONFIDENTIAL)
 PUBLIC = SecurityLabel(ClassificationLevel.PUBLIC)

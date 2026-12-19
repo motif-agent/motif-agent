@@ -45,7 +45,7 @@ withheld</code></pre>
 </tbody></table>
 
 <h2 id="ready-made">Use ready-made release checks</h2>
-<p><code>motif.agent.blocks.assurance</code> has two verifiers you configure instead of write. Pass them to <code>OutputGate(verifiers=...)</code> or <code>Runtime.development(verifiers=...)</code>, and require their dimensions like any other.</p>
+<p><code>tystio.agent.blocks.assurance</code> has two verifiers you configure instead of write. Pass them to <code>OutputGate(verifiers=...)</code> or <code>Runtime.development(verifiers=...)</code>, and require their dimensions like any other.</p>
 <div class="snip"><div class="snip-head"><span>assurance_checks.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%ASSURANCE_CHECKS_CODE%%</code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code>python assurance_checks.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>release []
@@ -58,7 +58,7 @@ block [&#x27;injection_suspected&#x27;]</code></pre>
 </tbody></table>
 
 <h2 id="human-review">Ask a person to review a result</h2>
-<p><code>HumanReviewVerifier(ledger, dimension_id, claim)</code> in <code>motif.agent.ext.trust.human_review</code> passes a dimension only when a person allowed by the ledger approved this exact value. The ledger needs a requirement for <code>review_route(dimension_id)</code>.</p>
+<p><code>HumanReviewVerifier(ledger, dimension_id, claim)</code> in <code>tystio.agent.ext.trust.human_review</code> passes a dimension only when a person allowed by the ledger approved this exact value. The ledger needs a requirement for <code>review_route(dimension_id)</code>.</p>
 <div class="snip"><div class="snip-head"><span>human_review.py</span><button class="copy" type="button">Copy</button></div><pre class="code" data-language="python" tabindex="0"><code>%%HUMAN_REVIEW_CODE%%</code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code>python human_review.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>no-review abstain [&#x27;human_review_missing&#x27;]

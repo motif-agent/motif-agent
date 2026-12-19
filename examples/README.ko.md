@@ -1,14 +1,14 @@
 # 예제
 
-각 예제는 `motif-agent`만 설치하면 혼자 실행됩니다. API 키, 데이터베이스, 네트워크가 필요 없습니다. 저장소 루트에서 실행합니다.
+각 예제는 `tystio-agent`만 설치하면 혼자 실행됩니다. API 키, 데이터베이스, 네트워크가 필요 없습니다. 저장소 루트에서 실행합니다.
 
 ```bash
-python examples/01_hello_motif.py
+python examples/01_hello_tystio.py
 ```
 
 `tests/project/test_project_examples.py`가 모든 예제를 실행해 아래 출력과 비교합니다.
 
-## [01_hello_motif.py](01_hello_motif.py): Hello Motif
+## [01_hello_tystio.py](01_hello_tystio.py): Hello Tystio
 
 첫 실행: 로컬 모델이 답하고, 검사를 통과한 답은 공개하고 빈 답은 막습니다.
 
@@ -78,13 +78,13 @@ operator resolution: confirmed
 req-1: acme: ticket T-1 is waiting on the customer
 req-2 denied: node_scope
 tickets deleted by the tool: []
-customer lookups outside Motif: ['T-1', 'T-2']
+customer lookups outside Tystio: ['T-1', 'T-2']
 req-3 after close: refused
 ```
 
 ## 브라우저 예제
 
-[browser/](browser/) 아래 두 페이지는 Pyodide로 브라우저 안에서 Motif를 실행합니다. 방문자는 누가 답할지 고릅니다. 방문자 자신의 Claude 계정으로 Claude가 답하거나, 계정 없이 도는 규칙 엔진이 답합니다. 어느 쪽이든 송출 게이트가 규정 데이터로 답을 다시 계산해 통과한 것만 보여 줍니다. 시연 스위치는 답을 일부러 망가뜨려 게이트가 막는 모습을 보여 줍니다.
+[browser/](browser/) 아래 두 페이지는 Pyodide로 브라우저 안에서 Tystio를 실행합니다. 방문자는 누가 답할지 고릅니다. 방문자 자신의 Claude 계정으로 Claude가 답하거나, 계정 없이 도는 규칙 엔진이 답합니다. 어느 쪽이든 송출 게이트가 규정 데이터로 답을 다시 계산해 통과한 것만 보여 줍니다. 시연 스위치는 답을 일부러 망가뜨려 게이트가 막는 모습을 보여 줍니다.
 
 | 페이지 | 바로 해 보기 | 검사하는 것 |
 |---|---|---|
@@ -93,6 +93,6 @@ req-3 after close: refused
 
 예제마다 README에 검사 항목, 시연 스위치, 예상 결과, 파일을 적었습니다. 각 페이지에서도 여기 코드로 가는 링크가 있습니다.
 
-`python scripts/build_browser_examples.py`는 이 릴리스로 각 페이지의 파일을 `dist/browser/<페이지>/`에 씁니다. 페이지, 앱 코드, 규정 데이터, manifest, 에이전트 뷰어, Motif 소스입니다. Pyodide 0.27.7은 그 옆 `pyodide/`에서 제공하며 빌드하지 않습니다. `tests/project/test_project_browser_examples.py`가 두 앱을 규칙 엔진으로 실행하고 모든 시연 스위치를 확인합니다.
+`python scripts/build_browser_examples.py`는 이 릴리스로 각 페이지의 파일을 `dist/browser/<페이지>/`에 씁니다. 페이지, 앱 코드, 규정 데이터, manifest, 에이전트 뷰어, Tystio 소스입니다. Pyodide 0.27.7은 그 옆 `pyodide/`에서 제공하며 빌드하지 않습니다. `tests/project/test_project_browser_examples.py`가 두 앱을 규칙 엔진으로 실행하고 모든 시연 스위치를 확인합니다.
 
 두 페이지는 프로토타입이며 법률·세무 자문이 아닙니다. 연말정산 조문은 요지이며 아직 법제처 원문과 대조하지 않았습니다.

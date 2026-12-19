@@ -1,6 +1,6 @@
 """Every standard-block verifier refuses to pass a subject that lacks what it reads.
 
-Verifiers are discovered by walking ``motif.agent.blocks``, so a new verifier is
+Verifiers are discovered by walking ``tystio.agent.blocks``, so a new verifier is
 covered as soon as it exists: the contract test fails until it gets a factory in
 ``CASES`` below.
 
@@ -17,27 +17,27 @@ from typing import Any
 
 import pytest
 
-import motif.agent.blocks
+import tystio.agent.blocks
 from block_fakes import FakeCalls, verified
-from motif.agent.blocks.assurance import ComplianceVerifier, InjectionVerifier
-from motif.agent.blocks.calculate import CalculationVerifier
-from motif.agent.blocks.classify import AllowedLabelVerifier
-from motif.agent.blocks.date import DateVerifier
-from motif.agent.blocks.entity import MasterCodeVerifier
-from motif.agent.blocks.extract import SpanInSourceVerifier
-from motif.agent.blocks.generate import CitationVerifier, GroundingVerifier
-from motif.agent.blocks.guardrail import GuardrailVerifier, ModelCheck
-from motif.agent.blocks.output import SchemaVerifier
-from motif.agent.blocks.pii import PiiVerifier
-from motif.agent.blocks.reconcile import ReconciliationVerifier
-from motif.agent.blocks.reconcile.service import reconciled
-from motif.agent.blocks.repository.master import MasterProvider, MasterQuery, MasterRecord
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
-from motif.agent.kernel.values import json_value
-from motif.agent.sdk import Verdict
+from tystio.agent.blocks.assurance import ComplianceVerifier, InjectionVerifier
+from tystio.agent.blocks.calculate import CalculationVerifier
+from tystio.agent.blocks.classify import AllowedLabelVerifier
+from tystio.agent.blocks.date import DateVerifier
+from tystio.agent.blocks.entity import MasterCodeVerifier
+from tystio.agent.blocks.extract import SpanInSourceVerifier
+from tystio.agent.blocks.generate import CitationVerifier, GroundingVerifier
+from tystio.agent.blocks.guardrail import GuardrailVerifier, ModelCheck
+from tystio.agent.blocks.output import SchemaVerifier
+from tystio.agent.blocks.pii import PiiVerifier
+from tystio.agent.blocks.reconcile import ReconciliationVerifier
+from tystio.agent.blocks.reconcile.service import reconciled
+from tystio.agent.blocks.repository.master import MasterProvider, MasterQuery, MasterRecord
+from tystio.agent.blocks.repository.model import ModelProvider, ModelRequest
+from tystio.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
+from tystio.agent.kernel.values import json_value
+from tystio.agent.sdk import Verdict
 
-BLOCKS = motif.agent.blocks.__name__
+BLOCKS = tystio.agent.blocks.__name__
 
 
 async def never_completes(request: ModelRequest) -> Mapping[str, Any]:
@@ -159,7 +159,7 @@ def is_verifier(value: object) -> bool:
 
 def discovered_verifiers() -> list[str]:
     found: set[str] = set()
-    for info in pkgutil.walk_packages(motif.agent.blocks.__path__, f"{BLOCKS}."):
+    for info in pkgutil.walk_packages(tystio.agent.blocks.__path__, f"{BLOCKS}."):
         module = importlib.import_module(info.name)
         for value in vars(module).values():
             if is_verifier(value) and value.__module__ == module.__name__:

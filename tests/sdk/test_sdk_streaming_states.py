@@ -2,9 +2,9 @@ from collections.abc import Awaitable, Callable
 
 import pytest
 
-from motif.agent.kernel.digest import snapshot_of
-from motif.agent.kernel.release import ReleaseDecision, ReleaseResult
-from motif.agent.sdk.release.streaming import (
+from tystio.agent.kernel.digest import snapshot_of
+from tystio.agent.kernel.release import ReleaseDecision, ReleaseResult
+from tystio.agent.sdk.release.streaming import (
     ListSink,
     StreamAborted,
     StreamClosed,

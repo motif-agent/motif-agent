@@ -13,10 +13,10 @@
 <table><thead><tr><th scope="col">용어</th><th scope="col">의미</th></tr></thead><tbody>
 <tr><th scope="row"><a href="#mediation/routes">경로 (route)</a></th><td>관리되는 호출의 주소입니다. 작업 종류, 리소스, 액션의 튜플로, 예를 들면 <code>(OperationKind.MODEL_CALL, "local", "complete")</code>입니다.</td></tr>
 <tr><th scope="row"><a href="#mediation/routes">어댑터</a></th><td>경로를 실제로 수행하는 함수입니다. 모델 함수나 provider 클라이언트가 여기에 해당합니다.</td></tr>
-<tr><th scope="row"><a href="#mediation/permits">중재 (mediation)</a></th><td>어댑터가 실행되기 전에 Motif가 호출을 검사하는 과정입니다. 거부된 호출은 <code>MediationDenied</code>를 던지고 어댑터는 호출되지 않습니다.</td></tr>
+<tr><th scope="row"><a href="#mediation/permits">중재 (mediation)</a></th><td>어댑터가 실행되기 전에 Tystio가 호출을 검사하는 과정입니다. 거부된 호출은 <code>MediationDenied</code>를 던지고 어댑터는 호출되지 않습니다.</td></tr>
 <tr><th scope="row"><a href="#mediation/scopes">호출 범위</a></th><td><code>@app.agent</code>의 <code>calls=</code>로 선언한, 에이전트가 쓸 수 있는 경로입니다. 범위 밖의 등록된 경로는 <code>node_scope</code>로 거부됩니다.</td></tr>
 <tr><th scope="row"><a href="#mediation/permits">허가 (permit)</a></th><td>승인된 호출 하나에 발급되는 짧은 수명의 일회용 허가입니다. 실제 전송 시점에 다시 확인합니다.</td></tr>
-<tr><th scope="row"><a href="#integration/bridges">provider / 브리지</a></th><td>등록된 외부 서비스(LLM API 등)와, 기존 SDK 클라이언트를 Motif를 거치게 만드는 도우미입니다.</td></tr>
+<tr><th scope="row"><a href="#integration/bridges">provider / 브리지</a></th><td>등록된 외부 서비스(LLM API 등)와, 기존 SDK 클라이언트를 Tystio를 거치게 만드는 도우미입니다.</td></tr>
 </tbody></table>
 
 <h2 id="results">결과 검증</h2>
@@ -48,7 +48,7 @@
 <tr><th scope="row"><a href="#production/principals">주체 (principal)</a></th><td>요청의 대상과 수행자입니다. 요청자, 행위자(에이전트), 서비스, 테넌트를 <code>PrincipalContext</code>로 전달합니다.</td></tr>
 <tr><th scope="row"><a href="#production/configure">정책 번들</a></th><td>허용 권한과 필수 차원을 담은 서명된 묶음으로, <code>PolicyHolder</code>에 불러옵니다.</td></tr>
 <tr><th scope="row"><a href="#troubleshooting/denials">레이블 / 목적지</a></th><td>정보 흐름 제어입니다. 실행은 읽은 데이터의 레이블을 갖고, 상태 쓰기는 그 레이블을 허용하는 선언된 목적지로만 할 수 있습니다.</td></tr>
-<tr><th scope="row"><a href="#audit/events">감사 이벤트</a></th><td>Motif가 승인, 검증, 판정한 내용의 기록입니다. <code>JsonlAuditSink</code> 같은 감사 싱크에 씁니다.</td></tr>
+<tr><th scope="row"><a href="#audit/events">감사 이벤트</a></th><td>Tystio가 승인, 검증, 판정한 내용의 기록입니다. <code>JsonlAuditSink</code> 같은 감사 싱크에 씁니다.</td></tr>
 </tbody></table>
 
 <h2 id="extend">구성 요소</h2>

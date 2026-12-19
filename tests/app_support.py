@@ -4,21 +4,21 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from motif.agent._internal.runtime.policy.holder import PolicyHolder
-from motif.agent.app import SigningKeys
-from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
-from motif.agent.ext.trust.authoring import seal
-from motif.agent.kernel.audit import AuditEvent
-from motif.agent.kernel.permission import StaticDirectory
-from motif.agent.kernel.permission_value import Permission
-from motif.agent.kernel.policy.bundle import PolicyBundle, RiskTier
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
-from motif.agent.kernel.signing import HmacVerifier
-from motif.agent.platform.clock import wall_clock
-from motif.agent.sdk import MODEL_ACTION, SecurityConfig
-from motif.agent.sdk.security.signing import HmacSigner
+from tystio.agent._internal.runtime.policy.holder import PolicyHolder
+from tystio.agent.app import SigningKeys
+from tystio.agent.ext.storage.journal import FileEffectJournal
+from tystio.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
+from tystio.agent.ext.trust.authoring import seal
+from tystio.agent.kernel.audit import AuditEvent
+from tystio.agent.kernel.permission import StaticDirectory
+from tystio.agent.kernel.permission_value import Permission
+from tystio.agent.kernel.policy.bundle import PolicyBundle, RiskTier
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.kernel.principal import PrincipalContext, PrincipalRef
+from tystio.agent.kernel.signing import HmacVerifier
+from tystio.agent.platform.clock import wall_clock
+from tystio.agent.sdk import MODEL_ACTION, SecurityConfig
+from tystio.agent.sdk.security.signing import HmacSigner
 
 BUNDLE_KEY = b"b" * 32
 JOURNALS = itertools.count()

@@ -1,9 +1,9 @@
 from typing import Any
 
-from motif.agent import App
-from motif.agent.sdk import Context
-from motif.packs import privacy
-from motif.packs.privacy import _tools, pack
+from tystio.agent import App
+from tystio.agent.sdk import Context
+from tystio.packs import privacy
+from tystio.packs.privacy import _tools, pack
 
 
 def test_the_pack_declares_its_metadata_and_tools() -> None:

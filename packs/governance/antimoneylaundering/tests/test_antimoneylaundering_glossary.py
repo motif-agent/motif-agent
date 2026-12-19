@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-from motif.packs.antimoneylaundering import glossary
+from tystio.packs.antimoneylaundering import glossary
 
 SOURCE = Path(glossary.__file__).parent
 

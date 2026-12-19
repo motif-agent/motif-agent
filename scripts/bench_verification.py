@@ -14,13 +14,13 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink
-from motif.agent.ext.audit.jsonl import JsonlAuditSink
-from motif.agent.ext.audit.sqlite import SqliteAuditSink
-from motif.agent.kernel.audit import AuditEvent
-from motif.agent.kernel.digest import Snapshot
-from motif.agent.kernel.operation import Operation, OperationKind
-from motif.agent.sdk import (
+from tystio.agent.ext.audit.asynchronous import AsyncJsonlAuditSink
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink
+from tystio.agent.ext.audit.sqlite import SqliteAuditSink
+from tystio.agent.kernel.audit import AuditEvent
+from tystio.agent.kernel.digest import Snapshot
+from tystio.agent.kernel.operation import Operation, OperationKind
+from tystio.agent.sdk import (
     MODEL_ACTION,
     ReleaseDecision,
     Runtime,
@@ -429,7 +429,7 @@ def failures(results: Sequence[Measurement]) -> list[str]:
 
 
 def main() -> int:
-    logging.getLogger("motif.agent.sdk.security.signing").setLevel(logging.ERROR)
+    logging.getLogger("tystio.agent.sdk.security.signing").setLevel(logging.ERROR)
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--only")

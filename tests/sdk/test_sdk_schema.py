@@ -4,7 +4,7 @@ from typing import Annotated, Any
 
 import pytest
 
-from motif.agent.sdk.schema import parameters_schema, parser_of, schema_of
+from tystio.agent.sdk.schema import parameters_schema, parser_of, schema_of
 
 
 def test_annotated_text_becomes_a_description() -> None:

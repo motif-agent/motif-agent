@@ -1,7 +1,7 @@
 import asyncio
 
-from motif.agent.app import App
-from motif.agent.sdk import MODEL_ACTION, Context, OperationKind, ReleaseResult
+from tystio.agent.app import App
+from tystio.agent.sdk import MODEL_ACTION, Context, OperationKind, ReleaseResult
 
 
 async def local_model(request: dict) -> dict:

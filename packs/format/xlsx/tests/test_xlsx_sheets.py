@@ -3,10 +3,10 @@ from decimal import Decimal
 
 import pytest
 
-from motif.packs import xlsx
-from motif.packs.xlsx import _formulas, _workbook, sheet
-from motif.packs.xlsx.sheet import Cell, CellError, Sheet
 from package_support import STRICT_RELATIONSHIP, content_types, relationships
+from tystio.packs import xlsx
+from tystio.packs.xlsx import _formulas, _workbook, sheet
+from tystio.packs.xlsx.sheet import Cell, CellError, Sheet
 from xlsx_support import book, cell, row, strings, workbook, worksheet
 
 STRICT = "http://purl.oclc.org/ooxml/spreadsheetml/main"

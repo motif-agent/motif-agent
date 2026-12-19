@@ -1,4 +1,4 @@
-from motif.packs import ecos
+from tystio.packs import ecos
 
 
 def test_the_pack_declares_its_name_group_and_codes() -> None:

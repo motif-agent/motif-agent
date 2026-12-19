@@ -3,10 +3,10 @@ from typing import Any
 
 import pytest
 
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.kernel.effects.state import EffectState
-from motif.agent.kernel.receipts import Verdict
-from motif.agent.sdk import (
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.kernel.effects.state import EffectState
+from tystio.agent.kernel.receipts import Verdict
+from tystio.agent.sdk import (
     MODEL_ACTION,
     AgentRegistry,
     Context,
@@ -31,10 +31,10 @@ from motif.agent.sdk import (
     register,
     verifier,
 )
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.execution.frame import frame_of
-from motif.agent.sdk.execution.runtime import services_of
-from motif.agent.sdk.testing import RecordedEvents
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution.frame import frame_of
+from tystio.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.testing import RecordedEvents
 from waiting import park
 
 
@@ -220,9 +220,9 @@ async def test_a_resume_that_lost_a_confirmed_result_needs_review_not_a_rerun() 
 async def test_a_relabelled_failure_cannot_be_superseded() -> None:
     import dataclasses
 
-    from motif.agent.kernel.digest import snapshot_of
-    from motif.agent.kernel.receipts import ReceiptRecordRefused
-    from motif.agent.sdk.execution.receipts import MediatedVerificationCalls
+    from tystio.agent.kernel.digest import snapshot_of
+    from tystio.agent.kernel.receipts import ReceiptRecordRefused
+    from tystio.agent.sdk.execution.receipts import MediatedVerificationCalls
 
     calls = {"count": 0}
 

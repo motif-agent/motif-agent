@@ -2,11 +2,11 @@ from typing import Any
 
 import pytest
 
-from motif.agent import App
-from motif.agent.sdk import Context
-from motif.packs import finance
-from motif.packs.finance import _tools, pack
-from motif.packs.finance.loan import interest
+from tystio.agent import App
+from tystio.agent.sdk import Context
+from tystio.packs import finance
+from tystio.packs.finance import _tools, pack
+from tystio.packs.finance.loan import interest
 
 
 def test_the_pack_declares_its_metadata_and_canonical_tools() -> None:

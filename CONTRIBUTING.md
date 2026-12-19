@@ -1,4 +1,4 @@
-# Contributing to Motif
+# Contributing to Tystio
 
 Thank you for helping. This page gets you from a fresh clone to an open pull request. The full rule book for the core and the packs is [CONTRIBUTING.ko.md](CONTRIBUTING.ko.md) (Korean); every rule marked **[CI]** there is checked automatically, so a green `make quality` already means you follow most of it.
 
@@ -10,7 +10,7 @@ You need Python 3.12 or later, [uv](https://docs.astral.sh/uv/) and `make`. CI r
 
 ```bash
 git clone https://github.com/motif-agent/motif-agent.git
-cd motif-agent
+cd tystio-agent
 make setup
 make quality
 ```
@@ -37,10 +37,10 @@ make quality
 
 | You changed | Run before you push |
 |---|---|
-| core code under `src/motif/agent` | `make quality` |
+| core code under `src/tystio/agent` | `make quality` |
 | a pack under `packs/` | `make quality` and `make test-pack PACK=<pack>` |
 | `pyproject.toml`, the extras or the build | `make dist-check` |
-| a public name (anything in a Public or Extension module's `__all__`, see [API stability](https://motif-agent.github.io/motif-agent/#stability)) | `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`, then review the diff of `tests/project/public_surface.json` |
+| a public name (anything in a Public or Extension module's `__all__`, see [API stability](https://motif-agent.github.io/motif-agent/#stability)) | `TYSTIO_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`, then review the diff of `tests/project/public_surface.json` |
 | the developer guide under `guide/` | `python3 guide/generator/build.py`, then `make test-docs` (see [guide/README.md](guide/README.md)) |
 | `README.md` or `README.ko.md` | change both; the Quick Start in each is run by the tests |
 

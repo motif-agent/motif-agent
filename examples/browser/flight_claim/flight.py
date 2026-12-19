@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from motif.agent.devtools.app import AgentApp
-from motif.agent.sdk import (
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.sdk import (
     AuditEvent,
     Context,
     Diagnostic,
@@ -637,10 +637,10 @@ def tamper_letter(letter: Json, bugs: frozenset[str]) -> Json:
 
 
 def browser_ask() -> Ask:
-    from js import motifAsk  # type: ignore[import-not-found]
+    from js import tystioAsk  # type: ignore[import-not-found]
 
     async def ask(prompt: str, tools: str) -> str:
-        return str(await motifAsk(prompt, tools))
+        return str(await tystioAsk(prompt, tools))
 
     return ask
 

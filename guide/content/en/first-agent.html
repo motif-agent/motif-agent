@@ -1,5 +1,5 @@
-<p class="lead">Use Motif to authorize Python agent calls and check results before your application delivers them.</p>
-<p><a href="#getting-started/install">Install Motif</a> · <a href="#getting-started/run">Run local code</a></p>
+<p class="lead">Use Tystio to authorize Python agent calls and check results before your application delivers them.</p>
+<p><a href="#getting-started/install">Install Tystio</a> · <a href="#getting-started/run">Run local code</a></p>
 <h2 id="introduction">Introduction</h2>
 %%DIAGRAM:first_run%%
 <p>Start with a local model function. Then restrict which routes the agent can use and require a non-empty answer before release.</p>
@@ -8,10 +8,10 @@
 <p>Use Python 3.12 or later. The package lists Python 3.12, 3.13 and 3.14. These commands use a POSIX shell and Python 3.12.</p>
 <pre class="code" data-language="bash" tabindex="0"><code>python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install &quot;motif-agent==0.4.0&quot;</code></pre>
+python -m pip install &quot;tystio-agent==0.4.0&quot;</code></pre>
 <table><thead><tr><th scope="col">Requirement</th><th scope="col">For the first run</th></tr></thead><tbody>
 <tr><th scope="row">Dependencies</th><td>None. The command-line tools that load an app need the <code>viewer</code> extra; see <a href="#cli/commands">the command line</a>.</td></tr>
-<tr><th scope="row">Environment variables</th><td>None. If the shell inherits <code>MOTIF_ENV=production</code>, use a local development shell.</td></tr>
+<tr><th scope="row">Environment variables</th><td>None. If the shell inherits <code>TYSTIO_ENV=production</code>, use a local development shell.</td></tr>
 <tr><th scope="row">External services</th><td>None at runtime. Package installation needs access to your package index.</td></tr>
 <tr><th scope="row">Optional extras</th><td>Install extras only for integrations you use. See <a href="#configuration/extras">the extras table</a>.</td></tr>
 </tbody></table>

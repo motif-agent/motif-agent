@@ -4,16 +4,16 @@ from typing import Any, SupportsFloat, cast
 import pytest
 
 from block_fakes import plain, running, scripted
-from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.blocks.repository.search import Document
-from motif.agent.blocks.rerank import (
+from tystio.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
+from tystio.agent.blocks.repository.search import Document
+from tystio.agent.blocks.rerank import (
     RERANK_PROMPT,
     RerankProvider,
     RerankRequest,
     RerankResponseInvalid,
     rerank,
 )
-from motif.agent.kernel.operation import MediationDenied
+from tystio.agent.kernel.operation import MediationDenied
 
 DOCUMENTS = (
     Document("a", "apples", 0.1, {"src": "bm25"}),

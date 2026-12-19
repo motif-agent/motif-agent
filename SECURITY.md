@@ -1,6 +1,6 @@
 # Security policy
 
-Motif mediates model and tool calls, verifies results before release and keeps audit and effect records. A flaw in any of these is a security issue even when it needs no exploit code: a call that runs without a permit, a result released without the checks its policy requires, an audit record that can be changed without detection, or a secret that reaches a log, an error or a `repr`.
+Tystio mediates model and tool calls, verifies results before release and keeps audit and effect records. A flaw in any of these is a security issue even when it needs no exploit code: a call that runs without a permit, a result released without the checks its policy requires, an audit record that can be changed without detection, or a secret that reaches a log, an error or a `repr`.
 
 ## Supported versions
 
@@ -9,7 +9,7 @@ Motif mediates model and tool calls, verifies results before release and keeps a
 | 0.4.x | Yes |
 | 0.2.x and earlier | No. Upgrade to 0.4 with the [upgrade guide](https://motif-agent.github.io/motif-agent/#migration). 0.3 was never released |
 
-Motif is pre-1.0. A fix lands in the latest minor release only.
+Tystio is pre-1.0. A fix lands in the latest minor release only.
 
 ## Report a vulnerability
 
@@ -32,10 +32,10 @@ If a report goes unanswered for 14 days, reply on the same report to raise it ag
 
 ## Scope
 
-In scope: the code in this repository, including every pack under `packs/`, and the published `motif-agent` and `motif-packs` distributions.
+In scope: the code in this repository, including every pack under `packs/`, and the published `tystio-agent` and `tystio-packs` distributions.
 
 Out of scope:
 
-- vulnerabilities in third-party dependencies with no Motif-specific impact; report those upstream
-- behavior that the protection report (`motif-agent check`) or the documentation already names as unprotected in the development posture (`Runtime.development`, `App.development`)
+- vulnerabilities in third-party dependencies with no Tystio-specific impact; report those upstream
+- behavior that the protection report (`tystio-agent check`) or the documentation already names as unprotected in the development posture (`Runtime.development`, `App.development`)
 - the correctness of legal or regulatory conclusions from the governance packs (`privacy`, `antimoneylaundering`); these are decision aids, and errors in them are ordinary bugs

@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 
 from forking_support import FORKING, in_forked_child
-from motif.agent.ext import fileio
-from motif.agent.ext.audit.jsonl import JsonlAuditSink, events_for_run, read_audit_log
-from motif.agent.ext.audit.sqlite import SqliteAuditSink
-from motif.agent.kernel.audit import (
+from tystio.agent.ext import fileio
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink, events_for_run, read_audit_log
+from tystio.agent.ext.audit.sqlite import SqliteAuditSink
+from tystio.agent.kernel.audit import (
     AuditEvent,
     AuditEventType,
     AuditRecordInvalid,
@@ -335,7 +335,7 @@ def test_a_write_that_fails_halfway_leaves_no_part_of_the_event(
 ) -> None:
     import errno
 
-    from motif.agent.ext import fileio
+    from tystio.agent.ext import fileio
 
     path = tmp_path / "audit.jsonl"
     sink = JsonlAuditSink(path)
@@ -359,7 +359,7 @@ def test_a_lock_held_elsewhere_fails_the_write_after_the_bound(
 ) -> None:
     import fcntl
 
-    from motif.agent.ext.audit import jsonl as audit_jsonl
+    from tystio.agent.ext.audit import jsonl as audit_jsonl
 
     monkeypatch.setattr(audit_jsonl, "LOCK_WAIT_SECONDS", 0.1)
     path = tmp_path / "audit.jsonl"
@@ -384,7 +384,7 @@ async def settled_loop() -> None:
 async def test_asynchronous_sinks_bound_each_write_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink, ThreadedAuditSink
+    from tystio.agent.ext.audit.asynchronous import AsyncJsonlAuditSink, ThreadedAuditSink
 
     loop = asyncio.get_running_loop()
     real_time = loop.time

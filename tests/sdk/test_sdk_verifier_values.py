@@ -4,9 +4,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent.kernel.digest import Snapshot, snapshot_of
-from motif.agent.ports.verification import VerificationCalls
-from motif.agent.sdk import (
+from tystio.agent.kernel.digest import Snapshot, snapshot_of
+from tystio.agent.ports.verification import VerificationCalls
+from tystio.agent.sdk import (
     MODEL_ACTION,
     Context,
     Diagnostic,
@@ -19,8 +19,8 @@ from motif.agent.sdk import (
     agent,
     verifier,
 )
-from motif.agent.sdk.execution.runtime import services_of
-from motif.agent.sdk.testing import RecordedEvents
+from tystio.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.testing import RecordedEvents
 
 Evidence = tuple[Snapshot, ...]
 
@@ -282,7 +282,7 @@ async def test_ctx_model_matches_invoke_audit_events() -> None:
 
 
 def test_the_sdk_exports_the_beginner_names() -> None:
-    import motif.agent.sdk as sdk
+    import tystio.agent.sdk as sdk
 
     expected = {
         "Runtime",
@@ -322,8 +322,8 @@ class DictRecords:
 
 
 async def test_recall_diagnostics_reads_the_store_a_new_runtime_shares() -> None:
-    from motif.agent.sdk import PolicyLayer, SecurityConfig
-    from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+    from tystio.agent.sdk import PolicyLayer, SecurityConfig
+    from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 
     @verifier("v.stored")
     def failing(subject: Snapshot, evidence: Evidence) -> Verdict:

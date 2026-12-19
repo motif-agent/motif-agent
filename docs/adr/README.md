@@ -10,4 +10,4 @@
 | [0002](0002-own-tool-schema.md) | 도구 인자 스키마와 변환을 `sdk/schema.py`로 직접 만듦 | 채택 |
 | [0007](0007-target-structure.md) | 0.4.0 목표 구조: kernel, ports, adapters, 단일 조립 | 채택 |
 | [0008](0008-resource-ownership-and-sync-api.md) | 자원 소유권과 동기 API(객체가 이벤트 루프 하나를 소유) | 채택 |
-| [0009](0009-core-and-packs-distributions.md) | 코어 `motif-agent`와 팩 묶음 `motif-packs` 두 배포본으로 냄 | 채택 |
+| [0009](0009-core-and-packs-distributions.md) | 코어 `tystio-agent`와 팩 묶음 `tystio-packs` 두 배포본으로 냄 | 채택 |

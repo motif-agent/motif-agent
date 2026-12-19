@@ -3,9 +3,9 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-from motif.agent.app import App
-from motif.agent.ext.integrations.mcp import mcp_toolset
-from motif.agent.sdk import Context
+from tystio.agent.app import App
+from tystio.agent.ext.integrations.mcp import mcp_toolset
+from tystio.agent.sdk import Context
 
 NUMBERS = {"type": "object", "properties": {"a": {"type": "integer"}, "b": {"type": "integer"}}}
 

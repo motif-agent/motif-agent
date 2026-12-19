@@ -1,7 +1,7 @@
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from motif.agent.blocks.chunk.service import spans
+from tystio.agent.blocks.chunk.service import spans
 
 REPRODUCIBLE = settings(derandomize=True, database=None, deadline=None)
 TEXT = st.text(alphabet=st.sampled_from("ab .\n가"), max_size=400)

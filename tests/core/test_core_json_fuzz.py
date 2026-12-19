@@ -7,7 +7,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from hypothesis_support import examples
-from motif.agent.kernel.digest import (
+from tystio.agent.kernel.digest import (
     MAX_JSON_DEPTH,
     JsonRefused,
     UnverifiableValue,
@@ -15,7 +15,7 @@ from motif.agent.kernel.digest import (
     exact_json,
     strict_json,
 )
-from motif.agent.kernel.values import json_value
+from tystio.agent.kernel.values import json_value
 
 JSON = st.recursive(
     st.none()

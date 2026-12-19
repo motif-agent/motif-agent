@@ -1,7 +1,7 @@
 import asyncio
 
-from motif.agent.app import App
-from motif.agent.sdk import Context, MediationDenied, OperationKind
+from tystio.agent.app import App
+from tystio.agent.sdk import Context, MediationDenied, OperationKind
 
 DELETED: list[str] = []
 

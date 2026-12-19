@@ -1,4 +1,4 @@
-<p class="lead">Motif는 두 결정을 독립적으로 내립니다. 호출 중재는 관리 대상 요청이 어댑터에 도달하기 전에 권한을 확인합니다. 송출은 특정 결과 후보를 실행 밖으로 내보낼 수 있는지 판단합니다.</p>
+<p class="lead">Tystio는 두 결정을 독립적으로 내립니다. 호출 중재는 관리 대상 요청이 어댑터에 도달하기 전에 권한을 확인합니다. 송출은 특정 결과 후보를 실행 밖으로 내보낼 수 있는지 판단합니다.</p>
 
 <h2 id="architecture">구성 요소와 책임</h2>
 %%DIAGRAM:architecture%%
@@ -12,7 +12,7 @@
 <p>통합 모듈은 SDK를 모델 공급자 클라이언트, 웹 프레임워크, 저장소에 연결합니다. 확장 코드는 애플리케이션 프로세스의 권한으로 실행됩니다.</p>
 
 <h2 id="packages">패키지 층</h2>
-<p><code>motif.agent</code> 아래 코드는 층으로 나뉩니다. 각 층은 아래층에서만 import하고, 어기면 <code>scripts/check_boundary.py</code>가 CI를 실패시킵니다. 그래서 위층의 변경이 아래층의 동작을 바꾸지 못합니다.</p>
+<p><code>tystio.agent</code> 아래 코드는 층으로 나뉩니다. 각 층은 아래층에서만 import하고, 어기면 <code>scripts/check_boundary.py</code>가 CI를 실패시킵니다. 그래서 위층의 변경이 아래층의 동작을 바꾸지 못합니다.</p>
 <table><thead><tr><th scope="col">층</th><th scope="col">패키지</th><th scope="col">담는 것</th></tr></thead><tbody>
 <tr><th scope="row">0</th><td><code>kernel</code></td><td>시각, 파일·네트워크 I/O, 잠금, asyncio 없이 값과 판단만 담습니다: 연산과 경로, principal과 권한, 정책 묶음, 영수증과 공개 정책의 값, 효과 상태와 합법 전이, 감사 이벤트, 서명 바이트.</td></tr>
 <tr><th scope="row">1</th><td><code>ports</code></td><td>바깥 구현이 맞추는 Protocol: 효과 저널(기본 계약과 선택 능력), 감사 싱크, 검증기, 정책 버전 싱크, 상태 로그.</td></tr>
@@ -23,9 +23,9 @@
 <tr><th scope="row">6</th><td><code>blocks</code>, <code>bridge</code>, <code>ext</code></td><td>표준 블록, SDK·HTTP 브리지, 저장소, 감사 싱크, 신뢰 도구, 프레임워크 연동.</td></tr>
 <tr><th scope="row">7</th><td><code>devtools</code>, <code>recipes</code></td><td>매니페스트와 개발 도구, 블록을 조합한 레시피.</td></tr>
 <tr><th scope="row">8</th><td><code>app</code></td><td>대부분의 애플리케이션이 쓰는 조립 API: <code>App</code>, <code>Module</code>, <code>Pack</code>.</td></tr>
-<tr><th scope="row">9</th><td><code>cli</code></td><td><code>motif-agent</code> 명령.</td></tr>
+<tr><th scope="row">9</th><td><code>cli</code></td><td><code>tystio-agent</code> 명령.</td></tr>
 </tbody></table>
-<p><code>motif.packs</code> 아래 팩은 이 모든 층 위에 있고, 코어를 <code>contracts</code>, <code>sdk</code>, <code>blocks</code>, <code>bridge</code>, <code>Pack</code>으로만 import합니다. 코어는 팩을 import하지 않습니다. 어떤 모듈이 지원되는 계약인지는 별개의 문제이며, <a href="#stability">API 안정성</a>의 등급이 정합니다.</p>
+<p><code>tystio.packs</code> 아래 팩은 이 모든 층 위에 있고, 코어를 <code>contracts</code>, <code>sdk</code>, <code>blocks</code>, <code>bridge</code>, <code>Pack</code>으로만 import합니다. 코어는 팩을 import하지 않습니다. 어떤 모듈이 지원되는 계약인지는 별개의 문제이며, <a href="#stability">API 안정성</a>의 등급이 정합니다.</p>
 
 <h2 id="flow">실행 흐름</h2>
 %%DIAGRAM:run_lifecycle%%
@@ -35,7 +35,7 @@
 <tr><th scope="row">active</th><td>실행이 호출과 공개를 받습니다.</td><td>컨텍스트를 쓰세요.</td></tr>
 <tr><th scope="row">closing</th><td>실행 본문이 끝났습니다. 임대된 작업에 <code>closing_seconds</code>만큼 시간을 준 뒤 종료를 기록합니다.</td><td>새 호출은 <code>RunNotActive</code>로 거부됩니다.</td></tr>
 <tr><th scope="row">closed</th><td>종료가 <code>run.completed</code>나 <code>run.failed</code>로 기록되었습니다. 실행 ID를 다시 쓸 수 있습니다.</td><td>할 일 없음.</td></tr>
-<tr><th scope="row">suspended</th><td>감사 싱크가 실행의 종료를 기록하지 못해, Motif가 실행이 한 일을 증명할 수 없습니다.</td><td>ID가 묶여 있어 다시 쓰면 <code>RunIdActive</code>입니다. <code>runtime.suspended_runs()</code>가 그런 ID를 나열하고, 검토한 뒤 <code>runtime.abandon_suspended(run_id)</code>로 풀어 줍니다.</td></tr>
+<tr><th scope="row">suspended</th><td>감사 싱크가 실행의 종료를 기록하지 못해, Tystio가 실행이 한 일을 증명할 수 없습니다.</td><td>ID가 묶여 있어 다시 쓰면 <code>RunIdActive</code>입니다. <code>runtime.suspended_runs()</code>가 그런 ID를 나열하고, 검토한 뒤 <code>runtime.abandon_suspended(run_id)</code>로 풀어 줍니다.</td></tr>
 <tr><th scope="row">recovery</th><td>백엔드가 정지된 실행을 이어 가는 중입니다.</td><td>다시 active가 될 때까지 호출을 거부합니다.</td></tr>
 </tbody></table>
 <p>정지된 실행은 <code>max_suspended_runs</code>에 들어가므로, 감사 장애가 길어지면 기록을 잃은 실행 대신 <code>RunCapacityExceeded</code>로 드러납니다.</p>
@@ -55,7 +55,7 @@
 
 <h2 id="boundaries">신뢰 경계와 적용 범위</h2>
 %%DIAGRAM:trust_boundary%%
-<table><thead><tr><th scope="col">Motif 적용 범위</th><th scope="col">애플리케이션 책임</th></tr></thead><tbody>
+<table><thead><tr><th scope="col">Tystio 적용 범위</th><th scope="col">애플리케이션 책임</th></tr></thead><tbody>
 <tr><td>컨텍스트나 구성된 브리지를 통과하는 등록된 작업</td><td>SDK 직접 호출, 임의의 Python 코드, 프로세스 격리, 네트워크 접근, 자격 증명 관리</td></tr>
 <tr><td>게이트에 제출한 결과 후보에 대한 정책 조건</td><td>모든 결과 전송 경로에 게이트를 적용하고 위험에 맞는 검증기를 선택하는 일</td></tr>
 <tr><td>저널에 기록하는 도구 호출의 상태 전이</td><td>외부 시스템의 멱등성, 결과 대조, 보상 작업</td></tr>

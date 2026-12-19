@@ -3,9 +3,9 @@ from typing import Any
 import pytest
 
 from block_fakes import EventLog, codes, running, verified
-from motif.agent.blocks import json_value
-from motif.agent.blocks.reconcile import Mismatch, ReconciliationVerifier, reconcile
-from motif.agent.sdk import Verdict
+from tystio.agent.blocks import json_value
+from tystio.agent.blocks.reconcile import Mismatch, ReconciliationVerifier, reconcile
+from tystio.agent.sdk import Verdict
 
 LEDGER = [
     {"id": 1, "amount": "19.99", "status": "paid"},

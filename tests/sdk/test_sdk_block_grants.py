@@ -3,13 +3,13 @@ from typing import Any
 
 import pytest
 
-from motif.agent.kernel.audit import AuditEventType
-from motif.agent.kernel.receipts import Verdict
-from motif.agent.sdk import Context, Runtime, SdkWarning
-from motif.agent.sdk.agents.decorators import VerificationFailed, block
-from motif.agent.sdk.agents.verifiers import verifier
-from motif.agent.sdk.audit.observation import ResultObservation
-from motif.agent.sdk.testing import RecordedEvents
+from tystio.agent.kernel.audit import AuditEventType
+from tystio.agent.kernel.receipts import Verdict
+from tystio.agent.sdk import Context, Runtime, SdkWarning
+from tystio.agent.sdk.agents.decorators import VerificationFailed, block
+from tystio.agent.sdk.agents.verifiers import verifier
+from tystio.agent.sdk.audit.observation import ResultObservation
+from tystio.agent.sdk.testing import RecordedEvents
 
 T = AuditEventType
 GRANTED = "demo.granted"

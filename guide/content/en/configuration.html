@@ -1,8 +1,8 @@
 <p class="lead">Choose a posture first. Then configure policy scope, capacity and only the integrations the application uses.</p>
 <h2 id="app">App settings</h2>
 %%DIAGRAM:config_objects%%
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
-App.development(*, audit=&quot;.motif/audit.jsonl&quot;, journal=None, mode=&quot;enforce&quot;,
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.app import App
+App.development(*, audit=&quot;.tystio/audit.jsonl&quot;, journal=None, mode=&quot;enforce&quot;,
                 require=(), revisable=(), runtime_options=None, profile=None,
                 banner=True, summary=True, trace=True) -&gt; App
 
@@ -13,7 +13,7 @@ App.secure(*, policy=None, principals=None, keys=None, audit=None, journal=None,
 <tr><th scope="row"><code>mode</code></th><td><code>str</code><br><code>&quot;enforce&quot;</code></td><td>Use <code>"enforce"</code> for delivery. <code>"report"</code> is available in development for observing verification shortfalls.</td></tr>
 <tr><th scope="row"><code>require</code></th><td><code>Iterable[str]</code><br><code>()</code></td><td>Development only. Use registered dimensions such as <code>["answer.present"]</code> when every entry should require the same check.</td></tr>
 <tr><th scope="row"><code>revisable</code></th><td><code>Iterable[str]</code><br><code>()</code></td><td>Development only. Name required dimensions for which a failed check should request revision.</td></tr>
-<tr><th scope="row"><code>audit</code></th><td><code>AuditSink | str | Path | None</code><br><code>Development: &quot;.motif/audit.jsonl&quot;</code></td><td>Use a writable path or sink in development. <code>None</code> disables it. SECURE requires a sink.</td></tr>
+<tr><th scope="row"><code>audit</code></th><td><code>AuditSink | str | Path | None</code><br><code>Development: &quot;.tystio/audit.jsonl&quot;</code></td><td>Use a writable path or sink in development. <code>None</code> disables it. SECURE requires a sink.</td></tr>
 <tr><th scope="row"><code>journal</code></th><td><code>EffectJournal | None</code><br><code>Development: None</code></td><td>Development supplies an in-memory journal when omitted. SECURE requires a durable journal.</td></tr>
 <tr><th scope="row"><code>profile</code></th><td><code>Profile | None</code><br><code>None</code></td><td>Defaults that standard blocks and verifiers read, usually from packs: <code>Profile.merge(ko.profile, kr.profile)</code>. See <a href="#packs/use">Use a pack</a>.</td></tr>
 <tr><th scope="row"><code>banner / summary</code></th><td><code>bool</code><br><code>True</code></td><td><code>banner</code> controls the development warning on stderr. <code>summary</code> controls execution output, including released values. Set it to <code>False</code> for services handling sensitive results.</td></tr>
@@ -21,7 +21,7 @@ App.secure(*, policy=None, principals=None, keys=None, audit=None, journal=None,
 </tbody></table>
 <p>All development settings above are optional. For SECURE, see the <a href="#production/configure">required policy, signing, identity and storage inputs</a>. <code>runtime_options</code> and SECURE’s <code>security_options</code> accept mappings and default to <code>None</code>. App-managed arguments such as <code>audit</code>, <code>journal</code> and <code>security</code> in <code>runtime_options</code> raise <code>SdkError</code>.</p>
 <h2 id="runtime">Compose Runtime.development directly</h2>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.sdk import Runtime
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.sdk import Runtime
 Runtime.development(*, models=None, providers=(), agents=(), registered=(),
                     verifiers=(), registry=None, observers=(), result_observers=(),
                     adapters=None, audit=None, require=(), revisable=(),
@@ -79,7 +79,7 @@ Runtime.development(*, models=None, providers=(), agents=(), registered=(),
 <tr><th scope="row"><code>security</code>, <code>policy_layers</code></th><td>Omitting security uses <code>SecurityConfig()</code> with SECURE posture, which needs a holder and principal directory. Use <code>SecurityConfig.development()</code> with static layers for explicit local assembly. Supplying static layers with a holder raises <code>SecurityConfigurationError</code>.</td></tr>
 <tr><th scope="row"><code>adapters</code>, <code>recovery</code>, <code>rules</code></th><td>Map exact route tuples to adapters or recovery modes. Add custom rules to the authorization path.</td></tr>
 <tr><th scope="row"><code>fidelity</code>, <code>faults</code>, <code>clock</code>, <code>audit_clock</code></th><td>Use <code>"fast"</code> for normal in-process development or <code>"remote"</code> for development fault simulation. Use clocks for controlled time in tests.</td></tr>
-<tr><th scope="row"><code>destinations</code>, <code>declassifiers</code>, <code>source_labels</code></th><td>Configure information-flow destinations, declassification and labels for managed sources when enforcing data flow. <code>Destination</code>, <code>Declassifier</code>, <code>SecurityLabel</code> and <code>ClassificationLevel</code> come from <code>motif.agent.sdk</code>.</td></tr>
+<tr><th scope="row"><code>destinations</code>, <code>declassifiers</code>, <code>source_labels</code></th><td>Configure information-flow destinations, declassification and labels for managed sources when enforcing data flow. <code>Destination</code>, <code>Declassifier</code>, <code>SecurityLabel</code> and <code>ClassificationLevel</code> come from <code>tystio.agent.sdk</code>.</td></tr>
 <tr><th scope="row"><code>audit</code>, <code>observers</code>, <code>result_observers</code>, <code>trace_link</code></th><td>Attach durable event output, callbacks or trace correlation. Use a fail-closed audit sink in SECURE.</td></tr>
 <tr><th scope="row"><code>agents</code>, <code>registered</code></th><td>Pass SDK declarations and registered tool wrappers before any runs open.</td></tr>
 <tr><th scope="row"><code>journal</code>, <code>diagnostic_records</code>, <code>run_sequence</code></th><td>Supply an effect journal, a store for verifier diagnostics, or a sequence for run identity allocation.</td></tr>
@@ -93,8 +93,8 @@ Runtime.development(*, models=None, providers=(), agents=(), registered=(),
 </tbody></table>
 <p>Set <code>runtime_options={"policy_scope": "agent"}</code> on <code>App</code> or pass <code>policy_scope</code> directly to <code>Runtime.local</code> or <code>Runtime.development</code>. An agent-scoped runtime rejects a policy holder.</p>
 <h2 id="capacity">Runtime capacity</h2>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.app import App
-from motif.agent.sdk import RuntimeLimits
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.app import App
+from tystio.agent.sdk import RuntimeLimits
 
 limits = RuntimeLimits(max_open_runs=128, max_verifications_in_flight=16)
 app = App.development(runtime_options={&quot;limits&quot;: limits})</code></pre>
@@ -111,7 +111,7 @@ app = App.development(runtime_options={&quot;limits&quot;: limits})</code></pre>
 </tbody></table>
 <p>Permits expire after 30 seconds. The default receipt lifetime is five minutes. A release requirement can specify a shorter maximum age.</p>
 <h2 id="extras">Optional dependencies</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[asymmetric,fastapi]==0.4.0&quot;</code></pre>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;tystio-agent[asymmetric,fastapi]==0.4.0&quot;</code></pre>
 <table><thead><tr><th scope="col">Package extra</th><th scope="col">Install to use</th></tr></thead><tbody>
 <tr><th scope="row"><code>asymmetric</code></th><td>Ed25519 signing and verification</td></tr>
 <tr><th scope="row"><code>fastapi</code></th><td>FastAPI integration. Add an ASGI server such as Uvicorn to serve requests.</td></tr>
@@ -120,7 +120,7 @@ app = App.development(runtime_options={&quot;limits&quot;: limits})</code></pre>
 <tr><th scope="row"><code>otel-file</code></th><td>Write spans to a local JSON Lines file. Includes the OpenTelemetry SDK.</td></tr>
 <tr><th scope="row"><code>sql</code></th><td>SQL parsing and validation with SQLGlot. A query still needs a database provider.</td></tr>
 <tr><th scope="row"><code>pymupdf, docling</code></th><td>Optional document parsers. Install the parser you select.</td></tr>
-<tr><th scope="row"><code>viewer</code></th><td><code>motif-viewer</code>, for <code>motif-agent run</code>, <code>check</code>, <code>manifest</code>, <code>dev</code> and static analysis. Not part of <code>all</code>.</td></tr>
+<tr><th scope="row"><code>viewer</code></th><td><code>tystio-viewer</code>, for <code>tystio-agent run</code>, <code>check</code>, <code>manifest</code>, <code>dev</code> and static analysis. Not part of <code>all</code>.</td></tr>
 <tr><th scope="row"><code>mcp, langchain</code></th><td>MCP tool and LangChain integrations</td></tr>
 <tr><th scope="row"><code>openai, openai-agents, claude-agent-sdk, pydantic-ai</code></th><td>OpenAI or agent SDK integrations</td></tr>
 <tr><th scope="row"><code>anthropic, gemini, bedrock</code></th><td>Anthropic, Gemini or Amazon Bedrock clients</td></tr>
@@ -129,7 +129,7 @@ app = App.development(runtime_options={&quot;limits&quot;: limits})</code></pre>
 </tbody></table>
 <h2 id="environment">Environment and credentials</h2>
 <table><thead><tr><th scope="col">Input</th><th scope="col">When to supply it</th></tr></thead><tbody>
-<tr><th scope="row"><code>MOTIF_ENV=production</code></th><td>Set in deployments to refuse development runtime construction. For a local ASGI server, declare <code>MOTIF_ENV=development</code>.</td></tr>
+<tr><th scope="row"><code>TYSTIO_ENV=production</code></th><td>Set in deployments to refuse development runtime construction. For a local ASGI server, declare <code>TYSTIO_ENV=development</code>.</td></tr>
 <tr><th scope="row">Provider credentials</th><td>Configure credentials with the SDK you use, for example <code>OPENAI_API_KEY</code> with the OpenAI client. A local model function needs none.</td></tr>
 <tr><th scope="row">Database DSN</th><td>Pass a PostgreSQL connection string to the journal when using the <code>postgres</code> extra. Initialize the schema and store the DSN with your service secrets.</td></tr>
 </tbody></table>

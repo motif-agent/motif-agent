@@ -32,7 +32,7 @@ jobs:
         with:
           version: "0.11.32"
           python-version: "3.12"
-      - name: Test the core with motif-packs left out
+      - name: Test the core with tystio-packs left out
         run: make test-core-alone
   wording:
     if: github.event_name == 'pull_request'
@@ -63,7 +63,7 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
     env:
-      MOTIF_TEST_POSTGRES_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+      TYSTIO_TEST_POSTGRES_DSN: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

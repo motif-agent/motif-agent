@@ -1,8 +1,8 @@
 from collections.abc import Mapping
 from typing import Any
 
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
+from tystio.agent.blocks.repository.model import ModelProvider, ModelRequest
+from tystio.agent.blocks.repository.search import Document, SearchProvider, SearchRequest
 from waiting import park
 
 FAQ = (

@@ -4,10 +4,10 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.kernel.effects.errors import DefinitelyNotExecuted
-from motif.agent.kernel.effects.state import EffectState
-from motif.agent.sdk import (
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.kernel.effects.errors import DefinitelyNotExecuted
+from tystio.agent.kernel.effects.state import EffectState
+from tystio.agent.sdk import (
     Context,
     EffectIdConflict,
     PolicyLayer,
@@ -16,10 +16,10 @@ from motif.agent.sdk import (
     SecurityConfig,
     register,
 )
-from motif.agent.sdk.agents.registered import Registered
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
-from motif.agent.sdk.execution.limits import DEFAULT_LIMITS
-from motif.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.agents.registered import Registered
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution.limits import DEFAULT_LIMITS
+from tystio.agent.sdk.execution.runtime import services_of
 
 failures_left: list[int] = []
 

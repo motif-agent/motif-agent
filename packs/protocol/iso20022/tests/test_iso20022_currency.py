@@ -2,8 +2,8 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.contracts import Validation
-from motif.packs.iso20022 import amount, currency
+from tystio.agent.contracts import Validation
+from tystio.packs.iso20022 import amount, currency
 
 
 def test_minor_units_follow_iso_4217() -> None:

@@ -25,7 +25,7 @@ These were evaluated and deliberately left undecided. Each is reopened when its 
 
 ## Not planned
 
-Motif mediates, verifies, releases, audits and recovers agent work. These stay out of the core; use an existing framework and connect it to Motif instead:
+Tystio mediates, verifies, releases, audits and recovers agent work. These stay out of the core; use an existing framework and connect it to Tystio instead:
 
 - general agent orchestration or a workflow engine
 - hosting or providing language models

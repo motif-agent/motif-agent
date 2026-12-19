@@ -7,24 +7,25 @@ from typing import Any
 from block_fakes import running, scripted
 from domain_blocks import keyword_search
 from locale_fakes import PHONE_PATTERNS
-from motif.agent.blocks import document, json_value, pii, template
-from motif.agent.blocks.calculate import CalculationVerifier, calculate
-from motif.agent.blocks.clarify import Slot
-from motif.agent.blocks.classify import Label, classify
-from motif.agent.blocks.document import ParseRequest, ParserProvider
-from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier
-from motif.agent.blocks.generate import CitationVerifier
-from motif.agent.blocks.guardrail import LengthCheck, guardrail
-from motif.agent.blocks.pii import PiiVerifier
-from motif.agent.blocks.repository.sql import SqlProvider, SqlQuery
-from motif.agent.blocks.route import route
-from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
-from motif.agent.blocks.state import DialogueState
-from motif.agent.recipes.document_extraction import extract_document
-from motif.agent.recipes.grounded_rag import answer_from_sources
-from motif.agent.recipes.safe_sql import ask_database
-from motif.agent.recipes.slot_filling import fill_slots
-from motif.agent.sdk import (
+from recipe_fakes import FAQ, quoting_model
+from tystio.agent.blocks import document, json_value, pii, template
+from tystio.agent.blocks.calculate import CalculationVerifier, calculate
+from tystio.agent.blocks.clarify import Slot
+from tystio.agent.blocks.classify import Label, classify
+from tystio.agent.blocks.document import ParseRequest, ParserProvider
+from tystio.agent.blocks.extract import EntityType, SpanInSourceVerifier
+from tystio.agent.blocks.generate import CitationVerifier
+from tystio.agent.blocks.guardrail import LengthCheck, guardrail
+from tystio.agent.blocks.pii import PiiVerifier
+from tystio.agent.blocks.repository.sql import SqlProvider, SqlQuery
+from tystio.agent.blocks.route import route
+from tystio.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
+from tystio.agent.blocks.state import DialogueState
+from tystio.agent.recipes.document_extraction import extract_document
+from tystio.agent.recipes.grounded_rag import answer_from_sources
+from tystio.agent.recipes.safe_sql import ask_database
+from tystio.agent.recipes.slot_filling import fill_slots
+from tystio.agent.sdk import (
     Context,
     NodeKind,
     Profile,
@@ -34,7 +35,6 @@ from motif.agent.sdk import (
     agent,
     node_spec_of,
 )
-from recipe_fakes import FAQ, quoting_model
 
 PHONE = EntityType("phone", patterns=(r"01\d-\d{3,4}-\d{4}",))
 INTENTS = (Label("booking", "book a visit"), Label("question", "ask about a policy"))
@@ -223,7 +223,7 @@ async def test_many_questions_over_many_sources_run_bounded_in_one_run_and_acros
 
 
 def test_recipes_are_blocks_with_a_role_so_traces_and_the_viewer_show_them() -> None:
-    from motif.agent.recipes import (
+    from tystio.agent.recipes import (
         document_extraction,
         grounded_rag,
         hybrid_search,

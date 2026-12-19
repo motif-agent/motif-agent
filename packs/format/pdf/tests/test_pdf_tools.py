@@ -5,9 +5,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent import App
-from motif.agent.sdk import Context
-from motif.packs.pdf import _reader, _tools, pack
+from tystio.agent import App
+from tystio.agent.sdk import Context
+from tystio.packs.pdf import _reader, _tools, pack
 
 OBJECTS = (
     b"<< /Type /Catalog /Pages 2 0 R /Outlines 6 0 R /AcroForm << /Fields [8 0 R] >> >>",
@@ -114,6 +114,6 @@ def test_without_pypdf_the_import_names_the_pdf_extra(monkeypatch: pytest.Monkey
     monkeypatch.setitem(sys.modules, "pypdf", None)
     spec = importlib.util.spec_from_file_location("pdf_reader_without_pypdf", _reader.__file__)
     assert spec is not None and spec.loader is not None
-    with pytest.raises(ModuleNotFoundError, match=r"pip install 'motif-agent\[pdf\]'") as raised:
+    with pytest.raises(ModuleNotFoundError, match=r"pip install 'tystio-agent\[pdf\]'") as raised:
         spec.loader.exec_module(importlib.util.module_from_spec(spec))
     assert raised.value.name == "pypdf"

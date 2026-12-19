@@ -9,18 +9,18 @@ from typing import Any
 
 import pytest
 
-from motif.agent._internal.runtime.receipts import ReceiptAuthority
-from motif.agent._internal.runtime.runs.run_identity import OpenRuns
-from motif.agent.ext import fileio
-from motif.agent.ext.audit.jsonl import JsonlAuditSink
-from motif.agent.ext.audit.outbox import (
+from tystio.agent._internal.runtime.receipts import ReceiptAuthority
+from tystio.agent._internal.runtime.runs.run_identity import OpenRuns
+from tystio.agent.ext import fileio
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink
+from tystio.agent.ext.audit.outbox import (
     OutboxAuditSink,
     OutboxShipper,
     offset_path,
     quarantine_path,
 )
-from motif.agent.ext.audit.sqlite import SqliteAuditSink
-from motif.agent.ext.replay.recording import (
+from tystio.agent.ext.audit.sqlite import SqliteAuditSink
+from tystio.agent.ext.replay.recording import (
     FileRecordVault,
     RecordedFailure,
     Recorder,
@@ -30,26 +30,26 @@ from motif.agent.ext.replay.recording import (
     RecordingUnvouched,
     Replayer,
 )
-from motif.agent.ext.storage.anchor import FileHeadAnchor
-from motif.agent.ext.storage.errors import AnchorCorrupt, JournalCorrupt
-from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.ext.storage.ledger import FileRecordingLedger
-from motif.agent.ext.storage.records import JsonRecordStore, RecordCorrupt
-from motif.agent.ext.storage.state_log import FileStateLog, StateLogCorrupt
-from motif.agent.ext.trust.asymmetric import (
+from tystio.agent.ext.storage.anchor import FileHeadAnchor
+from tystio.agent.ext.storage.errors import AnchorCorrupt, JournalCorrupt
+from tystio.agent.ext.storage.journal import FileEffectJournal
+from tystio.agent.ext.storage.ledger import FileRecordingLedger
+from tystio.agent.ext.storage.records import JsonRecordStore, RecordCorrupt
+from tystio.agent.ext.storage.state_log import FileStateLog, StateLogCorrupt
+from tystio.agent.ext.trust.asymmetric import (
     Ed25519Signer,
     Ed25519Verifier,
     KeyRing,
     KeyRingVerifier,
     generate_private_key,
 )
-from motif.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable
-from motif.agent.kernel.digest import digest_of_bytes, snapshot_of
-from motif.agent.kernel.operation import Operation, OperationKind
-from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
-from motif.agent.kernel.receipts import Receipt, ReceiptState, Verdict, signed_receipt_bytes
-from motif.agent.kernel.signing import FIXED_KEY_STATE, key_state_of
-from motif.agent.sdk.security.config import MIN_SIGNING_KEY_BYTES
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable
+from tystio.agent.kernel.digest import digest_of_bytes, snapshot_of
+from tystio.agent.kernel.operation import Operation, OperationKind
+from tystio.agent.kernel.principal import PrincipalContext, PrincipalRef
+from tystio.agent.kernel.receipts import Receipt, ReceiptState, Verdict, signed_receipt_bytes
+from tystio.agent.kernel.signing import FIXED_KEY_STATE, key_state_of
+from tystio.agent.sdk.security.config import MIN_SIGNING_KEY_BYTES
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 KEY = b"k" * 32

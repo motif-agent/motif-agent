@@ -18,13 +18,13 @@ def problems(project: PackProject, root: Path) -> Iterator[str]:
     if copy.exists() or copy.is_symlink():
         yield (
             f"{copy.relative_to(root).as_posix()}: shared code lives once in "
-            "motif.packs._shared; remove the pack's own copy or link"
+            "tystio.packs._shared; remove the pack's own copy or link"
         )
     for link, target in shared_links(project, root).items():
         where, folder = link.relative_to(root).as_posix(), target.relative_to(root).as_posix()
         if not wanted:
             if link.exists() or link.is_symlink():
-                yield f"{where}: exists but the pack does not set [tool.motif] shared"
+                yield f"{where}: exists but the pack does not set [tool.tystio] shared"
         elif not link.is_symlink():
             yield f"{where}: must be a link to {folder}; run --link"
         elif link.resolve() != target.resolve():
@@ -39,7 +39,7 @@ def link(project: PackProject, root: Path) -> None:
 RULES = (
     Rule(
         "SHR101",
-        "`[tool.motif] shared = true`인 팩",
+        "`[tool.tystio] shared = true`인 팩",
         "`tests/shared` 링크가 없거나, `packs/_shared/tests`가 아닌 곳을 가리키거나, 실제 "
         "폴더로 복사되어 있음",
     ),
@@ -81,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     if not found:
         users = sorted(project.name for project in projects if declared(project))
         print(f"ok  packs/_shared/tests is linked into {', '.join(users)}")
-        print("ok  shared code ships once, as motif.packs._shared")
+        print("ok  shared code ships once, as tystio.packs._shared")
     return 1 if found else 0
 
 

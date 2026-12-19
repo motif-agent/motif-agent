@@ -8,7 +8,7 @@ __pycache__/
 coverage.xml
 dist/
 build/
-.motif/
+.tystio/
 mutants/
 .hypothesis/
 requirements-audit.txt

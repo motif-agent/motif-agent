@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from motif.agent.sdk import Runtime, SecurityPosture
+from tystio.agent.sdk import Runtime, SecurityPosture
 
 ROOT = Path(__file__).resolve().parents[2]
 READMES = {"README.md": "## Quick Start", "README.ko.md": "## Quick Start"}

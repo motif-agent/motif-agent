@@ -2,8 +2,8 @@ from decimal import Decimal
 
 import pytest
 
-from motif.agent.sdk import json_value
-from motif.packs.ja import number
+from tystio.agent.sdk import json_value
+from tystio.packs.ja import number
 
 
 @pytest.mark.parametrize(

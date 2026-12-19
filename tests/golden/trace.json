@@ -11,17 +11,17 @@
       "description": null,
       "duration_ms": 0,
       "attributes": {
-        "motif.run_id": "golden",
-        "motif.unit": "run",
+        "tystio.run_id": "golden",
+        "tystio.unit": "run",
         "agent.event_type": "run.completed",
         "agent.run_id": "golden",
         "agent.policy_version": "local-policy:6309b408aa048bc2",
         "agent.attr.run_identity": "20260101T000000.000000Z_golden_1",
         "agent.decision": "release",
-        "motif.decision": "release",
-        "motif.release_decision": "release",
-        "motif.release_reason_code": "ok",
-        "motif.release_required_dimensions": ""
+        "tystio.decision": "release",
+        "tystio.release_decision": "release",
+        "tystio.release_reason_code": "ok",
+        "tystio.release_required_dimensions": ""
       },
       "events": [],
       "links": [],
@@ -43,13 +43,13 @@
             "agent.policy_version": "local-policy:6309b408aa048bc2",
             "agent.attr.run_identity": "20260101T000000.000000Z_golden_1",
             "agent.attr.unit": "agent",
-            "motif.run_id": "golden",
-            "motif.unit": "agent",
-            "motif.node_id": "<app>.chat",
-            "motif.agent_id": "chat",
-            "motif.release_decision": "release",
-            "motif.release_reason_code": "ok",
-            "motif.release_required_dimensions": ""
+            "tystio.run_id": "golden",
+            "tystio.unit": "agent",
+            "tystio.node_id": "<app>.chat",
+            "tystio.agent_id": "chat",
+            "tystio.release_decision": "release",
+            "tystio.release_reason_code": "ok",
+            "tystio.release_required_dimensions": ""
           },
           "events": [
             {
@@ -66,9 +66,9 @@
                 "agent.policy_version": "local-policy:6309b408aa048bc2",
                 "agent.attr.required_dimensions": "",
                 "agent.attr.run_identity": "20260101T000000.000000Z_golden_1",
-                "motif.decision": "release",
-                "motif.reason_code": "ok",
-                "motif.required_dimensions": ""
+                "tystio.decision": "release",
+                "tystio.reason_code": "ok",
+                "tystio.required_dimensions": ""
               }
             }
           ],
@@ -92,10 +92,10 @@
                 "agent.policy_version": "local-policy:6309b408aa048bc2",
                 "agent.attr.role": "draft a reply",
                 "agent.attr.run_identity": "20260101T000000.000000Z_golden_1",
-                "motif.run_id": "golden",
-                "motif.unit": "block",
-                "motif.node_id": "<app>.draft",
-                "motif.agent_id": "chat"
+                "tystio.run_id": "golden",
+                "tystio.unit": "block",
+                "tystio.node_id": "<app>.draft",
+                "tystio.agent_id": "chat"
               },
               "events": [],
               "links": [],
@@ -118,10 +118,10 @@
                     "agent.target": "model_call:chat-model.complete",
                     "agent.policy_version": "local-policy:6309b408aa048bc2",
                     "agent.attr.run_identity": "20260101T000000.000000Z_golden_1",
-                    "motif.run_id": "golden",
-                    "motif.unit": "operation",
-                    "motif.node_id": "<app>.draft",
-                    "motif.agent_id": "chat"
+                    "tystio.run_id": "golden",
+                    "tystio.unit": "operation",
+                    "tystio.node_id": "<app>.draft",
+                    "tystio.agent_id": "chat"
                   },
                   "events": [],
                   "links": [],

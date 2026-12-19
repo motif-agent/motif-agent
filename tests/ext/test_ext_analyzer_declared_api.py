@@ -7,10 +7,10 @@ from typing import Any
 
 import pytest
 
-from motif.agent.ext.analysis.analyzer import AnalysisStatus, check
-from motif.agent.ext.analysis.facts import FactKind, facts_from_source, facts_of
-from motif.agent.kernel.operation import OperationKind, Route
-from motif.agent.sdk import MODEL_ACTION
+from tystio.agent.ext.analysis.analyzer import AnalysisStatus, check
+from tystio.agent.ext.analysis.facts import FactKind, facts_from_source, facts_of
+from tystio.agent.kernel.operation import OperationKind, Route
+from tystio.agent.sdk import MODEL_ACTION
 
 FILE = "agent.py"
 
@@ -191,8 +191,8 @@ def test_facts_of_resolves_tools_and_delegates_through_the_namespace(
         tmp_path,
         monkeypatch,
         """
-        from motif.agent import App
-        from motif.agent.sdk import Context, agent
+        from tystio.agent import App
+        from tystio.agent.sdk import Context, agent
 
         app = App.development(audit=None, banner=False)
 
@@ -421,7 +421,7 @@ def test_an_imported_agent_called_directly_is_an_agent_call_fact(
         tmp_path,
         monkeypatch,
         """
-        from motif.agent.sdk import Context, agent
+        from tystio.agent.sdk import Context, agent
 
         @agent
         async def worker(ctx: Context) -> str:
@@ -433,7 +433,7 @@ def test_an_imported_agent_called_directly_is_an_agent_call_fact(
         monkeypatch,
         f"""
         from {library.__name__} import worker
-        from motif.agent.sdk import Context, agent
+        from tystio.agent.sdk import Context, agent
 
         @agent
         async def boss(ctx: Context) -> str:

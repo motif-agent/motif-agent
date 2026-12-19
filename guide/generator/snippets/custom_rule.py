@@ -1,7 +1,7 @@
 import asyncio
 
-from motif.agent.app import App
-from motif.agent.sdk import Context, MediationDenied, Operation, OperationKind
+from tystio.agent.app import App
+from tystio.agent.sdk import Context, MediationDenied, Operation, OperationKind
 
 
 def pause_refunds(operation: Operation) -> str | None:

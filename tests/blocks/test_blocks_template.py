@@ -1,9 +1,9 @@
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks import template
-from motif.agent.blocks.template import TemplateInvalid
-from motif.agent.blocks.template.service import rendered
+from tystio.agent.blocks import template
+from tystio.agent.blocks.template import TemplateInvalid
+from tystio.agent.blocks.template.service import rendered
 
 
 def test_render_substitutes_every_placeholder_as_text() -> None:

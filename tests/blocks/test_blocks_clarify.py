@@ -1,7 +1,7 @@
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks.clarify import Clarification, Slot, clarify
+from tystio.agent.blocks.clarify import Clarification, Slot, clarify
 
 SLOTS = (
     Slot("city", "Which city?"),

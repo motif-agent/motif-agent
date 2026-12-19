@@ -23,7 +23,7 @@ GOOD = """\"\"\"Rules.\"\"\"
 
 from datetime import date
 
-from motif.packs.xx._rules import Effective, Rule
+from tystio.packs.xx._rules import Effective, Rule
 
 START = date(2026, 1, 1)
 RULES = (
@@ -34,7 +34,7 @@ RULES = (
 
 def fake_pack(tmp_path: Path, rules: str, tests: str = 'RULE = "first_rule"\n') -> Path:
     pack = tmp_path / "packs" / "governance" / "xx"
-    year = pack / "src" / "motif" / "packs" / "xx" / "_rules" / "y2026"
+    year = pack / "src" / "tystio" / "packs" / "xx" / "_rules" / "y2026"
     year.mkdir(parents=True)
     (year.parent / "__init__.py").write_text('"""Shapes."""\n', "utf-8")
     (year / "__init__.py").write_text('"""Rules in force through 2026."""\n', "utf-8")
@@ -62,7 +62,7 @@ def test_the_repository_passes() -> None:
 def test_well_formed_rule_data_passes_and_packs_without_rules_are_skipped(tmp_path: Path) -> None:
     fake_pack(tmp_path, GOOD)
     plain = tmp_path / "packs" / "language" / "yy"
-    (plain / "src" / "motif" / "packs" / "yy").mkdir(parents=True)
+    (plain / "src" / "tystio" / "packs" / "yy").mkdir(parents=True)
     (plain / "pyproject.toml").write_text("", "utf-8")
     assert found(tmp_path) == []
 
@@ -92,7 +92,7 @@ def test_well_formed_rule_data_passes_and_packs_without_rules_are_skipped(tmp_pa
         (('"""Rules."""', "import os"), "rule modules hold data only, not Import"),
         (
             ("from datetime import date", "from os import remove as date"),
-            "rule modules import only from datetime, decimal, motif",
+            "rule modules import only from datetime, decimal, tystio",
         ),
         ((", effective=Effective()", ""), "a rule item needs effective"),
         (('id="first_rule"', 'id="First Rule"'), "id must be ASCII snake_case text"),
@@ -119,14 +119,14 @@ def test_duplicate_and_untested_ids_fail(tmp_path: Path) -> None:
     fake_pack(tmp_path, twice, tests="")
     assert found(tmp_path) == [
         "id 'first_rule' is also used in "
-        "packs/governance/xx/src/motif/packs/xx/_rules/y2026/topic.py",
+        "packs/governance/xx/src/tystio/packs/xx/_rules/y2026/topic.py",
         "rule 'first_rule' has no test naming it",
     ]
 
 
 def test_the_rules_folder_holds_only_year_folders_with_bare_inits(tmp_path: Path) -> None:
     pack = fake_pack(tmp_path, GOOD)
-    rules = pack / "src" / "motif" / "packs" / "xx" / "_rules"
+    rules = pack / "src" / "tystio" / "packs" / "xx" / "_rules"
     (rules / "helpers.py").write_text("", "utf-8")
     (rules / "y2027").mkdir()
     (rules / "y2026" / "__init__.py").write_text("X = 1\n", "utf-8")

@@ -1,9 +1,9 @@
 import pytest
 
-from motif.agent.blocks import pii
-from motif.agent.blocks.pii import DEFAULT_PATTERNS
-from motif.agent.blocks.pii.service import masked_text
-from motif.agent.sdk.testing import LINEAR_LIMIT, text_growth
+from tystio.agent.blocks import pii
+from tystio.agent.blocks.pii import DEFAULT_PATTERNS
+from tystio.agent.blocks.pii.service import masked_text
+from tystio.agent.sdk.testing import LINEAR_LIMIT, text_growth
 
 
 def masked(text: str) -> str:
@@ -152,7 +152,7 @@ def test_the_default_card_pattern_accepts_other_separators_when_luhn_passes(
 def test_patterns_find_full_width_and_other_script_digits_and_mask_the_original(
     text: str, expected: str
 ) -> None:
-    from motif.agent.blocks.pii.service import detect
+    from tystio.agent.blocks.pii.service import detect
 
     findings = detect(text, {"code": (r"(?<![0-9])[0-9]{3}-[0-9]{4}(?![0-9])",)})
     assert masked_text(text, findings, "[{kind}]") == expected

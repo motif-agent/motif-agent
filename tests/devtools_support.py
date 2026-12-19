@@ -43,9 +43,9 @@ CHAT_APP = """
 import os
 from typing import Any
 
-from motif.agent.devtools.app import AgentApp
-from motif.agent.ext.audit.jsonl import JsonlAuditSink
-from motif.agent.sdk import (
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink
+from tystio.agent.sdk import (
     MODEL_ACTION,
     AssuranceRegistry,
     Context,

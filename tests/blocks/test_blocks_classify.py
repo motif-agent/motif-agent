@@ -3,8 +3,8 @@ from typing import Any
 import pytest
 
 from block_fakes import EventLog, codes, plain, running, scripted, verified
-from motif.agent.blocks import batch
-from motif.agent.blocks.classify import (
+from tystio.agent.blocks import batch
+from tystio.agent.blocks.classify import (
     AllowedLabelVerifier,
     Choice,
     Classification,
@@ -12,10 +12,10 @@ from motif.agent.blocks.classify import (
     Label,
     classify,
 )
-from motif.agent.blocks.common import MAX_TEXT_CHARS
-from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import Verdict
+from tystio.agent.blocks.common import MAX_TEXT_CHARS
+from tystio.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import Verdict
 
 LABELS = (Label("refund", "money back"), Label("delivery"), Label("other"))
 RULES = {"refund": [r"환불", r"refund"], "delivery": [r"배송", r"deliver"]}

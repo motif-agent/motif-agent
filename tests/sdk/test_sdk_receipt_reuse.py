@@ -4,8 +4,9 @@ from collections.abc import Sequence
 from datetime import timedelta
 from typing import Any
 
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.sdk import (
+from multi_agent_support import counting
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.sdk import (
     Context,
     ReleaseDecision,
     ReleaseResult,
@@ -19,8 +20,7 @@ from motif.agent.sdk import (
     agent,
     verifier,
 )
-from motif.agent.sdk.execution.development import declared_registry
-from multi_agent_support import counting
+from tystio.agent.sdk.execution.development import declared_registry
 
 
 def runtime_of(
@@ -197,7 +197,7 @@ async def test_a_failed_verdict_is_reused_as_a_failure_too() -> None:
 
 
 async def test_a_block_between_the_agents_does_not_hide_the_receipt() -> None:
-    from motif.agent.sdk import block
+    from tystio.agent.sdk import block
 
     calls: list[str] = []
 

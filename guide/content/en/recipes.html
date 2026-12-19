@@ -23,8 +23,8 @@ import sqlite3
 from collections.abc import Mapping
 from typing import Any
 
-from motif.agent.blocks import json_value
-from motif.agent.blocks.repository import (
+from tystio.agent.blocks import json_value
+from tystio.agent.blocks.repository import (
     Document,
     ModelProvider,
     ModelRequest,
@@ -61,9 +61,9 @@ llm = ModelProvider("llm", offline_llm)</code></pre>
 <h2 id="grounded-rag">Grounded RAG</h2>
 <p><strong>Problem.</strong> Answering from documents takes searching, fusing, fitting the context into a budget, asking for an answer whose claims cite verbatim quotes, retrying when a quote does not match, and handing the exact context to the release as evidence. Leaving any step out gives uncited answers or a verifier that has nothing to check against.</p>
 <p><strong>Use it</strong> for knowledge-base, FAQ and policy question answering, and multi-document QA. <strong>Do not use it</strong> to summarize or write freely (use <code>generate</code>), or when the answer is a number from a database (use <code>safe_sql</code>).</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.generate import CitationVerifier
-from motif.agent.recipes.grounded_rag import answer_from_sources
-from motif.agent.sdk import Context, ReleaseResult, Runtime, agent
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.blocks.generate import CitationVerifier
+from tystio.agent.recipes.grounded_rag import answer_from_sources
+from tystio.agent.sdk import Context, ReleaseResult, Runtime, agent
 
 
 @agent(requires=["answer.cited"])
@@ -95,8 +95,8 @@ block failed:answer.cited None</code></pre>
 <p><strong>Failures.</strong> A source that fails or times out is listed in <code>failures</code> and the answer is built from the others (<code>require_all=True</code> raises instead). All sources failing raises <code>SearchFailed</code>. A route nobody registered raises <code>MediationDenied</code>; it is never treated as a failed source. A model that keeps misquoting raises <code>AnswerInvalid</code> after <code>attempts</code>. Cancellation is never swallowed.</p>
 <p><strong>Verification.</strong> <code>CitationVerifier("answer.cited")</code> checks every quote against the released evidence, deterministically. Add <code>GroundingVerifier(dimension, judge, field="text")</code> when a model should judge that nothing goes beyond the evidence. Which dimensions are required is the application's policy.</p>
 <p><strong>Reuse a part (level 2).</strong></p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.recipes.grounded_rag import answer_from_documents
-from motif.agent.recipes.hybrid_search import hybrid_search
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.recipes.grounded_rag import answer_from_documents
+from tystio.agent.recipes.hybrid_search import hybrid_search
 
 
 async def main() -&gt; None:
@@ -110,12 +110,12 @@ async def main() -&gt; None:
 asyncio.run(main())</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>['shipping'] ()</code></pre>
 <h2 id="hybrid-search">Hybrid Search</h2>
-<p><code>hybrid_search(ctx, query, sources, *, limit=5, candidates=None, weights=None, reranker=None, minimum_score=None, timeout=None, require_all=False)</code> searches every source at once, asks each for <code>candidates</code> results (default <code>4 * limit</code>), fuses the rankings with reciprocal rank fusion (the original order and scores are kept for a single source), reranks when a reranker is given and returns <code>SearchResults(documents, failures)</code>. Every argument is checked before any source is asked, and a bad argument raises <code>ValueError</code>. A source fails when its call times out, returns a malformed response or raises an error class defined outside <code>motif.agent</code> (a built-in such as <code>KeyError</code> or <code>ConnectionError</code> included); a failed source is listed in <code>failures</code> and the rest still answer, and <code>SearchFailed</code> is raised when every source fails. A reranker call that fails the same way falls back to the fused order and is listed in <code>failures</code>. Errors from motif itself (mediation, policy, runtime) are raised, as is a candidate the reranker cannot take (text over 32,768 characters or an id over 256), which raises <code>ValueError</code> before the reranker is called. <code>require_all=True</code> raises the first failure instead. The block annotates <code>search=complete|partial</code> so a trace shows a degraded search.</p>
+<p><code>hybrid_search(ctx, query, sources, *, limit=5, candidates=None, weights=None, reranker=None, minimum_score=None, timeout=None, require_all=False)</code> searches every source at once, asks each for <code>candidates</code> results (default <code>4 * limit</code>), fuses the rankings with reciprocal rank fusion (the original order and scores are kept for a single source), reranks when a reranker is given and returns <code>SearchResults(documents, failures)</code>. Every argument is checked before any source is asked, and a bad argument raises <code>ValueError</code>. A source fails when its call times out, returns a malformed response or raises an error class defined outside <code>tystio.agent</code> (a built-in such as <code>KeyError</code> or <code>ConnectionError</code> included); a failed source is listed in <code>failures</code> and the rest still answer, and <code>SearchFailed</code> is raised when every source fails. A reranker call that fails the same way falls back to the fused order and is listed in <code>failures</code>. Errors from tystio itself (mediation, policy, runtime) are raised, as is a candidate the reranker cannot take (text over 32,768 characters or an id over 256), which raises <code>ValueError</code> before the reranker is called. <code>require_all=True</code> raises the first failure instead. The block annotates <code>search=complete|partial</code> so a trace shows a degraded search.</p>
 <h2 id="extraction">Document Extraction</h2>
 <p><strong>Problem.</strong> Reading fields out of a long document means chunking it, extracting from each chunk in parallel without flooding the model, mapping every value back to its page and offset, removing duplicates from overlapping chunks, and noticing values that are missing or that disagree. A value that cannot be traced to the source should not be released.</p>
 <p><strong>Use it</strong> for invoices, contracts, forms, reports and email bodies. <strong>Do not use it</strong> to classify a whole document (<code>classify</code>) or to produce a free-form summary.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier
-from motif.agent.recipes.document_extraction import extract_document
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.blocks.extract import EntityType, SpanInSourceVerifier
+from tystio.agent.recipes.document_extraction import extract_document
 
 INVOICE = EntityType("invoice", "invoice number", patterns=[r"INV-\d{4}"])
 TOTAL = EntityType("total", "amount due", patterns=[r"\d[\d,]*\.\d{2} USD"])
@@ -156,10 +156,10 @@ missing: ['due'] conflicting: ['total']</code></pre>
 <p><strong>Problem.</strong> A conversation must collect required values over several turns: find them in each message, convert them (a date, a phone number), keep earlier values, accept corrections, ask only for what is still missing, and not silently pick one of two values the user gave.</p>
 <pre class="code" data-language="python" tabindex="0"><code>from datetime import date, timedelta
 
-from motif.agent.blocks.clarify import Slot
-from motif.agent.blocks import date as dates
-from motif.agent.blocks.state import DialogueState
-from motif.agent.recipes.slot_filling import fill_slots
+from tystio.agent.blocks.clarify import Slot
+from tystio.agent.blocks import date as dates
+from tystio.agent.blocks.state import DialogueState
+from tystio.agent.recipes.slot_filling import fill_slots
 
 FIELDS = [
     EntityType("phone", "mobile number", patterns=[r"01\d-\d{3,4}-\d{4}"]),
@@ -193,14 +193,14 @@ asyncio.run(main())</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>False ('Which number can we call?',) {}
 True () {'phone': '010-1234-5678', 'visit': '2026-12-01'}</code></pre>
 <p><strong>Flow.</strong> <code>extract</code> on the message → one value per slot (two different values: unresolved <code>conflicting_values</code>) → optional reader per slot (returns <code>None</code>: unresolved <code>unreadable</code>) → <code>state.track</code> → <code>clarify</code>, asking unresolved slots first.</p>
-<p><strong>Date rules.</strong> <code>relative_day</code> in the example knows two words. For Korean date expressions in full, pass the <code>ko</code> pack's <code>ko.date.resolve</code> as <code>rules</code> (<code>pip install 'motif-agent[ko]'</code>).</p>
+<p><strong>Date rules.</strong> <code>relative_day</code> in the example knows two words. For Korean date expressions in full, pass the <code>ko</code> pack's <code>ko.date.resolve</code> as <code>rules</code> (<code>pip install 'tystio-agent[ko]'</code>).</p>
 <p><strong>Inputs and defaults.</strong> <code>fields</code> (<code>EntityType</code>s), <code>required</code> (<code>Slot</code>s from <code>clarify</code>, with the question to ask), <code>model=None</code> when patterns suffice, <code>readers=None</code> (a mapping of slot to async <code>(ctx, text) -&gt; JSON value or None</code>), <code>limit=1</code> question per turn, <code>attempts=2</code>.</p>
 <p><strong>Result.</strong> <code>SlotTurn</code>: <code>state</code> (keep it for the next turn), <code>updated</code>, <code>unresolved</code> (slot → reason), <code>clarification</code>, <code>questions</code>, <code>complete</code>, <code>slots</code>.</p>
 <h2 id="sql">Safe Text-to-SQL</h2>
 <p><strong>Problem.</strong> A question becomes SQL only through a model, so the SQL must be checked against a policy before it runs, checked again where it runs, limited in rows, and released with the SQL so the policy can be verified at release.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.repository import SqlProvider, SqlQuery
-from motif.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
-from motif.agent.recipes.safe_sql import ask_database
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.blocks.repository import SqlProvider, SqlQuery
+from tystio.agent.blocks.sql import SqlPolicy, SqlPolicyVerifier
+from tystio.agent.recipes.safe_sql import ask_database
 
 POLICY = SqlPolicy(
     frozenset({"orders"}),
@@ -250,9 +250,9 @@ database.close()</code></pre>
 <p><strong>Verification.</strong> <code>SqlPolicyVerifier(dimension, POLICY)</code> re-checks the released SQL. For totals, compute with <code>calculate</code> and add <code>CalculationVerifier</code>.</p>
 <h2 id="tool-execution">Controlled Tool Execution</h2>
 <p><strong>Problem.</strong> A tool with side effects must be checked before it runs, run at most once for a given effect id, reported honestly when its outcome is unknown, and its output checked before an agent or a model sees it.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.guardrail import GuardrailDecision, PatternCheck
-from motif.agent.recipes.tool_execution import run_tool
-from motif.agent.sdk import register
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.blocks.guardrail import GuardrailDecision, PatternCheck
+from tystio.agent.recipes.tool_execution import run_tool
+from tystio.agent.sdk import register
 
 
 @register("payments", "refund", key_scope="explicit")
@@ -289,7 +289,7 @@ not_run None [{'check': 'large-amount', 'reason': 'needs_approval', 'stage': 'to
 <h2 id="summarization">Document Summarization</h2>
 <p><code>summarize_document(ctx, source, *, model, maximum_length=None, document_id=&quot;document&quot;, chunk_size=4000, overlap=0, group_size=8, concurrency=4, attempts=2)</code> summarizes each chunk (bounded by <code>concurrency</code>), then combines the partial summaries in order, <code>group_size</code> at a time, until one remains; <code>maximum_length</code> applies to the last step. <code>Summary</code> has <code>text</code>, <code>parts</code>, <code>sources</code> (the chunks), <code>rounds</code>, <code>value</code> and <code>evidence</code>. A summary is free text, so the recommended check is <code>GroundingVerifier(dimension, judge, field="text")</code> with the chunks as evidence. The call count is one per chunk plus about one per <code>group_size</code> partial summaries.</p>
 <h2 id="comparison">Document Comparison</h2>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.recipes.document_comparison import compare_documents
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.recipes.document_comparison import compare_documents
 
 RATE = EntityType("rate", "interest rate", patterns=[r"\d+(?:\.\d+)?%"])
 TERM = EntityType("term", "loan term", patterns=[r"\d+ months"])
@@ -312,8 +312,8 @@ term same ('12 months',) ('12 months',)</code></pre>
 <pre class="code" data-language="python" tabindex="0"><code>import json
 from collections.abc import Sequence
 
-from motif.agent.recipes.iterative_refinement import revise_until_released
-from motif.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationResult, verifier
+from tystio.agent.recipes.iterative_refinement import revise_until_released
+from tystio.agent.sdk import Diagnostic, Snapshot, Verdict, VerificationResult, verifier
 
 
 @verifier("reply.short", uses_evidence=False)
@@ -345,7 +345,7 @@ asyncio.run(main())</code></pre>
 <p><code>revise_until_released(ctx, draft, *, evidence=(), attempts=3)</code> calls <code>ctx.release</code> with each draft. Only a <code>revise</code> decision (a failure on a dimension the policy lists as revisable, which the verifier did not mark <code>revisable=False</code>; <code>GuardrailVerifier</code> marks a <code>block</code>) leads to another draft, which receives the diagnostics; <code>release</code>, <code>block</code>, <code>abstain</code> and <code>human_review</code> end the loop at once, and the last attempt keeps its decision. This is the one recipe that calls <code>ctx.release</code>, because the release decision is what it iterates on; the policy still decides what is required and what is revisable.</p>
 <h2 id="reconcile">Data Reconciliation (the <code>reconcile</code> block)</h2>
 <p>Matching two record sets is deterministic and has no model in it, so it is a standard block, not a recipe.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.blocks.reconcile import ReconciliationVerifier, reconcile
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.blocks.reconcile import ReconciliationVerifier, reconcile
 
 LEDGER = [{"id": 1, "amount": "19.99"}, {"id": 2, "amount": "5.00"}, {"id": 3, "amount": "7.50"}]
 BANK = [{"id": 1, "amount": 19.99}, {"id": 2, "amount": "5.01"}, {"id": 4, "amount": "1.00"}]

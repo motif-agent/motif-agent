@@ -12,15 +12,15 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, Recorded, secure_kwargs
 from devtools_support import ModuleWriter, module_writer
-from motif.agent import App, PostureRefused
-from motif.agent.app import trace as app_trace
-from motif.agent.cli.commands import main
-from motif.agent.devtools.span_trace import read_spans
-from motif.agent.devtools.trace import build_trace
-from motif.agent.ext.integrations.otel.bridge import OtelBridge
-from motif.agent.kernel.audit import AuditEventType
-from motif.agent.sdk import Context, ReleaseResult, SdkError
 from otel_support import file_runtime, top
+from tystio.agent import App, PostureRefused
+from tystio.agent.app import trace as app_trace
+from tystio.agent.cli.commands import main
+from tystio.agent.devtools.span_trace import read_spans
+from tystio.agent.devtools.trace import build_trace
+from tystio.agent.ext.integrations.otel.bridge import OtelBridge
+from tystio.agent.kernel.audit import AuditEventType
+from tystio.agent.sdk import Context, ReleaseResult, SdkError
 
 
 @pytest.fixture(autouse=True)
@@ -88,7 +88,7 @@ def test_development_records_spans_next_to_the_audit_log(
         "agent.run",
         "agent.verification",
     ]
-    assert f"trace: motif-agent trace --spans {spans} --run r1" in capsys.readouterr().out
+    assert f"trace: tystio-agent trace --spans {spans} --run r1" in capsys.readouterr().out
     assert app.agent_app().span_path == spans
 
 
@@ -122,7 +122,7 @@ def test_a_tracer_provider_receives_the_spans_and_no_file_is_written(
         "agent.run",
         "agent.invoke",
     }
-    assert f"trace: motif-agent trace --audit {tmp_path / 'audit.jsonl'} --run r1" in (
+    assert f"trace: tystio-agent trace --audit {tmp_path / 'audit.jsonl'} --run r1" in (
         capsys.readouterr().out
     )
 
@@ -142,14 +142,14 @@ def test_without_an_audit_log_the_default_records_nothing(tmp_path: Path) -> Non
     app = development(tmp_path, audit=None)
     app.run("chat", run_id="r1", message="hi")
     assert app.span_path is None
-    assert not (tmp_path / ".motif").exists()
+    assert not (tmp_path / ".tystio").exists()
 
 
-def test_an_audit_sink_without_a_path_uses_the_motif_directory(tmp_path: Path) -> None:
+def test_an_audit_sink_without_a_path_uses_the_tystio_directory(tmp_path: Path) -> None:
     app = development(tmp_path, audit=Recorded())
     app.run("chat", run_id="r1", message="hi")
-    assert app.span_path == Path(".motif/spans.jsonl")
-    assert (tmp_path / ".motif" / "spans.jsonl").is_file()
+    assert app.span_path == Path(".tystio/spans.jsonl")
+    assert (tmp_path / ".tystio" / "spans.jsonl").is_file()
 
 
 def test_an_unusable_trace_value_is_refused() -> None:
@@ -198,9 +198,9 @@ def test_a_missing_sdk_prints_one_hint_and_the_run_still_works(
     first = development(tmp_path)
     second = development(tmp_path, trace=tmp_path / "again.jsonl")
     err = capsys.readouterr().err
-    assert err.count("pip install 'motif-agent[otel-file]'") == 1
+    assert err.count("pip install 'tystio-agent[otel-file]'") == 1
     assert err.startswith("app/trace.py: trace: opentelemetry-sdk is not installed")
-    assert "motif-agent trace can still show a run from the audit log." in err
+    assert "tystio-agent trace can still show a run from the audit log." in err
     result = first.run("chat", run_id="r1", message="hi")
     assert result.decision.value == "release"
     assert first.span_path is None and second.span_path is None
@@ -241,8 +241,8 @@ def chat_app_secure(app: App) -> App:
 APP_MODULE = """
 import os
 
-from motif.agent import App
-from motif.agent.sdk import Context, ReleaseResult
+from tystio.agent import App
+from tystio.agent.sdk import Context, ReleaseResult
 
 app = App.development(audit=os.environ["APP_AUDIT"], banner=False, summary=False)
 
@@ -279,7 +279,7 @@ def test_the_run_command_records_spans_and_points_at_trace_spans(
     assert main([*arguments, "--run-id", "cli-1"]) == 0
     out = capsys.readouterr().out
     spans = tmp_path / "logs" / "spans.jsonl"
-    assert out.splitlines()[-1] == f"view the run: motif-agent trace --spans {spans} --run cli-1"
+    assert out.splitlines()[-1] == f"view the run: tystio-agent trace --spans {spans} --run cli-1"
     assert main(["trace", "--spans", str(spans), "--run", "cli-1", "--format", "tree"]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines[0] == "run cli-1 [OK]"
@@ -301,9 +301,9 @@ def test_the_run_command_falls_back_to_the_audit_hint_without_spans(
     audit = tmp_path / "logs" / "audit.jsonl"
     assert (
         captured.out.splitlines()[-1]
-        == f"view the run: motif-agent trace --audit {audit} --run cli-2"
+        == f"view the run: tystio-agent trace --audit {audit} --run cli-2"
     )
-    assert "pip install 'motif-agent[otel-file]'" in captured.err
+    assert "pip install 'tystio-agent[otel-file]'" in captured.err
 
 
 def test_the_audit_log_and_the_span_tree_describe_the_same_operations(tmp_path: Path) -> None:

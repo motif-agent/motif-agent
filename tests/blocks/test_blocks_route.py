@@ -3,9 +3,9 @@ from typing import Any
 import pytest
 
 from block_fakes import EventLog, plain, running, scripted
-from motif.agent.blocks.classify import Choice, Classification
-from motif.agent.blocks.repository.model import ModelRequest
-from motif.agent.blocks.route import RouteRule, RoutingInvalid, RoutingResult, route
+from tystio.agent.blocks.classify import Choice, Classification
+from tystio.agent.blocks.repository.model import ModelRequest
+from tystio.agent.blocks.route import RouteRule, RoutingInvalid, RoutingResult, route
 
 ROUTES = {"refund": "refund_agent", "delivery": "delivery_agent"}
 

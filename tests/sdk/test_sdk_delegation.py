@@ -2,13 +2,14 @@ from typing import Any
 
 import pytest
 
-from motif.agent.kernel.audit import AuditEventType
-from motif.agent.kernel.dimensions import AssuranceRegistry
-from motif.agent.kernel.labels import ClassificationLevel, Destination, LabelError, SecurityLabel
-from motif.agent.kernel.operation import MediationDenied, Operation, OperationKind
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.kernel.principal import MAX_DELEGATION_DEPTH
-from motif.agent.sdk import (
+from multi_agent_support import Recorded, echo, node_id
+from tystio.agent.kernel.audit import AuditEventType
+from tystio.agent.kernel.dimensions import AssuranceRegistry
+from tystio.agent.kernel.labels import ClassificationLevel, Destination, LabelError, SecurityLabel
+from tystio.agent.kernel.operation import MediationDenied, Operation, OperationKind
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.kernel.principal import MAX_DELEGATION_DEPTH
+from tystio.agent.sdk import (
     MODEL_ACTION,
     Context,
     ReleaseResult,
@@ -17,10 +18,9 @@ from motif.agent.sdk import (
     SdkError,
     agent,
 )
-from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
-from motif.agent.sdk.execution.runtime import services_of
-from motif.agent.sdk.security.config import SecurityConfig
-from multi_agent_support import Recorded, echo, node_id
+from tystio.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from tystio.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.security.config import SecurityConfig
 
 
 @agent

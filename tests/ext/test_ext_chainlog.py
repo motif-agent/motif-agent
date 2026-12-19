@@ -4,17 +4,17 @@ from pathlib import Path
 
 import pytest
 
-from motif.agent.ext.replay.guard import FileReplayGuard, ReplayStateInvalid
-from motif.agent.ext.storage.anchor import FileHeadAnchor
-from motif.agent.ext.storage.chainlog import AnchorFault, AnchorStatus, record_opening
-from motif.agent.ext.storage.errors import AnchorMissing, JournalCorrupt
-from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.ext.storage.state_log import FileStateLog, StateLogCorrupt, state_log_anchor_fault
-from motif.agent.kernel.effects.state import EffectState, RecoveryMode
-from motif.agent.kernel.operation import OperationKind
-from motif.agent.kernel.principal import AdmitRefusal
-from motif.agent.ports.journal import EffectMeta, journal_traits
-from motif.agent.ports.state_log import StateMode
+from tystio.agent.ext.replay.guard import FileReplayGuard, ReplayStateInvalid
+from tystio.agent.ext.storage.anchor import FileHeadAnchor
+from tystio.agent.ext.storage.chainlog import AnchorFault, AnchorStatus, record_opening
+from tystio.agent.ext.storage.errors import AnchorMissing, JournalCorrupt
+from tystio.agent.ext.storage.journal import FileEffectJournal
+from tystio.agent.ext.storage.state_log import FileStateLog, StateLogCorrupt, state_log_anchor_fault
+from tystio.agent.kernel.effects.state import EffectState, RecoveryMode
+from tystio.agent.kernel.operation import OperationKind
+from tystio.agent.kernel.principal import AdmitRefusal
+from tystio.agent.ports.journal import EffectMeta, journal_traits
+from tystio.agent.ports.state_log import StateMode
 
 KEY = b"k" * 32
 META = EffectMeta((OperationKind.TOOL_CALL, "r", "a"), "0" * 64, RecoveryMode.NONE)

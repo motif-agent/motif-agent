@@ -7,13 +7,13 @@ from typing import Any
 
 import pytest
 
-from motif.agent._internal.runtime.receipts import ReceiptAuthority
-from motif.agent._internal.runtime.release import ReleaseGate
-from motif.agent._internal.runtime.runs.run_identity import OpenRuns
-from motif.agent.kernel.digest import Snapshot, snapshot_of
-from motif.agent.kernel.evidence import EvidenceStatus
-from motif.agent.kernel.policy.layers import PolicyLayer
-from motif.agent.kernel.receipts import (
+from tystio.agent._internal.runtime.receipts import ReceiptAuthority
+from tystio.agent._internal.runtime.release import ReleaseGate
+from tystio.agent._internal.runtime.runs.run_identity import OpenRuns
+from tystio.agent.kernel.digest import Snapshot, snapshot_of
+from tystio.agent.kernel.evidence import EvidenceStatus
+from tystio.agent.kernel.policy.layers import PolicyLayer
+from tystio.agent.kernel.receipts import (
     EMPTY_CONTEXT,
     Receipt,
     ReceiptState,
@@ -21,10 +21,10 @@ from motif.agent.kernel.receipts import (
     context_digest_of,
     signed_receipt_bytes,
 )
-from motif.agent.kernel.release import ReleaseDecision, ReleasePolicy, ReleaseResult, Requirement
-from motif.agent.kernel.signing import HmacVerifier
-from motif.agent.ports.verification import VerificationCalls
-from motif.agent.sdk import (
+from tystio.agent.kernel.release import ReleaseDecision, ReleasePolicy, ReleaseResult, Requirement
+from tystio.agent.kernel.signing import HmacVerifier
+from tystio.agent.ports.verification import VerificationCalls
+from tystio.agent.sdk import (
     Context,
     OutputGate,
     Runtime,
@@ -35,8 +35,8 @@ from motif.agent.sdk import (
     agent,
     verifier,
 )
-from motif.agent.sdk.execution.development import declared_registry
-from motif.agent.sdk.security.signing import HmacSigner
+from tystio.agent.sdk.execution.development import declared_registry
+from tystio.agent.sdk.security.signing import HmacSigner
 
 GROUNDED = "answer.grounded"
 FORMAT = "answer.format"

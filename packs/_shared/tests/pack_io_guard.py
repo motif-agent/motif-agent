@@ -32,7 +32,7 @@ ALLOWED_EVENTS = frozenset(
 )
 # Why: asyncio.to_thread starts an executor worker; the worker's events then count as the pack's.
 THREAD_STARTS = frozenset({"_thread.start_joinable_thread", "_thread.start_new_thread"})
-PACK_MODULES = "motif.packs."
+PACK_MODULES = "tystio.packs."
 IMPORT_MACHINERY = ("importlib", "zipimport")
 
 

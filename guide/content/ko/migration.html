@@ -2,46 +2,48 @@
 
 <h2 id="steps">단계별로 올리기</h2>
 <ol>
-<li>새 버전으로 고정하세요: <code>motif-agent==0.4.0</code>, 그리고 쓰는 extra를 함께 적습니다(예: <code>motif-agent[ko,pdf,viewer]==0.4.0</code>).</li>
-<li>0.3 소스에서 <code>motif-pack-*</code> 배포본을 설치했다면 같은 이름의 코어 extra(예: <code>motif-agent[ko]</code>)로 바꾸세요. 이제 모든 팩이 <code>motif-packs</code> 배포본에 들어 있습니다.</li>
+<li>옛 이름을 바꾸세요: <code>motif-agent</code> 대신 <code>tystio-agent</code>를 설치하고, <code>motif.agent</code>·<code>motif.packs</code> 대신 <code>tystio.agent</code>·<code>tystio.packs</code>를 import하고, <code>tystio-agent</code> 명령을 쓰고, <code>MOTIF_ENV</code> 대신 <code>TYSTIO_ENV</code>를 설정합니다. 바뀐 이름 전체는 <a href="#migration/install">설치</a> 표에 있습니다.</li>
+<li>새 버전으로 고정하세요: <code>tystio-agent==0.4.0</code>, 그리고 쓰는 extra를 함께 적습니다(예: <code>tystio-agent[ko,pdf,viewer]==0.4.0</code>).</li>
+<li>0.3 소스에서 <code>motif-pack-*</code> 배포본을 설치했다면 같은 이름의 코어 extra(예: <code>tystio-agent[ko]</code>)로 바꾸세요. 이제 모든 팩이 <code>tystio-packs</code> 배포본에 들어 있습니다.</li>
 <li>import 검사, 타입 검사, 테스트를 실행하세요. <code>ImportError</code>는 옮긴 이름이며, 새 모듈은 <a href="#migration/imports">옮긴 import 경로</a>에 있습니다.</li>
 <li><a href="#migration/behavior">달라진 동작</a>에 있는 호출을 코드에서 찾아 고치세요.</li>
 <li>저널, 감사 싱크, 디렉터리, 전송을 직접 만들었다면 <a href="#migration/extensions">확장을 만든 경우</a>를 읽으세요.</li>
 <li>0.4 이전에 녹화한 HTTP 공급자 녹화를 다시 녹화하세요.</li>
-<li>운영 구성에 <code>motif-agent check --app module:factory --posture secure --live</code>를 실행하세요.</li>
+<li>운영 구성에 <code>tystio-agent check --app module:factory --posture secure --live</code>를 실행하세요.</li>
 </ol>
 
 <h2 id="install">설치</h2>
 <table><thead><tr><th scope="col">이전</th><th scope="col">0.4.0</th></tr></thead><tbody>
-<tr><th scope="row">PyPI에 올리지 않은 0.3의 <code>motif-pack-ko</code> 같은 팩 배포본</th><td>없어졌습니다. 모든 팩은 코어와 같은 버전으로 함께 내는 배포본 <code>motif-packs</code> 하나에 들어 있습니다. <code>motif-agent[ko]</code>를 설치하세요. extra가 <code>motif-packs</code>와 그 팩의 서드파티 의존성을 설치합니다. <code>motif-packs</code>가 설치되면 모든 팩이 <code>motif-agent pack list</code>에 나오고, 코어만 설치하면 팩은 없습니다.</td></tr>
-<tr><th scope="row"><code>motif-agent</code>와 함께 설치되던 <code>motif-viewer</code></th><td><code>motif-agent</code>에는 필수 의존성이 없습니다. <code>run</code>, <code>check</code>, <code>manifest</code>, <code>dev</code>와 정적 분석에는 <code>viewer</code> extra를 설치하세요. <code>all</code>에는 들어 있지 않습니다.</td></tr>
-<tr><th scope="row">라이브러리가 없는 팩을 import하면 그냥 <code>ModuleNotFoundError</code></th><td>오류가 <code>pip install 'motif-agent[pdf]'</code>처럼 설치할 extra를 알려 줍니다.</td></tr>
+<tr><th scope="row">Motif 이름: <code>motif-agent</code>, <code>motif.agent</code>, <code>motif.packs</code>, <code>motif-agent</code> 명령, entry point 그룹 <code>motif.packs</code>, <code>MOTIF_ENV</code>, <code>.motif/</code>, OpenTelemetry 속성 <code>motif.*</code></th><td>프로젝트 이름이 Tystio입니다: <code>tystio-agent</code>, <code>tystio.agent</code>, <code>tystio.packs</code>, <code>tystio-agent</code>, <code>tystio.packs</code>, <code>TYSTIO_ENV</code>, <code>.tystio/</code>, <code>tystio.*</code>. <code>MOTIF_ENV</code>가 남아 있으면 개발용 런타임이 시작을 거부합니다. 감사 로그, 효과 저널, 영수증에는 프로젝트 이름이 없어 그대로 읽습니다. 0.2가 쓴 span 파일은 <code>trace</code>가 실행별로 묶지 못합니다.</td></tr>
+<tr><th scope="row">PyPI에 올리지 않은 0.3의 <code>motif-pack-ko</code> 같은 팩 배포본</th><td>없어졌습니다. 모든 팩은 코어와 같은 버전으로 함께 내는 배포본 <code>tystio-packs</code> 하나에 들어 있습니다. <code>tystio-agent[ko]</code>를 설치하세요. extra가 <code>tystio-packs</code>와 그 팩의 서드파티 의존성을 설치합니다. <code>tystio-packs</code>가 설치되면 모든 팩이 <code>tystio-agent pack list</code>에 나오고, 코어만 설치하면 팩은 없습니다.</td></tr>
+<tr><th scope="row"><code>motif-agent</code>와 함께 설치되던 <code>motif-viewer</code></th><td><code>tystio-agent</code>에는 필수 의존성이 없습니다. <code>run</code>, <code>check</code>, <code>manifest</code>, <code>dev</code>와 정적 분석에는 <code>viewer</code> extra를 설치하세요. <code>all</code>에는 들어 있지 않습니다.</td></tr>
+<tr><th scope="row">라이브러리가 없는 팩을 import하면 그냥 <code>ModuleNotFoundError</code></th><td>오류가 <code>pip install 'tystio-agent[pdf]'</code>처럼 설치할 extra를 알려 줍니다.</td></tr>
 </tbody></table>
 
 <h2 id="imports">옮긴 import 경로</h2>
-<p><code>motif.agent.app</code>, <code>motif.agent.sdk</code>, <code>motif.agent.ext.integrations.otel</code>에서 가져오는 이름은 그대로입니다. 아래 모듈에서 가져오던 이름은 옮겼고, 옛 경로는 남기지 않았습니다.</p>
-<table><thead><tr><th scope="col"><code>motif.agent</code> 아래 옛 경로</th><th scope="col">새 경로</th></tr></thead><tbody>
-<tr><th scope="row"><code>core.effects</code>가 묶어 내보내던 이름</th><td>오류는 <code>kernel.effects.errors</code>, 상태는 <code>kernel.effects.state</code>, <code>EffectJournal</code>·<code>EffectMeta</code>·<code>JournalWrite</code>는 <code>ports.journal</code>, <code>EffectOutcome</code>은 <code>motif.agent.sdk</code>에서 가져옵니다. 효과 ID 도구(<code>kernel.effects.ids</code>), <code>InMemoryJournal</code>(<code>adapters.journal.memory</code>), <code>ManagedEffect</code>, <code>EffectSlot</code>은 Internal입니다.</td></tr>
+<p><code>tystio.agent.app</code>, <code>tystio.agent.sdk</code>, <code>tystio.agent.ext.integrations.otel</code>에서 가져오는 이름은 그대로입니다. 아래 모듈에서 가져오던 이름은 옮겼고, 옛 경로는 남기지 않았습니다.</p>
+<table><thead><tr><th scope="col"><code>tystio.agent</code> 아래 옛 경로</th><th scope="col">새 경로</th></tr></thead><tbody>
+<tr><th scope="row"><code>core.effects</code>가 묶어 내보내던 이름</th><td>오류는 <code>kernel.effects.errors</code>, 상태는 <code>kernel.effects.state</code>, <code>EffectJournal</code>·<code>EffectMeta</code>·<code>JournalWrite</code>는 <code>ports.journal</code>, <code>EffectOutcome</code>은 <code>tystio.agent.sdk</code>에서 가져옵니다. 효과 ID 도구(<code>kernel.effects.ids</code>), <code>InMemoryJournal</code>(<code>adapters.journal.memory</code>), <code>ManagedEffect</code>, <code>EffectSlot</code>은 Internal입니다.</td></tr>
 <tr><th scope="row"><code>core.effects.journal</code></th><td>Protocol과 <code>journal_traits</code>는 <code>ports.journal</code>에서 가져옵니다. <code>require_legal_transition</code>(<code>kernel.effects.transitions</code>)은 Internal입니다.</td></tr>
 <tr><th scope="row"><code>core.mediation.kernel</code></th><td><code>Operation</code>, <code>Route</code>, <code>OperationKind</code>, <code>MediationDenied</code>, <code>Rule</code>, <code>Adapter</code>, 가드 형식은 <code>kernel.operation</code>. <code>Kernel</code>과 <code>Permit</code>은 Internal입니다.</td></tr>
 <tr><th scope="row"><code>core.mediation.labels</code></th><td>라벨 값과 서명 바이트는 <code>kernel.labels</code>. <code>LabelTracker</code>, <code>LabelAuthority</code>, <code>DisclosureRule</code>은 Internal입니다.</td></tr>
 <tr><th scope="row"><code>core.assurance.receipt</code></th><td>영수증 값과 서명 바이트는 <code>kernel.receipts</code>, <code>Verifier</code>·<code>VerificationCalls</code>·<code>RevocationView</code>·<code>DiagnosticRecords</code>·<code>IssuanceLedger</code>는 <code>ports.verification</code>. <code>ReceiptAuthority</code>는 Internal입니다.</td></tr>
 <tr><th scope="row"><code>core.assurance.release</code></th><td>공개 정책과 결과 값은 <code>kernel.release</code>. <code>ReleaseGate</code>는 Internal입니다.</td></tr>
 <tr><th scope="row"><code>core.audit</code></th><td>이벤트와 기록은 <code>kernel.audit</code>, <code>AuditSink</code>·<code>AsyncAuditSink</code>·<code>EventObserver</code>·<code>Trace*</code>는 <code>ports.audit</code></td></tr>
-<tr><th scope="row"><code>core.policy.bundle</code>나 <code>core.policy.holder</code>: <code>BundlePhase</code>, <code>BundleValidator</code>, <code>PolicyView</code>, <code>PolicyStateInvalid</code>, <code>RevocationNotDurable</code> / <code>PolicyVersionSink</code> / <code>PolicyHolder</code></th><td><code>kernel.policy.view</code> / <code>ports.policy</code> / <code>motif.agent.app</code></td></tr>
-<tr><th scope="row"><code>core.policy.bundle</code>: <code>encode_bundle</code>, <code>decode_bundle</code></th><td><code>motif.agent.app</code></td></tr>
+<tr><th scope="row"><code>core.policy.bundle</code>나 <code>core.policy.holder</code>: <code>BundlePhase</code>, <code>BundleValidator</code>, <code>PolicyView</code>, <code>PolicyStateInvalid</code>, <code>RevocationNotDurable</code> / <code>PolicyVersionSink</code> / <code>PolicyHolder</code></th><td><code>kernel.policy.view</code> / <code>ports.policy</code> / <code>tystio.agent.app</code></td></tr>
+<tr><th scope="row"><code>core.policy.bundle</code>: <code>encode_bundle</code>, <code>decode_bundle</code></th><td><code>tystio.agent.app</code></td></tr>
 <tr><th scope="row"><code>core.policy.bundle</code>: <code>signed_bytes</code>, <code>layer_to_json</code>, <code>layer_from_json</code></th><td><code>kernel.policy.codec</code>(Internal)</td></tr>
-<tr><th scope="row"><code>core.state_log</code>: <code>StateLog</code> / <code>StateMode</code></th><td><code>ports.state_log</code> / <code>motif.agent.app</code></td></tr>
+<tr><th scope="row"><code>core.state_log</code>: <code>StateLog</code> / <code>StateMode</code></th><td><code>ports.state_log</code> / <code>tystio.agent.app</code></td></tr>
 <tr><th scope="row"><code>core.runs.clock</code>: <code>Clock</code></th><td><code>kernel.clock</code></td></tr>
 <tr><th scope="row">그 밖의 <code>core</code> 모듈</th><td><code>core.checks</code>, <code>core.digest</code>, <code>core.values</code>, <code>core.text</code>, <code>core.signing</code>, <code>core.mediation.principal</code>, <code>core.mediation.permission</code>, <code>core.mediation.permission_value</code>, <code>core.mediation.reasons</code>, <code>core.mediation.environment</code>, <code>core.assurance.evidence</code>, <code>core.policy.layers</code>는 같은 이름으로 <code>kernel</code> 아래에 있습니다. <code>core.assurance.registry</code>는 <code>kernel.dimensions</code>입니다. <code>core.runs</code>, <code>core.effects.managed</code>, <code>core.mediation.authorization</code> 같은 실행 엔진은 Internal입니다.</td></tr>
 <tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileEffectJournal</code></th><td><code>ext.storage.journal</code></td></tr>
 <tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileHeadAnchor</code>, <code>MonotonicCounter</code>, <code>StoredAnchor</code></th><td><code>ext.storage.anchor</code></td></tr>
 <tr><th scope="row"><code>ext.storage.persistence</code>: <code>FileRecordingLedger</code> / <code>JsonRecordStore</code></th><td><code>ext.storage.ledger</code> / <code>ext.storage.records</code></td></tr>
 <tr><th scope="row"><code>ext.storage.persistence</code>: <code>PersistenceError</code>와 저널·앵커 오류</th><td><code>ext.storage.errors</code></td></tr>
-<tr><th scope="row"><code>sdk.execution.runtime</code>: <code>RuntimeHealth</code></th><td><code>motif.agent.sdk</code></td></tr>
+<tr><th scope="row"><code>sdk.execution.runtime</code>: <code>RuntimeHealth</code></th><td><code>tystio.agent.sdk</code></td></tr>
 <tr><th scope="row"><code>devtools</code>: <code>AgentApp</code>, <code>load_app</code></th><td><code>devtools.app</code></td></tr>
 <tr><th scope="row"><code>bridge.rules</code></th><td><code>bridge.ruleset</code>. <code>ruleset_inspector</code>는 <code>Ruleset.check</code>가 되었습니다.</td></tr>
-<tr><th scope="row"><code>core.effects.errors</code>나 <code>sdk.agents.decorators</code>의 <code>ToolOutcomeUnconfirmed</code></th><td><code>motif.agent.sdk</code></td></tr>
+<tr><th scope="row"><code>core.effects.errors</code>나 <code>sdk.agents.decorators</code>의 <code>ToolOutcomeUnconfirmed</code></th><td><code>tystio.agent.sdk</code></td></tr>
 <tr><th scope="row"><code>blocks.answer</code>, <code>blocks.rerank</code>, <code>blocks.document</code>의 <code>DEFAULT_PROMPT</code></th><td><code>ANSWER_PROMPT</code>, <code>RERANK_PROMPT</code>, <code>PARSE_PROMPT</code></td></tr>
 </tbody></table>
 <p>0.4.0부터 모든 모듈에 안정성 등급이 있습니다. Public과 Extension 모듈에서 import하세요. 목록은 <a href="#stability">API 안정성</a>에 있습니다. Internal 모듈은 어느 릴리스에서든 바뀔 수 있습니다.</p>
@@ -56,7 +58,7 @@
 <tr><th scope="row">HTTP 브리지</th><td>32 MiB를 넘는 응답은 <code>ResponseTooLarge</code>입니다. <code>MediatedBoto</code>는 <code>origins=</code>가 없으면 클라이언트의 Bedrock 엔드포인트로만 보냅니다. 메서드를 바꾸는 헤더는 거부합니다.</td><td>필요한 곳에 <code>max_bytes=</code>나 <code>origins=</code>를 주세요.</td></tr>
 <tr><th scope="row">파일</th><td>감사 로그, span 파일, 저널, 원장, 상태 로그, 앵커, 녹화는 호출자가 소유한 일반 파일에만 쓰고 심볼릭 링크를 따라가지 않습니다.</td><td>경로가 실제 파일을 가리키게 하고 서비스를 파일 소유자로 실행하세요.</td></tr>
 <tr><th scope="row">OpenTelemetry</th><td><code>OtelBridge</code>는 <code>capture_bodies=True</code>가 아니면 인자, 결과, 본문을 기록하지 않고, 켜도 자격 증명으로 보이는 이름의 값을 가립니다.</td><td>데이터를 저장해도 되는 곳에서만 켜세요.</td></tr>
-<tr><th scope="row">명령줄</th><td><code>run --json</code>은 <code>--agent</code>와 <code>--input</code>을 거부합니다. NaN이나 Infinity가 든 결과는 종료 코드 1입니다. <code>motif-viewer</code> 없이 앱을 불러오는 명령은 종료 코드 2입니다.</td><td><a href="#cli/exit">종료 코드</a>를 보세요.</td></tr>
+<tr><th scope="row">명령줄</th><td><code>run --json</code>은 <code>--agent</code>와 <code>--input</code>을 거부합니다. NaN이나 Infinity가 든 결과는 종료 코드 1입니다. <code>tystio-viewer</code> 없이 앱을 불러오는 명령은 종료 코드 2입니다.</td><td><a href="#cli/exit">종료 코드</a>를 보세요.</td></tr>
 <tr><th scope="row">저널 백엔드</th><td><code>recover_interrupted</code>가 없어졌고, 실행 기록을 <code>FileRunStore</code>로 디스크에 둘 수 있습니다.</td><td><code>await backend.arecover_interrupted()</code>를 부르세요.</td></tr>
 <tr><th scope="row">Runtime</th><td><code>effects</code>, <code>gate</code> 같은 부품 속성과 실행 내부 메서드는 내부용입니다. HTTP 제공자는 런타임을 만들 때 넘깁니다.</td><td><code>App</code>이나 변경 기록이 적은 멤버를 쓰고, <code>Runtime.local</code>에 <code>providers=</code>를 주세요.</td></tr>
 <tr><th scope="row">팩</th><td>여러 숫자·날짜·기간·수량 읽기가 전에 잘못 읽던 입력(어림 기간, 섞인 상대 날짜 등)을 거부합니다.</td><td>변경 기록에 적힌 팩에서 <code>ValueError</code>나 <code>None</code>을 처리하세요.</td></tr>
@@ -64,7 +66,7 @@
 
 <h2 id="extensions">확장을 만든 경우</h2>
 <ul>
-<li>저널은 이미 가진 ID로 <code>begin</code>이 불리면 <code>EffectAlreadyRecorded</code>(<code>motif.agent.kernel.effects.errors</code>)를 내야 합니다. 등록된 도구는 이 예외와 <code>EffectRecordExists</code>만 <code>EffectIdConflict</code>로 바꿉니다.</li>
+<li>저널은 이미 가진 ID로 <code>begin</code>이 불리면 <code>EffectAlreadyRecorded</code>(<code>tystio.agent.kernel.effects.errors</code>)를 내야 합니다. 등록된 도구는 이 예외와 <code>EffectRecordExists</code>만 <code>EffectIdConflict</code>로 바꿉니다.</li>
 <li>저널은 <code>durable = True</code> 또는 <code>False</code>를 선언해야 하며, 선언하지 않은 저널로 런타임을 만들면 <code>SecurityConfigurationError</code>입니다. 0.3은 선언하지 않은 저널을 영속으로 봤습니다. 여러 프로세스가 공유하는데 <code>dispatch_settled</code>가 없는 저널은 <code>JournalCapabilityWarning</code>을 냅니다.</li>
 <li><code>permissions_for</code>가 있는 디렉터리는 <code>tenant_scoped = True</code>도 선언해야 테넌트를 격리한다고 봅니다.</li>
 <li><code>CredentialTransport</code>는 <code>upstream=</code>으로 받은 전송을 닫지 않습니다.</li>
@@ -76,7 +78,7 @@
 <ul>
 <li>SECURE 실행에는 주체를 명시적으로 넘기고, 감사 실패 뒤 HTTP 503을 재시도하는 대신 <code>502 effect_unaudited</code>를 처리합니다.</li>
 <li><code>app.provider(name, origins=[...])</code>와 <code>MediatedHttp</code>에는 <code>kind="model"</code>이나 <code>kind="service"</code>가 필요합니다. 외부 서비스 호출은 <code>service_call:&lt;provider&gt;.http</code>로 감사됩니다.</li>
-<li><code>ctx.http(provider)</code>는 <code>motif.agent.bridge</code>의 <code>http.client(ctx, provider)</code>, <code>ctx.anthropic(...)</code>은 <code>motif.agent.bridge.anthropic</code>의 <code>anthropic_client(ctx, ...)</code>입니다.</li>
+<li><code>ctx.http(provider)</code>는 <code>tystio.agent.bridge</code>의 <code>http.client(ctx, provider)</code>, <code>ctx.anthropic(...)</code>은 <code>tystio.agent.bridge.anthropic</code>의 <code>anthropic_client(ctx, ...)</code>입니다.</li>
 <li>한국어 날짜, 텍스트 정규화, 개인정보 패턴은 표준 블록에서 <code>ko</code>·<code>kr</code> 팩으로 옮겼습니다. <code>patterns=kr.patterns.PATTERNS</code>를 넘기지 않으면 <code>pii.mask</code>가 주민등록번호와 전화번호를 가리지 않습니다.</li>
 <li>인자 세 개를 받는 검증기는 <code>mediated=True</code>로 등록해야 합니다.</li>
 <li>경로가 없는 형식 1 녹화는 읽지 않으니 다시 녹화하세요.</li>

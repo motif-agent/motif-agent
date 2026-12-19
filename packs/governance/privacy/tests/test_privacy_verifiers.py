@@ -2,9 +2,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent.sdk import Diagnostic, Verdict, VerificationResult, json_object
-from motif.agent.sdk.testing import verified
-from motif.packs.privacy import RetentionVerifier, retention
+from tystio.agent.sdk import Diagnostic, Verdict, VerificationResult, json_object
+from tystio.agent.sdk.testing import verified
+from tystio.packs.privacy import RetentionVerifier, retention
 
 
 def released() -> dict[str, Any]:

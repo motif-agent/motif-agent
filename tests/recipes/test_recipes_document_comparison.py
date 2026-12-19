@@ -3,9 +3,9 @@ from typing import Any
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks.extract import EntityType, SpanInSourceVerifier
-from motif.agent.recipes.document_comparison import FieldComparison, compare_documents
-from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, agent
+from tystio.agent.blocks.extract import EntityType, SpanInSourceVerifier
+from tystio.agent.recipes.document_comparison import FieldComparison, compare_documents
+from tystio.agent.sdk import Context, ReleaseDecision, ReleaseResult, Runtime, agent
 
 RATE = EntityType("rate", patterns=[r"\d+(?:\.\d+)?%"])
 TERM = EntityType("term", patterns=[r"\d+ months"])

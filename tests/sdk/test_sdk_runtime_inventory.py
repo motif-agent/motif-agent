@@ -2,9 +2,9 @@ from dataclasses import replace
 
 import pytest
 
-from motif.agent.kernel.operation import Operation
-from motif.agent.ports.journal import journal_traits
-from motif.agent.sdk import (
+from tystio.agent.kernel.operation import Operation
+from tystio.agent.ports.journal import journal_traits
+from tystio.agent.sdk import (
     OperationKind,
     PolicyLayer,
     Runtime,
@@ -13,7 +13,7 @@ from motif.agent.sdk import (
     SdkError,
     SecurityConfig,
 )
-from motif.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
+from tystio.agent.sdk.execution.development import DEVELOPMENT_LAYER, declared_registry
 
 ROUTE = (OperationKind.TOOL_CALL, "crm", "update")
 

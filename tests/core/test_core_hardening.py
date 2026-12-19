@@ -6,50 +6,50 @@ from typing import Any
 
 import pytest
 
-from motif.agent._internal.runtime.effects.managed import ManagedEffect
-from motif.agent._internal.runtime.mediation import Kernel
-from motif.agent._internal.runtime.policy.holder import PolicyHolder
-from motif.agent._internal.runtime.receipts import ReceiptAuthority
-from motif.agent._internal.runtime.runs.run_identity import (
+from tystio.agent._internal.runtime.effects.managed import ManagedEffect
+from tystio.agent._internal.runtime.mediation import Kernel
+from tystio.agent._internal.runtime.policy.holder import PolicyHolder
+from tystio.agent._internal.runtime.receipts import ReceiptAuthority
+from tystio.agent._internal.runtime.runs.run_identity import (
     ExternalRunId,
     OpenRuns,
     RunAdmissionRefused,
     RunIdentity,
     RunSequence,
 )
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.ext.trust.authoring import seal
-from motif.agent.kernel.digest import snapshot_of
-from motif.agent.kernel.dimensions import AssuranceRegistry, RegistryError
-from motif.agent.kernel.effects.state import EffectState
-from motif.agent.kernel.evidence import EvidenceStatus
-from motif.agent.kernel.operation import (
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.ext.trust.authoring import seal
+from tystio.agent.kernel.digest import snapshot_of
+from tystio.agent.kernel.dimensions import AssuranceRegistry, RegistryError
+from tystio.agent.kernel.effects.state import EffectState
+from tystio.agent.kernel.evidence import EvidenceStatus
+from tystio.agent.kernel.operation import (
     DeniedBeforeDispatch,
     MediationDenied,
     Operation,
     OperationKind,
 )
-from motif.agent.kernel.policy.bundle import (
+from tystio.agent.kernel.policy.bundle import (
     BundleRejected,
     BundleRejection,
     PolicyBundle,
     RiskTier,
     RouteRisk,
 )
-from motif.agent.kernel.policy.codec import decode_bundle, encode_bundle
-from motif.agent.kernel.policy.layers import EffectivePolicy, PolicyLayer
-from motif.agent.kernel.receipts import (
+from tystio.agent.kernel.policy.codec import decode_bundle, encode_bundle
+from tystio.agent.kernel.policy.layers import EffectivePolicy, PolicyLayer
+from tystio.agent.kernel.receipts import (
     Receipt,
     ReceiptRecordRefused,
     ReceiptState,
     Verdict,
     signed_receipt_bytes,
 )
-from motif.agent.kernel.release import Requirement
-from motif.agent.kernel.signing import HmacVerifier
-from motif.agent.sdk.execution.development import VirtualClock
-from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
-from motif.agent.sdk.security.signing import HmacSigner
+from tystio.agent.kernel.release import Requirement
+from tystio.agent.kernel.signing import HmacVerifier
+from tystio.agent.sdk.execution.development import VirtualClock
+from tystio.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from tystio.agent.sdk.security.signing import HmacSigner
 from waiting import park
 
 KEY = b"k" * 32
@@ -311,8 +311,8 @@ def test_an_unserialisable_receipt_is_forged_rather_than_a_crash() -> None:
 def test_delegation_issuers_cannot_contain_the_replay_key_separator() -> None:
     from datetime import UTC, datetime
 
-    from motif.agent.kernel.principal import DelegationProofVerifier
-    from motif.agent.kernel.signing import HmacVerifier
+    from tystio.agent.kernel.principal import DelegationProofVerifier
+    from tystio.agent.kernel.signing import HmacVerifier
 
     def clock() -> datetime:
         return datetime(2026, 1, 1, tzinfo=UTC)

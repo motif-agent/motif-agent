@@ -1,13 +1,13 @@
-# motif.packs.finance
+# tystio.packs.finance
 
-Finance pack for [motif-agent](https://github.com/motif-agent/motif-agent): Decimal interest, repayment schedules, NPV and IRR.
+Finance pack for [tystio-agent](https://github.com/motif-agent/motif-agent): Decimal interest, repayment schedules, NPV and IRR.
 
 ```bash
-pip install "motif-agent[finance]"
+pip install "tystio-agent[finance]"
 ```
 
 ```python
-from motif.packs import finance
+from tystio.packs import finance
 ```
 
-The pack ships in `motif-packs`; the `finance` extra installs it and its third-party packages.
+The pack ships in `tystio-packs`; the `finance` extra installs it and its third-party packages.

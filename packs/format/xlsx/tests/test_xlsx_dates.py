@@ -3,8 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from motif.packs.xlsx import _dates, sheet
-from motif.packs.xlsx._dates import Kind
+from tystio.packs.xlsx import _dates, sheet
+from tystio.packs.xlsx._dates import Kind
 from xlsx_support import cell, row, styles, workbook, worksheet
 
 

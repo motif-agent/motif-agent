@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 
 from devtools_support import CHAT_APP, ModuleWriter, module_writer
-from motif.agent.cli.commands import main
-from motif.agent.sdk import Runtime
-from motif.agent.sdk.security.assembly import ClosedEffectJournal
-from motif.agent.sdk.security.config import (
+from tystio.agent.cli.commands import main
+from tystio.agent.sdk import Runtime
+from tystio.agent.sdk.security.assembly import ClosedEffectJournal
+from tystio.agent.sdk.security.config import (
     Protection,
     ProtectionState,
     ProtectionStatus,
@@ -21,8 +21,8 @@ from motif.agent.sdk.security.config import (
 POLICY_APP = """
 from typing import Any
 
-from motif.agent.devtools.app import AgentApp
-from motif.agent.sdk import (
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.sdk import (
     Context,
     Diagnostic,
     ReleaseResult,
@@ -332,8 +332,8 @@ def test_check_requires_an_app(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 GLOBAL_KEY_APP = """
-from motif.agent.devtools.app import AgentApp
-from motif.agent.sdk import Context, Runtime, agent, register
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.sdk import Context, Runtime, agent, register
 
 
 @register("payments", "charge", key="order_id", key_scope="global")
@@ -430,8 +430,8 @@ def test_live_check_exits_five_when_the_journal_cannot_be_read(
 UNAWAITED_APP = """
 from typing import Any
 
-from motif.agent.devtools.app import AgentApp
-from motif.agent.sdk import Context, ReleaseResult, Runtime, agent
+from tystio.agent.devtools.app import AgentApp
+from tystio.agent.sdk import Context, ReleaseResult, Runtime, agent
 
 
 @agent()

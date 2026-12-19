@@ -3,8 +3,8 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.sdk import json_value
-from motif.packs.ecos import indicator, item, response, series, table
+from tystio.agent.sdk import json_value
+from tystio.packs.ecos import indicator, item, response, series, table
 
 
 def observation_row(**changes: Any) -> dict[str, Any]:

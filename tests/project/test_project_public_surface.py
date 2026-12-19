@@ -11,22 +11,22 @@ from typing import Any
 
 import pytest
 
-from motif.agent._surface import EXTENSION, PUBLIC, supported
-from motif.agent.app.pack import Pack
-from motif.agent.sdk import Profile
-from motif.agent.sdk.agents.nodes import node_spec_of
+from tystio.agent._surface import EXTENSION, PUBLIC, supported
+from tystio.agent.app.pack import Pack
+from tystio.agent.sdk import Profile
+from tystio.agent.sdk.agents.nodes import node_spec_of
 
 ROOT = Path(__file__).resolve().parents[2]
 SNAPSHOTS = {
-    "motif.agent": (
-        ROOT / "src" / "motif" / "agent",
+    "tystio.agent": (
+        ROOT / "src" / "tystio" / "agent",
         Path(__file__).with_name("public_surface.json"),
     ),
-    "motif.packs": (ROOT / "packs", ROOT / "packs" / "_shared" / "tests" / "public_surface.json"),
+    "tystio.packs": (ROOT / "packs", ROOT / "packs" / "_shared" / "tests" / "public_surface.json"),
 }
-UPDATE_VARIABLE = "MOTIF_UPDATE_PUBLIC_SURFACE"
+UPDATE_VARIABLE = "TYSTIO_UPDATE_PUBLIC_SURFACE"
 SKIPPED_MODULES = ("__main__",)
-MOTIF_MODULES = ("motif.agent", "motif.packs")
+TYSTIO_MODULES = ("tystio.agent", "tystio.packs")
 
 
 def snapshots() -> dict[str, Path]:
@@ -44,7 +44,7 @@ def public_modules(space: str) -> dict[str, Any]:
             module = importlib.import_module(info.name)
         except ImportError:
             continue
-        if hasattr(module, "__all__") and (space != "motif.agent" or supported(info.name)):
+        if hasattr(module, "__all__") and (space != "tystio.agent" or supported(info.name)):
             found[info.name] = module
     return found
 
@@ -110,10 +110,10 @@ def member_kind(owner: type, name: str, declared: object) -> str:
 
 
 def members_of(cls: type) -> list[str]:
-    """Each public attribute a motif class declares or inherits from another motif class."""
+    """Each public attribute a tystio class declares or inherits from another tystio class."""
     found: dict[str, str] = {}
     for owner in reversed(cls.__mro__):
-        if not owner.__module__.startswith(MOTIF_MODULES):
+        if not owner.__module__.startswith(TYSTIO_MODULES):
             continue
         for name, declared in vars(owner).items():
             if not name.startswith("_"):
@@ -155,9 +155,9 @@ def test_every_named_contract_module_exists_and_publishes_names() -> None:
 
 
 def test_internal_modules_are_not_fixed_by_the_snapshot() -> None:
-    assert "motif.agent.sdk.execution.runtime" not in recorded("motif.agent")
-    assert "motif.agent.sdk.security.config" in recorded("motif.agent")
-    assert all(supported(name) for name in recorded("motif.agent"))
+    assert "tystio.agent.sdk.execution.runtime" not in recorded("tystio.agent")
+    assert "tystio.agent.sdk.security.config" in recorded("tystio.agent")
+    assert all(supported(name) for name in recorded("tystio.agent"))
 
 
 @pytest.mark.parametrize("module_name", sorted(recorded()))
@@ -181,7 +181,7 @@ def test_the_published_names_and_parameters_are_fixed(module_name: str) -> None:
 
 
 def test_a_new_pack_tool_or_profile_setting_changes_the_recorded_shape() -> None:
-    from motif.agent.blocks import pii
+    from tystio.agent.blocks import pii
 
     probe = Pack("probe", group="domain")
     before = shape_of(probe)

@@ -12,7 +12,7 @@ import pytest
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
-from motif.agent.sdk import schema
+from tystio.agent.sdk import schema
 
 pydantic = pytest.importorskip("pydantic")
 

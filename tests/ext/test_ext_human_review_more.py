@@ -4,19 +4,19 @@ from typing import Any
 
 import pytest
 
-from motif.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
-from motif.agent.ext.trust.human_review import (
+from tystio.agent.ext.trust.asymmetric import Ed25519Signer, Ed25519Verifier, generate_private_key
+from tystio.agent.ext.trust.human_review import (
     EVIDENCE_KEY,
     REVIEW_ACTION,
     HumanReviewVerifier,
     review_evidence,
     review_route,
 )
-from motif.agent.kernel.digest import Snapshot, digest_of_bytes, snapshot_of
-from motif.agent.kernel.operation import OperationKind
-from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
-from motif.agent.kernel.receipts import Diagnostic, Verdict, VerificationMethod
-from motif.agent.platform.authorization import (
+from tystio.agent.kernel.digest import Snapshot, digest_of_bytes, snapshot_of
+from tystio.agent.kernel.operation import OperationKind
+from tystio.agent.kernel.principal import PrincipalContext, PrincipalRef
+from tystio.agent.kernel.receipts import Diagnostic, Verdict, VerificationMethod
+from tystio.agent.platform.authorization import (
     ApprovalLedger,
     ApprovalRequirement,
     ApprovalRequirements,

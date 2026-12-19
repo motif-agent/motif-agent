@@ -13,16 +13,16 @@ import pytest
 
 from audit_batch_support import numbered, write_from_a_process
 from forking_support import FORKING, in_forked_child
-from motif.agent.ext.audit.asynchronous import (
+from tystio.agent.ext.audit.asynchronous import (
     AsyncJsonlAuditSink,
     AsyncOutboxAuditSink,
     AsyncSqliteAuditSink,
     ThreadedAuditSink,
 )
-from motif.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
-from motif.agent.ext.audit.outbox import OutboxAuditSink
-from motif.agent.ext.audit.sqlite import SqliteAuditSink
-from motif.agent.kernel.audit import AuditEvent, AuditUnavailable
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink, read_audit_log
+from tystio.agent.ext.audit.outbox import OutboxAuditSink
+from tystio.agent.ext.audit.sqlite import SqliteAuditSink
+from tystio.agent.kernel.audit import AuditEvent, AuditUnavailable
 
 
 class Die(BaseException): ...

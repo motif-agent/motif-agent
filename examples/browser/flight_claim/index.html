@@ -96,7 +96,7 @@ footer a{color:inherit}
 <body>
 <header>
   <h1>Was your flight late? See what the airline owes you</h1>
-  <p>A Claude agent checks EU261 and UK261 with airport tools and writes your claim letter. Motif recomputes every answer and blocks one that does not check out.</p>
+  <p>A Claude agent checks EU261 and UK261 with airport tools and writes your claim letter. Tystio recomputes every answer and blocks one that does not check out.</p>
   <div class="status" id="status" role="status"><span class="dot"></span><span id="statusText">Loading Python…</span></div>
   <a class="source" href="https://github.com/motif-agent/motif-agent/tree/main/examples/browser/flight_claim">View the code on GitHub</a>
 </header>
@@ -156,7 +156,7 @@ footer a{color:inherit}
       <label>Booking reference<input id="booking" autocapitalize="characters"></label>
     </fieldset>
     <details class="demo"><summary>Demo: tamper with the answer</summary>
-      <p class="hint">Damages the engine's answer on purpose, to show that Motif stops it before you see it.</p>
+      <p class="hint">Damages the engine's answer on purpose, to show that Tystio stops it before you see it.</p>
       <label class="inline"><input type="checkbox" name="bug" value="overclaim">Always claim the top amount</label>
       <label class="inline"><input type="checkbox" name="bug" value="cite">Quote a sentence the regulation does not contain</label>
       <label class="inline"><input type="checkbox" name="bug" value="letter">Put a higher amount in the letter</label>
@@ -168,19 +168,19 @@ footer a{color:inherit}
 
 <section class="panel" id="tab-agent" role="tabpanel" hidden>
   <p class="intro">Declared structure: agents, blocks, model slots and the verifiers the release gate requires. Tap an agent, then 실행 to run it here; runs also appear under Logs.</p>
-  <iframe id="viewer-frame" title="Motif agent viewer"></iframe>
+  <iframe id="viewer-frame" title="Tystio agent viewer"></iframe>
 </section>
 
 <section class="panel" id="tab-logs" role="tabpanel" hidden>
   <div class="loghead"><h2>Run log</h2><button type="button" id="log-copy">Copy as JSONL</button><button type="button" id="log-clear">Clear</button><span class="hint" id="log-status" role="status"></span></div>
-  <p class="hint" style="margin:0 0 12px">Motif audit events for each run: blocks, authorised model calls, each verifier's verdict and receipt, and the release decision. Tap an event for its details.</p>
+  <p class="hint" style="margin:0 0 12px">Tystio audit events for each run: blocks, authorised model calls, each verifier's verdict and receipt, and the release decision. Tap an event for its details.</p>
   <div id="log-list"></div>
 </section>
 </main>
 
 <footer>
   The Claude agent uses your own Claude account; the first check asks your permission. A prototype, not legal advice. The airline does not have to pay if it proves extraordinary circumstances, and you can only claim once per flight. Regulation text is quoted from <a href="https://www.legislation.gov.uk/eur/2004/261/contents">legislation.gov.uk</a>; the EU rule on long delays (Sturgeon) is summarised. EEA countries and Switzerland are treated as EU. Airports: <a href="https://ourairports.com/data/">OurAirports</a>.
-  <br>Built with <a href="https://github.com/motif-agent/motif-agent">Motif</a> · <a href="https://github.com/motif-agent/motif-agent/tree/main/examples/browser/flight_claim">Code for this example</a> · Python in your browser with Pyodide
+  <br>Built with <a href="https://github.com/motif-agent/motif-agent">Tystio</a> · <a href="https://github.com/motif-agent/motif-agent/tree/main/examples/browser/flight_claim">Code for this example</a> · Python in your browser with Pyodide
 </footer>
 <script src="pyodide/pyodide.js"></script>
 <script src="pyodide/stdlib_zip.js"></script>
@@ -215,7 +215,7 @@ function useEngine(name, note) {
   const limits = await found.limits().catch(() => null);
   sampleFn = found;
   toolsOK = !!limits?.tools;
-  useEngine("claude", "Claude decides on your own Claude account, using airport tools; Motif checks the answer. The first check asks your permission.");
+  useEngine("claude", "Claude decides on your own Claude account, using airport tools; Tystio checks the answer. The first check asks your permission.");
 })();
 
 function haversine(a, b) {
@@ -260,7 +260,7 @@ const FLIGHT_TOOLS = [
    }}
 ];
 
-window.motifAsk = async (prompt, toolset) => {
+window.tystioAsk = async (prompt, toolset) => {
   if (!sampleFn) throw new Error("unavailable: Claude is not available in this view");
   const claim = toolset === "flight";
   if (claim && !toolsOK) {
@@ -271,7 +271,7 @@ window.motifAsk = async (prompt, toolset) => {
   step(claim ? "Claude is reading the regulation and the trip" : "Claude is writing your letter");
   try {
     const value = await sampleFn.json(prompt, {signal: runCtl?.signal, modelTier: claim ? "default" : "quick", ...(claim && toolsOK ? {tools: FLIGHT_TOOLS} : {})});
-    step(claim ? "Claude answered; Motif is checking it" : "Letter written; Motif is checking it");
+    step(claim ? "Claude answered; Tystio is checking it" : "Letter written; Tystio is checking it");
     return JSON.stringify(value);
   } catch (e) {
     throw new Error(`${e?.code || "error"}: ${e?.message || e}`);
@@ -368,7 +368,7 @@ function render(out, trip) {
         ${cites ? `<details class="cites"><summary>Regulation text (${v.citations.length})</summary>${cites}</details>` : ""}`
         : `<p class="why">${r.diagnostics.map(why).filter(Boolean).join("<br>")}</p><p class="hint">This answer failed a check, so it is not shown and no letter was written.</p>`}
       <div class="checks">${checks(r.diagnostics)}</div>
-      <p class="engine">Answered by <b>${v.engine === "claude" ? "Claude" : "the offline rules engine"}</b> · checked by Motif before you see it</p>
+      <p class="engine">Answered by <b>${v.engine === "claude" ? "Claude" : "the offline rules engine"}</b> · checked by Tystio before you see it</p>
     </div>
     <aside class="stub"><div>Regulation<b>${ok && v.regime ? esc(v.regime) : "—"}</b></div><div>Distance<b>${ok ? esc(v.distance_km) + " km" : "—"}</b></div><div>Owed<b>${ok && v.eligible ? esc(money) : "—"}</b></div></aside>
   </article>`;
@@ -393,9 +393,9 @@ function logRuns(out, trip, source) {
   for (const e of out.log || []) (byRun[e.run] ||= []).push(e);
   const [claimRun, letterRun] = Object.keys(byRun);
   const claimEvents = [...(byRun[claimRun] || []), ...toolEvents].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  if (out.claim) MotifDevtools.addRun({source, agent: "flight_claim", decision: out.claim.decision, reason: out.claim.reason, events: claimEvents, input: {trip, engine: out.engine}, output: out.claim.decision === "release" ? out.claim.value : null});
-  else if (out.error) MotifDevtools.addRun({source, agent: "flight_claim", decision: null, reason: out.error, events: claimEvents, input: {trip, engine: out.engine}, output: null});
-  if (out.letter) MotifDevtools.addRun({source, agent: "claim_letter", decision: out.letter.decision, reason: out.letter.reason, events: byRun[letterRun], input: {trip, claim: out.claim.value}, output: out.letter.decision === "release" ? out.letter.value : null});
+  if (out.claim) TystioDevtools.addRun({source, agent: "flight_claim", decision: out.claim.decision, reason: out.claim.reason, events: claimEvents, input: {trip, engine: out.engine}, output: out.claim.decision === "release" ? out.claim.value : null});
+  else if (out.error) TystioDevtools.addRun({source, agent: "flight_claim", decision: null, reason: out.error, events: claimEvents, input: {trip, engine: out.engine}, output: null});
+  if (out.letter) TystioDevtools.addRun({source, agent: "claim_letter", decision: out.letter.decision, reason: out.letter.reason, events: byRun[letterRun], input: {trip, claim: out.claim.value}, output: out.letter.decision === "release" ? out.letter.value : null});
 }
 
 async function call(code, values) {
@@ -409,7 +409,7 @@ async function runAgent(agent, input) {
   const out = await call("import json\njson.dumps(await flight.run_agent(json.loads(agent_id), json.loads(payload), json.loads(bugs), engine=json.loads(engine_name)))", {agent_id: agent, payload: input, bugs: bugs(), engine_name: engine()});
   const r = out.response;
   const events = [...out.log, ...toolEvents].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  MotifDevtools.addRun({source: "viewer", agent, decision: r.outcome, reason: r.reason || r.message, events, input: {...input, engine: engine()}, output: r.output});
+  TystioDevtools.addRun({source: "viewer", agent, decision: r.outcome, reason: r.reason || r.message, events, input: {...input, engine: engine()}, output: r.output});
   return r;
 }
 
@@ -422,8 +422,8 @@ async function boot() {
     sync();
     const timeout = new Promise((_, no) => setTimeout(() => no(new Error("Python took too long to load")), 90000));
     py = await Promise.race([pyodideStdlibUrl("pyodide/python_stdlib.json").then(stdLibURL => loadPyodide({indexURL: new URL("pyodide/", location.href).href, stdLibURL})), timeout]);
-    status("Installing Motif…");
-    const files = await get("motif_src.json", true);
+    status("Installing Tystio…");
+    const files = await get("tystio_src.json", true);
     const site = py.runPython("import site; site.getsitepackages()[0]");
     for (const [path, src] of Object.entries(files)) {
       const full = `${site}/${path}`;
@@ -440,7 +440,7 @@ async function boot() {
 
 const SAMPLE_TRIP = {origin:"DUB",destination:"ATH",carrier:"eu",event:"delay",arrival_delay_minutes:220,passenger:"Alex Morgan",flight:"ZZ 2610",date:"2026-11-14",booking:"K7QX2P"};
 const SAMPLE_CLAIM = {route:"DUB–ATH",distance_km:2876,regime:"EU261",eligible:true,amount:400,currency:"EUR",reduced:false,reasons:[],citations:[]};
-MotifDevtools.init({
+TystioDevtools.init({
   tabs: ["check", "agent", "logs"],
   runAgent,
   samples: {flight_claim: () => ({trip: lastTrip || SAMPLE_TRIP}), claim_letter: () => ({trip: lastTrip || SAMPLE_TRIP, claim: lastClaim || SAMPLE_CLAIM})},

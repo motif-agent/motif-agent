@@ -1,4 +1,4 @@
-<p class="lead">이 저장소를 고치지 않고 자기 패키지에서 Motif를 확장할 수 있습니다. 결과를 원하는 방식으로 검사하고, 자체 규칙으로 호출을 거부하고, 감사 이벤트를 자기 시스템으로 보내고, 효과를 자기 저장소에 남기고, 도구를 팩으로 배포하세요.</p>
+<p class="lead">이 저장소를 고치지 않고 자기 패키지에서 Tystio를 확장할 수 있습니다. 결과를 원하는 방식으로 검사하고, 자체 규칙으로 호출을 거부하고, 감사 이벤트를 자기 시스템으로 보내고, 효과를 자기 저장소에 남기고, 도구를 팩으로 배포하세요.</p>
 
 <h2 id="points">확장 지점 고르기</h2>
 <table><thead><tr><th scope="col">하려는 일</th><th scope="col">구현할 것</th><th scope="col">정의된 곳</th><th scope="col">넘기는 곳</th></tr></thead><tbody>
@@ -9,9 +9,9 @@
 <tr><th scope="row">이벤트나 결과 관찰</th><td><code>EventObserver</code>, <code>ResultObserver</code></td><td><code>ports.audit</code>, <code>sdk</code></td><td><code>observers=</code>, <code>result_observers=</code></td></tr>
 <tr><th scope="row">도구 효과를 자기 저장소에 기록</th><td><code>EffectJournal</code></td><td><code>ports.journal</code></td><td><code>App.*(journal=)</code>, <code>Runtime.local(journal=)</code></td></tr>
 <tr><th scope="row">권한 조회</th><td><code>PrincipalDirectory</code></td><td><code>kernel.permission</code></td><td><code>App.secure(principals=)</code></td></tr>
-<tr><th scope="row">언어·지역·업무용 도구 배포</th><td><code>Pack</code></td><td><code>app.pack</code></td><td><code>app.include(pack)</code>와 <code>motif.packs</code> entry point</td></tr>
+<tr><th scope="row">언어·지역·업무용 도구 배포</th><td><code>Pack</code></td><td><code>app.pack</code></td><td><code>app.include(pack)</code>와 <code>tystio.packs</code> entry point</td></tr>
 </tbody></table>
-<p>모듈 경로는 <code>motif.agent</code> 아래입니다. 프로토콜은 정의한 모듈에서 import하세요. 이 모듈의 이름은 Extension 등급이라 <a href="#stability">API 안정성</a>에 적힌 대로 마이너 릴리스에서만 바뀝니다. 여기 나온 확장은 모두 애플리케이션 프로세스 안에서 그 권한으로 실행되며, Motif가 따로 격리하지 않습니다.</p>
+<p>모듈 경로는 <code>tystio.agent</code> 아래입니다. 프로토콜은 정의한 모듈에서 import하세요. 이 모듈의 이름은 Extension 등급이라 <a href="#stability">API 안정성</a>에 적힌 대로 마이너 릴리스에서만 바뀝니다. 여기 나온 확장은 모두 애플리케이션 프로세스 안에서 그 권한으로 실행되며, Tystio가 따로 격리하지 않습니다.</p>
 
 <h2 id="verifiers">검증기 만들기</h2>
 <p>검증기는 후보 하나에 대해 <code>refund.window</code> 같은 차원 하나를 판정합니다. 설정이 있거나 검사 방식을 선언해야 하는 검사는 클래스로 만드세요. 단순한 함수라면 <a href="#api/decorators">API 레퍼런스</a>의 <code>@app.check</code>와 <code>@verifier</code>가 더 짧습니다.</p>
@@ -42,7 +42,7 @@ abstain unknown:refund.window []</code></pre>
 <div class="snip"><div class="snip-head"><span>custom_rule.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%CUSTOM_RULE_CODE%%</code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code>python custom_rule.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>denied: refunds_paused</code></pre>
-<p><code>Operation</code>에는 <code>kind</code>, <code>resource</code>, <code>action</code>, <code>principal</code>, <code>run_id</code>, <code>operation_id</code>, <code>effect_id</code>, <code>payload_digest</code>가 있고 페이로드 자체는 없습니다. 규칙은 Motif의 범위·정책·정보 흐름 규칙 뒤에 준 순서대로 돌고, 처음 나온 사유가 결과입니다. 모든 호출이 규칙을 기다리므로 동기 함수로 빠르게 만드세요. 규칙이 낸 예외는 호출한 쪽으로 올라가고 호출은 디스패치되지 않습니다. 사유 문자열은 <a href="#troubleshooting/denials">기본 사유</a>와 겹치지 않게 고르세요.</p>
+<p><code>Operation</code>에는 <code>kind</code>, <code>resource</code>, <code>action</code>, <code>principal</code>, <code>run_id</code>, <code>operation_id</code>, <code>effect_id</code>, <code>payload_digest</code>가 있고 페이로드 자체는 없습니다. 규칙은 Tystio의 범위·정책·정보 흐름 규칙 뒤에 준 순서대로 돌고, 처음 나온 사유가 결과입니다. 모든 호출이 규칙을 기다리므로 동기 함수로 빠르게 만드세요. 규칙이 낸 예외는 호출한 쪽으로 올라가고 호출은 디스패치되지 않습니다. 사유 문자열은 <a href="#troubleshooting/denials">기본 사유</a>와 겹치지 않게 고르세요.</p>
 
 <h2 id="adapters">모델이나 서비스 연결하기</h2>
 <p><code>app.model(name, function)</code>은 디코딩된 JSON 값 하나를 받아 JSON 호환 데이터를 돌려주는 비동기 함수를 등록합니다. 원본 요청이 필요하지 않으면 이것을 쓰세요. 저수준 <code>Adapter</code>는 <code>async (content: bytes, operation: Operation) -&gt; bytes</code>로, 정규 JSON 바이트를 받아 JSON 바이트를 돌려줍니다. <code>json_adapter(function)</code>가 앞의 함수를 이 모양으로 바꿉니다.</p>
@@ -76,7 +76,7 @@ abstain unknown:refund.window []</code></pre>
 <tr><th scope="row"><code>meta_of(effect_id)</code>, <code>history(effect_id)</code></th><td>저장한 메타데이터와 모든 상태를 순서대로.</td></tr>
 <tr><th scope="row"><code>unfinished()</code></th><td>마지막 상태가 <code>intent_recorded</code>, <code>authorized</code>, <code>dispatched</code>인 ID. 복구가 읽습니다. 한 프로세스가 잠그는(<code>process_local</code>) 영속 저널은 첫 실행 전에 읽고, 공유 저널은 다른 프로세스가 아직 보내는 중일 수 있어 운영자가 <code>await runtime.recover_effects()</code>를 부를 때 읽습니다. 보내기 전이면 <code>abandoned</code>, 보낸 뒤면 <code>unknown</code>으로 닫으며, <code>RuntimeHealth.stalled_effects</code>는 이 프로세스의 어떤 호출도 잡고 있지 않은 것을 셉니다.</td></tr>
 </tbody></table>
-<p>저장소에 닿을 수 없으면 <code>JournalUnavailable</code>을 내세요. 그러면 Motif는 디스패치하지 않습니다. 허용되는 전이는 다음과 같습니다.</p>
+<p>저장소에 닿을 수 없으면 <code>JournalUnavailable</code>을 내세요. 그러면 Tystio는 디스패치하지 않습니다. 허용되는 전이는 다음과 같습니다.</p>
 <pre class="code" data-language="txt" tabindex="0"><code>intent_recorded → authorized | abandoned
 authorized      → dispatched | abandoned
 dispatched      → confirmed | failed | unknown
@@ -86,7 +86,7 @@ confirmed, human_review, abandoned: final</code></pre>
 <table><thead><tr><th scope="col">속성</th><th scope="col">없을 때</th><th scope="col">선언할 때</th></tr></thead><tbody>
 <tr><th scope="row"><code>durable</code></th><td>필수: 선언하지 않은 저널은 런타임을 만들 때 거부합니다(<code>SecurityConfigurationError</code>).</td><td>항상. 재시작해도 기록이 남으면 <code>True</code>. <code>False</code>면 SECURE는 <code>allow_volatile_effect_journal=True</code> 없이 거부하고 DEVELOPMENT는 면제 없이 받으며, 영속 저널에 면제를 함께 주면 어느 자세에서든 거부합니다.</td></tr>
 <tr><th scope="row"><code>process_local = True</code></th><td>공유</td><td>다른 프로세스가 기록을 볼 수 없는 저널.</td></tr>
-<tr><th scope="row"><code>blocking = True</code></th><td>논블로킹</td><td>호출이 I/O를 하는 저널. Motif가 이벤트 루프 밖에서 부릅니다.</td></tr>
+<tr><th scope="row"><code>blocking = True</code></th><td>논블로킹</td><td>호출이 I/O를 하는 저널. Tystio가 이벤트 루프 밖에서 부릅니다.</td></tr>
 <tr><th scope="row"><code>write_many(writes)</code>, <code>max_batch</code></th><td>한 번에 하나씩</td><td>저장소가 왕복 한 번에 여러 기록을 쓸 수 있을 때.</td></tr>
 <tr><th scope="row"><code>max_dispatch_seconds</code></th><td>기한 없음</td><td>임대가 디스패치 시간을 제한할 때.</td></tr>
 <tr><th scope="row"><code>dispatch_settled(effect_id)</code></th><td>모든 디스패치를 끝난 것으로 봄(공유 저널이면 경고)</td><td>공유 저널이 다른 프로세스의 디스패치가 끝났는지 알 수 있을 때. 같은 효과가 두 번 실행되지 않게 합니다.</td></tr>
@@ -94,7 +94,7 @@ confirmed, human_review, abandoned: final</code></pre>
 <tr><th scope="row"><code>owner_pid</code></th><td>확인하지 않음</td><td>파일을 잠근 프로세스가 있을 때. 포크한 프로세스의 실행을 거부합니다.</td></tr>
 <tr><th scope="row"><code>close()</code></th><td>닫지 않음</td><td>런타임이 닫힐 때 함께 닫아야 하는 자원이 있을 때.</td></tr>
 </tbody></table>
-<p>선택 속성은 <code>journal_traits(journal)</code> 한 곳에서 읽습니다. 선언했는데 형식이 틀리면(<code>blocking = "yes"</code>, <code>max_batch = 0</code>, <code>write_many</code>만 있고 <code>max_batch</code> 없음, 메서드가 아닌 <code>dispatch_settled</code>) 기본값으로 넘어가지 않고 런타임을 만들 때 <code>SecurityConfigurationError</code>로 거부합니다. 각 속성의 형식은 <code>motif.agent.ports.journal</code>의 Protocol(<code>BlockingJournal</code>, <code>BatchingJournal</code>, <code>SettlementTrackingJournal</code> 등)에 있습니다.</p>
+<p>선택 속성은 <code>journal_traits(journal)</code> 한 곳에서 읽습니다. 선언했는데 형식이 틀리면(<code>blocking = "yes"</code>, <code>max_batch = 0</code>, <code>write_many</code>만 있고 <code>max_batch</code> 없음, 메서드가 아닌 <code>dispatch_settled</code>) 기본값으로 넘어가지 않고 런타임을 만들 때 <code>SecurityConfigurationError</code>로 거부합니다. 각 속성의 형식은 <code>tystio.agent.ports.journal</code>의 Protocol(<code>BlockingJournal</code>, <code>BatchingJournal</code>, <code>SettlementTrackingJournal</code> 등)에 있습니다.</p>
 <p>저장소의 <code>tests/journal_contract.py</code>는 함께 배포하는 모든 저널에 같은 모델 기반 테스트를 돌립니다. 복사해서 직접 만든 저널을 시험하세요.</p>
 
 <h2 id="directories">자기 인증 시스템에서 권한 조회하기</h2>
@@ -112,8 +112,8 @@ confirmed, human_review, abandoned: final</code></pre>
 <tr><th scope="row"><code>languages</code>는 소문자 두 글자, <code>locales</code>는 대문자 두 글자입니다. <code>license</code>는 SPDX 표현식입니다.</th><td><code>Pack(...)</code></td></tr>
 <tr><th scope="row">도구 이름은 <code>&lt;대상&gt;.&lt;동사&gt;</code>이고 <code>&lt;팩&gt;.&lt;대상&gt;.&lt;동사&gt;</code>가 됩니다. 동사는 <code>parse</code>, <code>extract</code>, <code>calculate</code>, <code>validate</code>, <code>convert</code> 같은 승인된 동사 중 하나입니다.</th><td><code>pack.tool(...)</code></td></tr>
 </tbody></table>
-<p>애플리케이션이 팩을 찾게 하려면 이름이 팩 이름인 <code>motif.packs</code> 그룹의 entry point를 단 배포본으로 배포하세요. 그러면 <code>motif-agent pack list --load</code>가 팩을 나열하고 검사합니다.</p>
-<pre class="code" data-language="toml" tabindex="0"><code>[project.entry-points.&quot;motif.packs&quot;]
+<p>애플리케이션이 팩을 찾게 하려면 이름이 팩 이름인 <code>tystio.packs</code> 그룹의 entry point를 단 배포본으로 배포하세요. 그러면 <code>tystio-agent pack list --load</code>가 팩을 나열하고 검사합니다.</p>
+<pre class="code" data-language="toml" tabindex="0"><code>[project.entry-points.&quot;tystio.packs&quot;]
 shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <p>애플리케이션은 <code>pack.permissions()</code>나 <code>pack.permissions("fee.calculate")</code>로 팩의 도구 권한을 줍니다. 팩에 필요한 서드파티 라이브러리는 배포본의 의존성으로 선언하세요. <code>pack list --load</code>는 빠진 라이브러리를 <code>NEEDS EXTRA</code>로 알립니다. 이 저장소의 팩이 따르는 I/O와 층 규칙은 <code>CONTRIBUTING.ko.md</code>에 있습니다.</p>
 
@@ -123,7 +123,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 
 <h2 id="compatibility">확장의 호환성 지키기</h2>
 <ul>
-<li><code>motif-agent</code>를 <code>&gt;=0.4,&lt;0.5</code>처럼 마이너 버전 범위로 고정하세요. Extension 프로토콜은 마이너 릴리스에서 바뀔 수 있고, 새 필수 메서드는 변경 기록에 호환되지 않는 변경으로 적힙니다.</li>
+<li><code>tystio-agent</code>를 <code>&gt;=0.4,&lt;0.5</code>처럼 마이너 버전 범위로 고정하세요. Extension 프로토콜은 마이너 릴리스에서 바뀔 수 있고, 새 필수 메서드는 변경 기록에 호환되지 않는 변경으로 적힙니다.</li>
 <li>Public과 Extension 모듈에서만 import하세요. 나머지 모듈은 Internal이라 패치 릴리스에서도 바뀔 수 있습니다.</li>
 <li>실패 경로를 시험하세요: 예외를 내는 검증기, 실패하는 싱크, 중복 <code>begin</code>을 거부하는 저널.</li>
 </ul>

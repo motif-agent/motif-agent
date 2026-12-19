@@ -3,8 +3,8 @@ from typing import Any, cast
 
 import pytest
 
-from motif.agent.sdk import json_value
-from motif.packs.business import authenticity, number, response, status
+from tystio.agent.sdk import json_value
+from tystio.packs.business import authenticity, number, response, status
 
 ACTIVE = "1234567891"
 

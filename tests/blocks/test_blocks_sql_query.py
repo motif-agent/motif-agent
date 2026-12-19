@@ -5,17 +5,17 @@ from typing import Any, cast
 import pytest
 
 from block_fakes import running
-from motif.agent.blocks import sql
-from motif.agent.blocks.repository.sql import (
+from tystio.agent.blocks import sql
+from tystio.agent.blocks.repository.sql import (
     SQL_ACTION,
     Rows,
     SqlProvider,
     SqlQuery,
     SqlResponseInvalid,
 )
-from motif.agent.blocks.sql import SqlInvalid, SqlPolicy
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import OperationKind
+from tystio.agent.blocks.sql import SqlInvalid, SqlPolicy
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import OperationKind
 
 POLICY = SqlPolicy(
     frozenset({"orders", "customers"}),

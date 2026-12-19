@@ -1,5 +1,5 @@
 name: Bug report
-description: Motif did something its documentation says it does not.
+description: Tystio did something its documentation says it does not.
 labels: ["bug"]
 body:
   - type: markdown
@@ -27,10 +27,10 @@ body:
       label: Output or traceback
       render: text
   - type: input
-    id: motif-version
+    id: tystio-version
     attributes:
-      label: Motif version
-      description: Output of `python -m pip show motif-agent`, or the commit.
+      label: Tystio version
+      description: Output of `python -m pip show tystio-agent`, or the commit.
     validations:
       required: true
   - type: input

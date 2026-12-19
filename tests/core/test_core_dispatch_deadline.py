@@ -4,16 +4,16 @@ from typing import Any
 
 import pytest
 
-from motif.agent._internal.runtime.effects.managed import ManagedEffect
-from motif.agent._internal.runtime.mediation import Kernel
-from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.kernel.digest import snapshot_of
-from motif.agent.kernel.effects.errors import RetryNotSafe
-from motif.agent.kernel.effects.state import EffectState, LookupResult, RecoveryMode
-from motif.agent.kernel.operation import Operation, OperationKind
-from motif.agent.sdk.execution.development import VirtualClock
-from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from tystio.agent._internal.runtime.effects.managed import ManagedEffect
+from tystio.agent._internal.runtime.mediation import Kernel
+from tystio.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.kernel.digest import snapshot_of
+from tystio.agent.kernel.effects.errors import RetryNotSafe
+from tystio.agent.kernel.effects.state import EffectState, LookupResult, RecoveryMode
+from tystio.agent.kernel.operation import Operation, OperationKind
+from tystio.agent.sdk.execution.development import VirtualClock
+from tystio.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 from waiting import park
 
 ROUTE = (OperationKind.TOOL_CALL, "pay", "charge")

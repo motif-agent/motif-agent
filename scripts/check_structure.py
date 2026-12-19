@@ -10,7 +10,7 @@ from pathlib import Path
 
 from workspace import ROOT, Rule, pack_code, rule_table
 
-CORE = ROOT / "src" / "motif" / "agent"
+CORE = ROOT / "src" / "tystio" / "agent"
 TESTS = (ROOT / "tests", *sorted((ROOT / "packs").glob("*/*/tests")))
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 SLEEPS = frozenset({"time.sleep", "asyncio.sleep"})
@@ -175,12 +175,12 @@ def granted(module: str, owners: set[str]) -> bool:
 
 
 def same_package(module: str, imported: str) -> bool:
-    package = "motif.agent." + module.rpartition("/")[0].replace("/", ".")
+    package = "tystio.agent." + module.rpartition("/")[0].replace("/", ".")
     return imported.rpartition(".")[0] == package.rstrip(".")
 
 
 def module_file(dotted: str) -> str:
-    relative = dotted.removeprefix("motif.agent.").replace(".", "/")
+    relative = dotted.removeprefix("tystio.agent.").replace(".", "/")
     return f"{relative}/__init__.py" if (CORE / relative).is_dir() else f"{relative}.py"
 
 
@@ -202,7 +202,7 @@ def private_access(trees: dict[str, ast.Module]) -> Iterator[Finding]:
                         f"reads {node.attr} of {', '.join(sorted(found))}; add a public name "
                         "or a FRIENDS entry with its reason",
                     )
-            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("motif."):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("tystio."):
                 imported = node.module or ""
                 source = module_file(imported)
                 for alias in node.names:
@@ -543,7 +543,7 @@ def stale_entries() -> list[str]:
 RULES = (
     Rule(
         "STR101",
-        "코어 `src/motif/agent`",
+        "코어 `src/tystio/agent`",
         "다른 모듈이 정의한 `_` 이름을 `x._name`으로 읽거나 `from ... import _name`으로 "
         "가져옴. `x`가 클래스로 주석된 매개변수면 그 클래스를 정의한 모듈을 주인으로 보고, "
         "아니면 같은 이름을 정의한 모든 모듈을 주인으로 봄. 주인 모듈이 `FRIENDS`에 이유와 "
@@ -552,14 +552,14 @@ RULES = (
     ),
     Rule(
         "STR102",
-        "코어 `src/motif/agent`",
+        "코어 `src/tystio/agent`",
         "모듈 최상단에서 바뀌는 값(`[]`, `{}`, `set()`, `dict()`, `defaultdict()`, "
         "`WeakSet()`, `WeakKeyDictionary()` 등)을 이름에 묶음, 또는 `global`을 씀. "
         "`__all__`과 `MODULE_STATE`에 이유와 함께 적은 이름은 통과",
     ),
     Rule(
         "STR103",
-        "코어 `src/motif/agent`, 팩 소스",
+        "코어 `src/tystio/agent`, 팩 소스",
         "한 클래스에 동기 메서드 `name`과 비동기 `aname`(`_name`/`_aname`, "
         "`__enter__`/`__aenter__`)이 함께 있는데 한쪽이 다른 쪽을 부르지 않고, 같은 `_` "
         "도우미를 함께 부르지 않고, 짝 메서드(`close`/`aclose`)를 나란히 부르지도 않음. "
@@ -567,7 +567,7 @@ RULES = (
     ),
     Rule(
         "STR104",
-        "코어 `src/motif/agent`",
+        "코어 `src/tystio/agent`",
         "`_`로 시작하지 않는 같은 이름의 클래스를 모듈 최상단에 두 곳 이상에서 정의함",
     ),
     Rule(
@@ -579,20 +579,20 @@ RULES = (
     ),
     Rule(
         "STR106",
-        "코어 `src/motif/agent`",
+        "코어 `src/tystio/agent`",
         "한 모듈이 `__all__`이나 그 패키지의 `__all__`로 내보내는 공개 함수 이름을 다른 모듈이 "
         "모듈 최상단 공개 함수로 또 정의함. 내보내지 않는 모듈 안 도우미끼리 이름이 같은 것은 "
         "검사하지 않음. `SHARED_FUNCTION_NAMES`에 이유와 함께 적은 이름은 통과",
     ),
     Rule(
         "STR107",
-        "코어 `src/motif/agent`",
+        "코어 `src/tystio/agent`",
         "실행 엔진(`WIRED_CLASSES`: `Kernel`, `ReleaseGate`, `ManagedEffect`, `AuditEmitter` 등)을 "
         "조립 모듈(`sdk/execution/assembly.py`, `sdk/execution/wiring.py`) 밖에서 만듦",
     ),
     Rule(
         "STR108",
-        "코어 `src/motif/agent`",
+        "코어 `src/tystio/agent`",
         "실행 엔진(`sdk/execution/`, `sdk/agents/`, `sdk/release/`) 밖의 모듈이 `frame_of`, "
         "`derived`, `services_of`를 import함",
     ),

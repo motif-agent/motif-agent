@@ -5,10 +5,10 @@ from typing import Any
 
 import pytest
 
-from motif.agent import App
-from motif.agent.sdk import Context
-from motif.packs._shared import archive as bounded
-from motif.packs.hwpx import _tools, pack
+from tystio.agent import App
+from tystio.agent.sdk import Context
+from tystio.packs._shared import archive as bounded
+from tystio.packs.hwpx import _tools, pack
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
 MANIFEST = (

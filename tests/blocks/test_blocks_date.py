@@ -5,12 +5,12 @@ import pytest
 
 from block_fakes import codes, plain, running, scripted, verified
 from locale_fakes import resolve_day_words
-from motif.agent.blocks import date as dates
-from motif.agent.blocks.date import DateInvalid, DateVerifier, ResolvedDate
-from motif.agent.blocks.date.service import resolve_by_iso
-from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import Verdict
+from tystio.agent.blocks import date as dates
+from tystio.agent.blocks.date import DateInvalid, DateVerifier, ResolvedDate
+from tystio.agent.blocks.date.service import resolve_by_iso
+from tystio.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import Verdict
 
 TODAY = date(2026, 11, 29)
 

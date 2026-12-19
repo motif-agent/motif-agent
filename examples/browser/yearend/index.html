@@ -93,7 +93,7 @@ footer a{color:inherit}
 <body>
 <header>
   <h1>놓친 연말정산 공제, 브라우저 안에서 찾기</h1>
-  <p>Claude 에이전트가 계산 도구로 놓친 공제를 찾고, Motif가 금액·근거·개인정보를 다시 검사해 통과한 항목만 보여 줍니다. PDF는 이 기기를 떠나지 않습니다.</p>
+  <p>Claude 에이전트가 계산 도구로 놓친 공제를 찾고, Tystio가 금액·근거·개인정보를 다시 검사해 통과한 항목만 보여 줍니다. PDF는 이 기기를 떠나지 않습니다.</p>
   <div class="status" id="status" role="status"><span class="dot"></span><span id="statusText">Python 런타임 내려받는 중…</span></div>
   <a class="source" href="https://github.com/motif-agent/motif-agent/tree/main/examples/browser/yearend">GitHub에서 코드 보기</a>
 </header>
@@ -141,7 +141,7 @@ footer a{color:inherit}
       <p class="hint">연간 소득금액이 100만원을 넘으면 공제 대상이 아닙니다.</p>
     </fieldset>
     <details class="demo"><summary>검증 시연: 답을 일부러 망가뜨리기</summary>
-      <p class="hint">엔진의 답을 일부러 망가뜨려, Motif가 보여 주기 전에 막는지 확인합니다.</p>
+      <p class="hint">엔진의 답을 일부러 망가뜨려, Tystio가 보여 주기 전에 막는지 확인합니다.</p>
       <label class="check"><input type="checkbox" name="bug" value="rate">월세 공제율을 20%로 잘못 적용</label>
       <label class="check"><input type="checkbox" name="bug" value="cite">의료비 근거로 없는 조문 문장을 인용</label>
       <label class="check"><input type="checkbox" name="bug" value="pii">설명에 PDF 원문(주민번호 포함)을 그대로 붙임</label>
@@ -153,19 +153,19 @@ footer a{color:inherit}
 
 <section class="panel" id="tab-agent" role="tabpanel" hidden>
   <p class="intro">선언된 구조: 에이전트, 블록, 모델 슬롯, 송출 게이트가 요구하는 검증기. 에이전트를 누르고 실행하면 이 브라우저에서 돌고, 실행 기록은 로그 탭에 쌓입니다.</p>
-  <iframe id="viewer-frame" title="Motif 에이전트 뷰어"></iframe>
+  <iframe id="viewer-frame" title="Tystio 에이전트 뷰어"></iframe>
 </section>
 
 <section class="panel" id="tab-logs" role="tabpanel" hidden>
   <div class="loghead"><h2>실행 로그</h2><button type="button" id="log-copy">JSONL로 복사</button><button type="button" id="log-clear">지우기</button><span class="hint" id="log-status" role="status"></span></div>
-  <p class="hint" style="margin:0 0 12px">실행마다의 Motif 감사 이벤트입니다. 블록, 허가된 모델 호출, 검증기별 판정과 영수증, 송출 결정이 순서대로 남습니다. 이벤트를 누르면 세부 정보가 열립니다.</p>
+  <p class="hint" style="margin:0 0 12px">실행마다의 Tystio 감사 이벤트입니다. 블록, 허가된 모델 호출, 검증기별 판정과 영수증, 송출 결정이 순서대로 남습니다. 이벤트를 누르면 세부 정보가 열립니다.</p>
   <div id="log-list"></div>
 </section>
 </main>
 
 <footer>
   Claude 에이전트는 보는 사람의 Claude 계정으로 동작하고, 처음 쓸 때 허락을 묻습니다. 주민번호가 들어갈 수 있는 PDF 원문은 Claude에게 보내지 않습니다. 2025년 귀속 규정을 바탕으로 만든 프로토타입입니다. 2026년 귀속 개정 사항은 반영되지 않았습니다. 세무 대리나 신고 대행이 아닌 정보 제공이며, 실제 신고 전에 회사 담당자나 세무 전문가와 확인하세요. 조문은 요지이며 법제처 원문과 대조하기 전입니다.
-  <br>Built with <a href="https://github.com/motif-agent/motif-agent">Motif</a> · <a href="https://github.com/motif-agent/motif-agent/tree/main/examples/browser/yearend">이 예제의 코드</a> · 브라우저 실행: Pyodide
+  <br>Built with <a href="https://github.com/motif-agent/motif-agent">Tystio</a> · <a href="https://github.com/motif-agent/motif-agent/tree/main/examples/browser/yearend">이 예제의 코드</a> · 브라우저 실행: Pyodide
 </footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
@@ -205,7 +205,7 @@ function useEngine(name, text) {
   const limits = await found.limits().catch(() => null);
   sampleFn = found;
   toolsOK = !!limits?.tools;
-  useEngine("claude", "Claude가 보는 사람의 Claude 계정으로 판단하고, Motif가 그 답을 검사합니다. 처음 쓸 때 허락을 묻습니다.");
+  useEngine("claude", "Claude가 보는 사람의 Claude 계정으로 판단하고, Tystio가 그 답을 검사합니다. 처음 쓸 때 허락을 묻습니다.");
 })();
 
 function calculate(expression) {
@@ -254,7 +254,7 @@ const TAX_TOOLS = [
    }}
 ];
 
-window.motifAsk = async (prompt) => {
+window.tystioAsk = async (prompt) => {
   if (!sampleFn) throw new Error("unavailable: Claude is not available in this view");
   if (!toolsOK && currentProfile) {
     const n = (currentProfile.dependents || []).length;
@@ -263,7 +263,7 @@ window.motifAsk = async (prompt) => {
   step("Claude가 근로자 정보와 조문을 읽는 중");
   try {
     const value = await sampleFn.json(prompt, {signal: runCtl?.signal, modelTier: "default", ...(toolsOK ? {tools: TAX_TOOLS} : {})});
-    step("Claude가 답했습니다. Motif가 검사하는 중");
+    step("Claude가 답했습니다. Tystio가 검사하는 중");
     return JSON.stringify(value);
   } catch (e) {
     throw new Error(`${e?.code || "error"}: ${e?.message || e}`);
@@ -379,7 +379,7 @@ function render(rep) {
   $("out").innerHTML = `<article class="slip total">
       <div>검증된 ${passed}개 항목으로 줄어드는 세금 (지방소득세 포함, 추정)</div>
       <div class="amount num">${won(s.saved_with_local)}</div>
-      <p class="engine">판단: <b>${rep.engine === "claude" ? "Claude" : "규칙 엔진"}</b> · 송출 전에 Motif가 검사</p>
+      <p class="engine">판단: <b>${rep.engine === "claude" ? "Claude" : "규칙 엔진"}</b> · 송출 전에 Tystio가 검사</p>
       <p>결정세액 ${won(s.determined_before)} → ${won(s.determined_after)}${s.use_standard_credit ? ` · 월세·의료비 공제가 표준세액공제 ${won(s.standard_credit)}보다 작아 표준세액공제로 계산` : ""}${s.capped ? " · 공제액이 세액보다 커서 결정세액 0원까지만 반영" : ""}</p>
     </article>` + (rep.findings.length ? rep.findings.map(slip).join("") : `<div class="empty">입력값으로 찾은 공제 항목이 없습니다.</div>`)
     + `<p class="devlink">어떻게 판정됐는지 보기: <a href="#logs">실행 로그</a> · <a href="#agent">에이전트 구조</a> · <a href="https://github.com/motif-agent/motif-agent/tree/main/examples/browser/yearend">코드</a></p>`;
@@ -398,7 +398,7 @@ async function runAgent(agent, input) {
   const out = await call("import json\njson.dumps(await yearend.run_agent(json.loads(agent_id), json.loads(payload), json.loads(bugs), engine=json.loads(engine_name)))", {agent_id: agent, payload: input, bugs: bugs(), engine_name: engine()});
   const r = out.response;
   const events = [...out.log, ...toolEvents].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  MotifDevtools.addRun({source: "viewer", agent, decision: r.outcome, reason: r.reason || r.message, events, input: {...(input.profile ? {profile: masked(input.profile)} : input), engine: engine()}, output: r.output});
+  TystioDevtools.addRun({source: "viewer", agent, decision: r.outcome, reason: r.reason || r.message, events, input: {...(input.profile ? {profile: masked(input.profile)} : input), engine: engine()}, output: r.output});
   return r;
 }
 
@@ -407,8 +407,8 @@ async function boot() {
     const get = async (url, json) => { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`); return json ? r.json() : r.text(); };
     const timeout = new Promise((_, no) => setTimeout(() => no(new Error("Python을 불러오는 시간이 너무 깁니다")), 90000));
     py = await Promise.race([pyodideStdlibUrl("pyodide/python_stdlib.json").then(stdLibURL => loadPyodide({indexURL: new URL("pyodide/", location.href).href, stdLibURL})), timeout]);
-    status("Motif 설치 중…");
-    const files = await get("motif_src.json", true);
+    status("Tystio 설치 중…");
+    const files = await get("tystio_src.json", true);
     const site = py.runPython("import site; site.getsitepackages()[0]");
     for (const [path, src] of Object.entries(files)) {
       const full = `${site}/${path}`;
@@ -423,7 +423,7 @@ async function boot() {
   } catch (e) { py = null; status("불러오지 못했습니다: " + e.message, "failed"); console.error(e); }
 }
 
-MotifDevtools.init({
+TystioDevtools.init({
   tabs: ["check", "agent", "logs"],
   runAgent,
   samples: {find_deductions: () => ({profile: lastProfile ? masked(lastProfile) : SAMPLE_PROFILE})},
@@ -453,7 +453,7 @@ $("form").onsubmit = async e => {
     const released = out.findings.filter(r => r.decision === "release").map(r => r.finding);
     const blocked = out.findings.length - released.length;
     const events = [...out.log, ...toolEvents].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-    MotifDevtools.addRun({source: "service", agent: "find_deductions", decision: out.error ? null : blocked ? "block" : "release", reason: out.error || `${released.length} released, ${blocked} blocked`, events, input: {profile: masked(p), engine: eng}, output: released});
+    TystioDevtools.addRun({source: "service", agent: "find_deductions", decision: out.error ? null : blocked ? "block" : "release", reason: out.error || `${released.length} released, ${blocked} blocked`, events, input: {profile: masked(p), engine: eng}, output: released});
     if (out.error) { $("out").innerHTML = `<div class="empty">${esc(failed(out.error))}</div>`; return; }
     render(out);
     lastProfile = p;

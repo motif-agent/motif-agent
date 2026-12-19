@@ -1,6 +1,6 @@
 import pytest
 
-from motif.packs._shared import pages
+from tystio.packs._shared import pages
 
 
 @pytest.mark.parametrize(

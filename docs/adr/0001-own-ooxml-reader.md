@@ -21,7 +21,7 @@
 
 ## Decision
 
-`packs/_shared/src/motif/packs/_shared/archive.py`에 ZIP·XML 리더를 한 벌 두고 `hwpx`와 세 OOXML 팩이 함께 씁니다. 한도는 파일 32 MiB, 항목 4,096개, 항목 하나 16 MiB, 압축 해제 합계 64 MiB, 요소 500,000개, 깊이 256, 속성 1,000,000개이고, DOCTYPE은 거부합니다. 팩은 본문과 표를 읽는 데 필요한 부분만 구현합니다.
+`packs/_shared/src/tystio/packs/_shared/archive.py`에 ZIP·XML 리더를 한 벌 두고 `hwpx`와 세 OOXML 팩이 함께 씁니다. 한도는 파일 32 MiB, 항목 4,096개, 항목 하나 16 MiB, 압축 해제 합계 64 MiB, 요소 500,000개, 깊이 256, 속성 1,000,000개이고, DOCTYPE은 거부합니다. 팩은 본문과 표를 읽는 데 필요한 부분만 구현합니다.
 
 ## Complexity Cost
 

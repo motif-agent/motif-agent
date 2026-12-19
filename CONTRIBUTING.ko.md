@@ -1,6 +1,6 @@
 # 기여 규칙
 
-이 문서는 코어(`motif.agent`)와 Pack(`motif.packs.*`) 전체의 규칙입니다. 규칙은 지금 코드가 따르는 방식을 적은 것이고, 어긋난 곳은 마지막 절 "알려진 예외"에 모았습니다.
+이 문서는 코어(`tystio.agent`)와 Pack(`tystio.packs.*`) 전체의 규칙입니다. 규칙은 지금 코드가 따르는 방식을 적은 것이고, 어긋난 곳은 마지막 절 "알려진 예외"에 모았습니다.
 
 - **[CI]** 표시가 있는 규칙은 `make quality`(lint, mypy, 테스트), `make dist-check`, 또는 CI의 다른 작업(팩 격리, Postgres, 의존성 감사, 벤치마크)이 검사합니다. 어기면 CI가 실패합니다. 검사의 정확한 조건, 범위, 예외 목록은 14절 "자동 검사 전체 목록"에 있습니다.
 - 표시가 없는 규칙은 리뷰에서 확인합니다.
@@ -63,7 +63,7 @@ PR을 열기 전에 `make quality`를 실행합니다. 팩을 바꿨다면 `uv r
 
 ## 1. 구조와 경계
 
-### 1.1 `motif.agent` 안의 층 [CI]
+### 1.1 `tystio.agent` 안의 층 [CI]
 
 각 부분은 아래층만 import합니다. 같은 층끼리도 import하지 않습니다.
 
@@ -78,16 +78,16 @@ PR을 열기 전에 `make quality`를 실행합니다. 팩을 바꿨다면 `uv r
 | 6 | `blocks`, `bridge`, `ext` | 표준 블록, 외부 Agent SDK 연결, 저장소·통합·재생 |
 | 7 | `devtools`, `recipes` | CLI·manifest·추적, 블록을 엮은 레시피 |
 | 8 | `app` | `App`, `Module`, `Pack` |
-| 9 | `cli` | `motif-agent` 명령(`python -m motif.agent.cli`) |
+| 9 | `cli` | `tystio-agent` 명령(`python -m tystio.agent.cli`) |
 
 - 위층을 꼭 써야 하면 `scripts/check_boundary.py`의 `ALLOWED_UPWARD`에 사유와 함께 적습니다. 쓰이지 않게 된 예외는 검사가 실패로 보고합니다.
 - `kernel`·`ports`·`platform`·`adapters`·`_internal`은 `sdk`를 import할 수 없으므로 자기 영역의 예외 기반 클래스를 둡니다. `ext`는 6층이라 `sdk`를 import할 수 있지만(`ext/storage/anchor.py`, `ext/integrations/*`), 저장소·통합의 오류는 실행 오류가 아니므로 역시 영역별 기반 클래스를 둡니다(5절).
 
 ### 1.1.1 간단한 에이전트 하나가 실행되는 길
 
-README의 빠른 시작(`Runtime.development` → `runtime.run` → `ctx.model` → `ctx.release` → `aclose`)이 거치는 객체와 상태입니다. 경로는 `src/motif/agent/` 기준이고, 이름으로 찾습니다(줄 번호는 적지 않습니다).
+README의 빠른 시작(`Runtime.development` → `runtime.run` → `ctx.model` → `ctx.release` → `aclose`)이 거치는 객체와 상태입니다. 경로는 `src/tystio/agent/` 기준이고, 이름으로 찾습니다(줄 번호는 적지 않습니다).
 
-1. **조립** `sdk/execution/runtime.py`의 `Runtime.development`가 `SecurityConfig.development()`, `quote.in_source`를 요구하는 정책 층, 개발용 모델 어댑터를 만들고 `Runtime.local`을 부릅니다. `local`은 인자를 고정된 `RuntimeConfig`(`sdk/execution/config.py`)로 묶어 `assemble_runtime`(`sdk/execution/assembly.py`)에 넘깁니다. 실행 엔진은 이 조립 모듈에서만 만듭니다(`STR107`). 조립은 먼저 `resolve_local_settings`(`sdk/execution/wiring.py`)로 기본값과 검사를 끝낸 뒤 이 순서로 만듭니다: `AuditEmitter` → `SecurityAssembly`(`sdk/security/assembly.py`, 설정 검사는 `sdk/security/validation.py`, `MOTIF_ENV=production`이면 개발 자세를 거부) → 영수증 발급자 → `assemble_mediation`이 만드는 레이블 서비스, `LabelTracker`, `Kernel`(어댑터, `assembly.rules()`, 가드) → `assembly.bind(kernel)` → `RuntimeParts`로 `Runtime`. 런타임이 실행에 주는 부품과 기능(`ReleaseGate`, `ManagedEffect`, `RunAdmission`, 영수증·레이블 발급, 실행 열기·닫기)은 `RuntimeServices`(`sdk/execution/services.py`)가 가지며, 다른 모듈은 `services_of(runtime)`이나 컨텍스트의 프레임으로 받습니다. 한 컨텍스트의 상태와 내부 동작은 `Frame`(`sdk/execution/frame.py`)에 있고 `frame_of(ctx)`로 받습니다. 실행이 소유하는 상태(신원, 수명, 공개 판단 이력, 위임)는 `RunScope`(`sdk/execution/scopes.py`) 하나에 있고 파생 컨텍스트가 모두 공유합니다. 도구 경로가 없으면 효과 저널은 `ClosedEffectJournal`입니다.
+1. **조립** `sdk/execution/runtime.py`의 `Runtime.development`가 `SecurityConfig.development()`, `quote.in_source`를 요구하는 정책 층, 개발용 모델 어댑터를 만들고 `Runtime.local`을 부릅니다. `local`은 인자를 고정된 `RuntimeConfig`(`sdk/execution/config.py`)로 묶어 `assemble_runtime`(`sdk/execution/assembly.py`)에 넘깁니다. 실행 엔진은 이 조립 모듈에서만 만듭니다(`STR107`). 조립은 먼저 `resolve_local_settings`(`sdk/execution/wiring.py`)로 기본값과 검사를 끝낸 뒤 이 순서로 만듭니다: `AuditEmitter` → `SecurityAssembly`(`sdk/security/assembly.py`, 설정 검사는 `sdk/security/validation.py`, `TYSTIO_ENV=production`이면 개발 자세를 거부) → 영수증 발급자 → `assemble_mediation`이 만드는 레이블 서비스, `LabelTracker`, `Kernel`(어댑터, `assembly.rules()`, 가드) → `assembly.bind(kernel)` → `RuntimeParts`로 `Runtime`. 런타임이 실행에 주는 부품과 기능(`ReleaseGate`, `ManagedEffect`, `RunAdmission`, 영수증·레이블 발급, 실행 열기·닫기)은 `RuntimeServices`(`sdk/execution/services.py`)가 가지며, 다른 모듈은 `services_of(runtime)`이나 컨텍스트의 프레임으로 받습니다. 한 컨텍스트의 상태와 내부 동작은 `Frame`(`sdk/execution/frame.py`)에 있고 `frame_of(ctx)`로 받습니다. 실행이 소유하는 상태(신원, 수명, 공개 판단 이력, 위임)는 `RunScope`(`sdk/execution/scopes.py`) 하나에 있고 파생 컨텍스트가 모두 공유합니다. 도구 경로가 없으면 효과 저널은 `ClosedEffectJournal`입니다.
 2. **실행 시작** `runtime.run`이 `RuntimeServices.claim_run`으로 principal과 저널을 확인하고, `RunAdmission.admit`과 `OpenRuns.admit`(`_internal/runtime/runs/run_identity.py`)이 `RunIdentity`를 냅니다. `Context`가 만들어지고 `RunLifecycle`(`sdk/execution/lifecycle.py`)의 단계 `RunPhase`(`_internal/runtime/runs/run_lifecycle.py`)는 `ACTIVE`입니다. `Frame.open_run`이 감사 이벤트 `RUN_STARTED`를 쓴 뒤에야 컨텍스트 변수가 설정됩니다.
 3. **연산** `ctx.model`은 `invoke`로 갑니다. `@leased`가 실행의 임대를 하나 잡고, `Operation`을 만든 뒤 `kernel.authorize`(`_internal/runtime/mediation.py`)가 경로, 규칙, 실행이 열려 있는지를 보고 `Permit`을 냅니다. `kernel.execute`가 실행 가드를 거쳐 어댑터를 부르고, 컨텍스트가 `OPERATION_COMPLETED`(또는 `OPERATION_DENIED`·`OPERATION_FAILED`)를 씁니다.
 4. **공개 판단** `ctx.release`가 `judge_release`(`sdk/execution/receipts.py`)로 영수증이 없는 검증기를 돌려 `VERIFICATION_COMPLETED`를 쓰고, 영수증을 봉인해 `ReleaseGate.release_sealed`(`_internal/runtime/release.py`)에 넘깁니다. 결과는 `RELEASE_DECIDED`로 남고 `last_release`에 저장됩니다.
@@ -98,11 +98,11 @@ README의 빠른 시작(`Runtime.development` → `runtime.run` → `ctx.model` 
 
 ### 1.2 표준 블록과 Pack
 
-표준 블록(`motif.agent`)은 **처리 방식**을 담고, Pack(`motif.packs.*`)은 **지식**을 담습니다.
+표준 블록(`tystio.agent`)은 **처리 방식**을 담고, Pack(`tystio.packs.*`)은 **지식**을 담습니다.
 
 | | 표준 블록 | Pack |
 |---|---|---|
-| 담는 것 | 처리 엔진, 공통 계약(`motif.agent.contracts`), 확장 지점, 표준의 형식 | 한 언어·국가·도메인·포맷·프로토콜·서비스의 낱말, 코드 목록, 할당표, 법·규정 |
+| 담는 것 | 처리 엔진, 공통 계약(`tystio.agent.contracts`), 확장 지점, 표준의 형식 | 한 언어·국가·도메인·포맷·프로토콜·서비스의 낱말, 코드 목록, 할당표, 법·규정 |
 | 예 | `pii.mask`, `date.resolve`, `normalize`, `Money`, `ParsedNumber` | 한국어 수사, 주민등록번호 규칙, 중국어 단위, 공휴일, 세율, XBRL |
 | 바뀌는 이유 | 엔진이 개선될 때 | 언어 사용, 법, 기관 자료가 바뀔 때 |
 
@@ -110,7 +110,7 @@ README의 빠른 시작(`Runtime.development` → `runtime.run` → `ctx.model` 
 
 1. 한 언어·국가·도메인·포맷·서비스를 알아야만 동작하나요? → Pack
 2. 법이나 기관이 정하고 바뀔 수 있는 자료(공휴일, 검증 숫자 규칙, 세율, 코드표)가 필요한가요? → Pack
-3. 여러 Pack이 같은 모양의 결과를 내나요? → 그 모양(계약)만 `motif.agent.contracts`에, 구현은 각 Pack에 둡니다.
+3. 여러 Pack이 같은 모양의 결과를 내나요? → 그 모양(계약)만 `tystio.agent.contracts`에, 구현은 각 Pack에 둡니다.
 4. 국제 표준인가요? → 표준 블록의 계약이 필요로 하는 **형식**만 표준 블록에 둡니다. 코드 목록, 할당표, 환산표, 도메인 규칙은 Pack에 둡니다.
    - ISO 4217: 세 글자 대문자 형식(`Money.currency`)은 표준 블록에, 통화 목록과 소수 자릿수는 Pack에 둡니다.
    - UCUM: 코드라는 형식(`ParsedQuantity.unit`)은 표준 블록에, 단위 표와 환산은 Pack에 둡니다.
@@ -127,17 +127,17 @@ Pack이 표준 블록과 이어지는 방법:
 - 의존은 한 방향입니다. Pack은 표준 블록을 쓰고, 표준 블록은 Pack을 import하지 않습니다 [CI]. 코어 테스트(`tests/`)도 Pack을 import하지 않습니다 [CI]. 예외는 없습니다. 그래서 `packs/`를 떼어 내도 코어 테스트는 그대로 돕니다.
 - 하지 않는 것:
   - 표준 블록의 상태를 바꾸거나 몽키패치하기
-  - `motif.agent`의 `_`로 시작하는 내부 경로나 `__all__`에 없는 이름을 import하기 [CI]
-  - 코어를 `contracts`, `sdk`, `blocks`, `bridge` 밖에서 import하기 [CI]. 예외는 `motif.agent.app.pack`의 `Pack` 하나입니다. `kernel`·`ports`·`platform`·`adapters`·`_internal`은 코어 내부라 팩이 직접 쓰지 않습니다. 팩에 필요한 그 기능은 `sdk`가 다시 내보내고(`json_value`, `json_object`, `strict_json`), 짧은 인자 검사는 공용 코드 `motif.packs._shared.checks`에 둡니다. 팩 테스트는 여기에 더해 앱 API(`motif.agent`, `motif.agent.app.pack`)를 쓸 수 있습니다 [CI].
+  - `tystio.agent`의 `_`로 시작하는 내부 경로나 `__all__`에 없는 이름을 import하기 [CI]
+  - 코어를 `contracts`, `sdk`, `blocks`, `bridge` 밖에서 import하기 [CI]. 예외는 `tystio.agent.app.pack`의 `Pack` 하나입니다. `kernel`·`ports`·`platform`·`adapters`·`_internal`은 코어 내부라 팩이 직접 쓰지 않습니다. 팩에 필요한 그 기능은 `sdk`가 다시 내보내고(`json_value`, `json_object`, `strict_json`), 짧은 인자 검사는 공용 코드 `tystio.packs._shared.checks`에 둡니다. 팩 테스트는 여기에 더해 앱 API(`tystio.agent`, `tystio.agent.app.pack`)를 쓸 수 있습니다 [CI].
   - `ctx`의 비공개 속성(`ctx._frame` 등)에 접근하기
-  - 코어(`motif.agent` 전체)의 문자열에 한글·한자·가나나 국가 전화 코드(`+82` 등)를 두기 [CI]. 독스트링, 주석, 전각·CJK 문장 부호는 검사하지 않습니다. 예외 목록(`ALLOWED`)은 비어 있고, 언어 자료가 아닌데 검사에 걸릴 때만 사유를 적어 추가합니다.
+  - 코어(`tystio.agent` 전체)의 문자열에 한글·한자·가나나 국가 전화 코드(`+82` 등)를 두기 [CI]. 독스트링, 주석, 전각·CJK 문장 부호는 검사하지 않습니다. 예외 목록(`ALLOWED`)은 비어 있고, 언어 자료가 아닌데 검사에 걸릴 때만 사유를 적어 추가합니다.
 - 승격과 강등:
   - 두 개 이상의 Pack이 같은 모양의 결과를 주고받아야 하면 그 계약을 표준 블록으로 올립니다. 구현이 비슷할 뿐인 중복은 그대로 둡니다.
   - 표준 블록에 있던 것을 Pack으로 옮기는 일은 메이저 릴리스에서만 합니다.
 
 ### 1.3 Pack의 층과 그룹
 
-Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 않습니다. 아래층 Pack도 자기 `pyproject.toml`의 `[tool.motif] packs`에 이름을 적었을 때만 import합니다 [CI]. 그러면 그 팩의 extra에 아래층 팩 extra의 서드파티 의존성도 모두 적습니다 [CI](9.4절). 같은 층의 여러 Pack이 함께 쓸 것은 계약으로 만들어 표준 블록으로 올립니다.
+Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 않습니다. 아래층 Pack도 자기 `pyproject.toml`의 `[tool.tystio] packs`에 이름을 적었을 때만 import합니다 [CI]. 그러면 그 팩의 extra에 아래층 팩 extra의 서드파티 의존성도 모두 적습니다 [CI](9.4절). 같은 층의 여러 Pack이 함께 쓸 것은 계약으로 만들어 표준 블록으로 올립니다.
 
 | 층 | 그룹 | 담는 것 |
 |---|---|---|
@@ -181,29 +181,29 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `provider.py`: Provider(선택)
   - `__init__.py`: 정렬된 `__all__`로 공개 이름을 다시 내보냄
   - 블록 경로와 이름 규칙은 2절에 있습니다.
-- **코어의 나머지 부분**(`kernel`, `ports`, `platform`, `adapters`, `_internal`, `sdk`, `ext`, `bridge`, `devtools`)은 `__init__.py`를 비워 두고, 각 모듈이 자기 `__all__`을 가집니다. 공개 진입점은 `motif.agent`, `motif.agent.sdk`, `motif.agent.app`이 내보냅니다(그래서 `sdk/__init__.py`는 비어 있지 않습니다).
+- **코어의 나머지 부분**(`kernel`, `ports`, `platform`, `adapters`, `_internal`, `sdk`, `ext`, `bridge`, `devtools`)은 `__init__.py`를 비워 두고, 각 모듈이 자기 `__all__`을 가집니다. 공개 진입점은 `tystio.agent`, `tystio.agent.sdk`, `tystio.agent.app`이 내보냅니다(그래서 `sdk/__init__.py`는 비어 있지 않습니다).
   - 예외: 한 모듈을 패키지로 나눴으면 그 패키지의 `__init__.py`가 사용자가 쓰는 공개 이름을 정렬된 `__all__`로 다시 내보내고, 문서는 패키지 경로로 import합니다(지금은 `ext.integrations.otel`). `src` 안의 코드는 순환 import를 피하려고 이름을 정의한 하위 모듈에서 가져옵니다.
 - **팩**은 `packs/<그룹>/<팩>/`에 두고, 주제당 모듈 하나를 둡니다.
-  - 모든 팩에 있는 것: `pyproject.toml`(저장소 도구가 읽는 pytest 설정과 `[tool.motif]`. 배포본이 아닙니다, 9.4절), `README.md`, `src/motif/packs/<팩>/__init__.py`(Pack 정의와 도구 등록), `py.typed`, `tests/`
+  - 모든 팩에 있는 것: `pyproject.toml`(저장소 도구가 읽는 pytest 설정과 `[tool.tystio]`. 배포본이 아닙니다, 9.4절), `README.md`, `src/tystio/packs/<팩>/__init__.py`(Pack 정의와 도구 등록), `py.typed`, `tests/`
   - 주제 모듈 외에 둘 수 있는 것:
     - `_tools.py`: 모델이 쓰는 도구 함수
     - `profile`: 앱 전체에 쓰는 설정
     - `glossary.py`: 원어 용어표. `locale`, `domain`, `governance` 팩에는 반드시 둡니다 [CI].
     - `_pack.py`: 주제 모듈이 `@pack.block`을 쓸 때 순환 import를 피하려고 Pack을 따로 정의하는 곳
   - 공개 모듈은 끝에 `__all__`을 두고, 비공개 모듈(`_walk.py`, `_archive.py`)은 `__all__`을 두지 않습니다.
-  - 여러 팩이 쓰는 언어·나라와 무관한 코드(날짜 계산, 정규식 조각, 숫자 접기, 인자 검사)는 `packs/_shared/src/motif/packs/_shared/`에 한 벌만 두고, wheel에도 `motif.packs._shared` 하나로 들어갑니다 [CI]. 팩은 `pyproject.toml`에 `[tool.motif] shared = true`를 적고 `from motif.packs._shared import limits`처럼 가져옵니다. 선언하지 않은 팩은 import할 수 없습니다 [CI]. 공용 코드는 코어 API를 늘리지 않고, 어떤 팩도 import하지 않습니다 [CI]. 공용 코드의 테스트와 테스트 도우미는 `packs/_shared/tests/`에 두고, `uv run python scripts/check_shared.py --link`가 만드는 `tests/shared` 링크로 각 팩의 테스트와 함께 실행됩니다. `scripts/test_pack.py`는 공용 코드를 쓰는 팩의 커버리지 100%에 `motif.packs._shared`도 넣습니다.
+  - 여러 팩이 쓰는 언어·나라와 무관한 코드(날짜 계산, 정규식 조각, 숫자 접기, 인자 검사)는 `packs/_shared/src/tystio/packs/_shared/`에 한 벌만 두고, wheel에도 `tystio.packs._shared` 하나로 들어갑니다 [CI]. 팩은 `pyproject.toml`에 `[tool.tystio] shared = true`를 적고 `from tystio.packs._shared import limits`처럼 가져옵니다. 선언하지 않은 팩은 import할 수 없습니다 [CI]. 공용 코드는 코어 API를 늘리지 않고, 어떤 팩도 import하지 않습니다 [CI]. 공용 코드의 테스트와 테스트 도우미는 `packs/_shared/tests/`에 두고, `uv run python scripts/check_shared.py --link`가 만드는 `tests/shared` 링크로 각 팩의 테스트와 함께 실행됩니다. `scripts/test_pack.py`는 공용 코드를 쓰는 팩의 커버리지 100%에 `tystio.packs._shared`도 넣습니다.
 - 리뷰 신호(0.2절): 팩 모듈 300줄, 팩 `_tools.py` 150줄, 함수 50줄, 팩 안 한 폴더에 이름 앞부분이 다른 모듈·폴더 8종을 넘으면 나눌지 검토합니다. 순환 복잡도 10과 분기 12개는 CI가 막습니다(10절).
   - 나누는 근거는 줄 수가 아니라 변경 이유입니다. 하나의 응집된 처리이고 같은 이유로 바뀌면 길어도 그대로 둡니다.
   - 나누다가 한 동작을 이해하려고 여러 파일을 오가야 하거나, 값 전달용 객체나 쓰는 곳이 하나뿐인 내부 API가 생기면 나누지 않습니다.
 
 ### 1.5 모델과 외부 호출
 
-밖으로 나가는 호출은 세 가지로 나눕니다. "motif가 보낼 내용을 만드는가, 상대가 모델인가"로 정합니다.
+밖으로 나가는 호출은 세 가지로 나눕니다. "tystio가 보낼 내용을 만드는가, 상대가 모델인가"로 정합니다.
 
 | 분류 | 판정 | 자리 | 감사 기록 |
 |---|---|---|---|
-| A. 단순 모델 호출 | motif(블록, 레시피)가 프롬프트와 형식을 정하고 모델을 `요청 → 응답` 함수로 씀 | 계약은 `blocks/repository/model.py`(`ModelProvider`), 벤더 어댑터는 `ext/integrations/providers/`, 가장 낮은 호출은 `ctx.model` | `model_call` |
-| B. 모델 SDK 기능 활용 | 벤더 SDK가 요청과 루프(도구, 스트리밍 요청, 에이전트)를 만들고 motif는 HTTP만 중재 | `bridge/`: `transport`, `transport_httpx`, `bedrock_boto`, `proxy`, `ruleset*`, `anthropic`, `gemini`, `mistral`, `cohere`, `ollama`, `claude_agent`, 공통 부분(본문 상한, 대기 요청)은 `mediation` | `model_call` |
+| A. 단순 모델 호출 | tystio(블록, 레시피)가 프롬프트와 형식을 정하고 모델을 `요청 → 응답` 함수로 씀 | 계약은 `blocks/repository/model.py`(`ModelProvider`), 벤더 어댑터는 `ext/integrations/providers/`, 가장 낮은 호출은 `ctx.model` | `model_call` |
+| B. 모델 SDK 기능 활용 | 벤더 SDK가 요청과 루프(도구, 스트리밍 요청, 에이전트)를 만들고 tystio는 HTTP만 중재 | `bridge/`: `transport`, `transport_httpx`, `bedrock_boto`, `proxy`, `ruleset*`, `anthropic`, `gemini`, `mistral`, `cohere`, `ollama`, `claude_agent`, 공통 부분(본문 상한, 대기 요청)은 `mediation` | `model_call` |
 | C. 외부 서비스 호출 | 모델이 아닌 HTTP 서비스(공시, 결제 등) | `bridge/http.py`의 `http.client(ctx, provider)` | `service_call` |
 
 - provider는 등록할 때 종류를 밝힙니다 [CI]: `app.provider(name, origins=[...], kind="model")`, 서비스는 `kind="service"`. 모델 호출과 서비스 호출은 권한·정책·감사에서 따로 다룹니다. 둘 다 데이터를 밖으로 내보내므로 레이블 검사에서는 공개(disclosure)로 봅니다.
@@ -214,16 +214,16 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ## 2. 이름
 
-- 공개 이름 규칙은 `motif.agent.sdk.naming`과 `scripts/check_naming.py`를 따릅니다 [CI].
+- 공개 이름 규칙은 `tystio.agent.sdk.naming`과 `scripts/check_naming.py`를 따릅니다 [CI].
   - 이름의 각 부분은 밑줄 없는 소문자와 숫자로 씁니다.
   - 동작은 `VERBS`에 있는 동사로 씁니다.
   - 공개 import 경로에는 밑줄, 약어, 예약어를 쓰지 않습니다.
   - `__all__`로 내보내는 함수 이름은 승인된 동사 하나입니다(`parse`, `extract`, `validate`, `calculate`, `fetch` 등).
 - 표준 블록은 경로가 하나입니다.
-  - `<주제>.<동사>` 블록은 `motif.agent.blocks.<주제>` 패키지에 두고 함수 이름을 동사로 씁니다(`pii.mask`는 `blocks/pii/block.py`의 `mask`).
+  - `<주제>.<동사>` 블록은 `tystio.agent.blocks.<주제>` 패키지에 두고 함수 이름을 동사로 씁니다(`pii.mask`는 `blocks/pii/block.py`의 `mask`).
   - 한 단어 블록은 같은 이름의 패키지에 둡니다(`classify`).
   - 한 주제에 블록이 여럿이면 같은 패키지의 `block.py`에 나란히 둡니다(`sql.generate`, `sql.query`).
-  - `@block(role=...)`은 이 공개 이름이고, 표준 블록 목록은 `motif.agent.blocks.catalog`가 가집니다.
+  - `@block(role=...)`은 이 공개 이름이고, 표준 블록 목록은 `tystio.agent.blocks.catalog`가 가집니다.
 - 팩과 팩 식별자의 이름 [CI]:
 
 | 대상 | 규칙 |
@@ -252,7 +252,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 ## 3. 공개 API
 
 - 처리 대상은 위치 인자로, 옵션은 키워드 전용 인자(`*` 뒤)로 받습니다.
-  - 기본값이 있는 인자는 키워드 전용입니다. 팩은 [CI] `MOT101`, 코어는 리뷰로 봅니다(bool은 `FBT002`가 코어에도 적용).
+  - 기본값이 있는 인자는 키워드 전용입니다. 팩은 [CI] `TYS101`, 코어는 리뷰로 봅니다(bool은 `FBT002`가 코어에도 적용).
   - bool 인자는 키워드 전용입니다 [CI] `FBT001`·`FBT002`.
   - 위치 인자는 `ctx`를 포함해 4개 이하입니다 [CI] `PLR0917`.
   - 인자는 모두 6개 이하가 기준이고 팩은 [CI] `PLR0913`이 봅니다. 외부 API의 요청 구조를 그대로 옮기는 integration 어댑터(`encode`, `fetch`)는 `# noqa: PLR0913 -- 사유`로 넘길 수 있습니다. 코어의 조립 함수(`Runtime.local` 등)는 리뷰로 봅니다.
@@ -268,8 +268,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - `service.py`에 `<이름>: Setting[T] = Setting("<주제>.<인자>", check=require_x)`로 선언합니다.
   - 블록이 `@block(settings=[...])`로 Profile이 채울 인자를 선언합니다.
   - 블록 본문은 Profile을 읽지 않습니다.
-  - 공개 이름, 시그니처, 팩 도구 ID, Profile 설정이 바뀌면 스냅샷을 갱신합니다 [CI]: `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`. 코어 API는 `tests/project/public_surface.json`, 팩 API는 `packs/_shared/tests/public_surface.json`에 따로 기록합니다. 코어 스냅샷은 `src/motif/agent/_surface.py`가 Public·Extension으로 정한 모듈만 기록합니다. 그 밖의 모듈은 Internal이라 스냅샷 없이 바꿀 수 있고, 팩은 Public·Extension 모듈로만 코어를 import합니다. 애플리케이션이 쓸 새 모듈은 `PUBLIC`에, 바깥 구현이 맞출 프로토콜 모듈은 `EXTENSION`에 더합니다.
-- 확장은 코어를 고치지 않고 정해진 지점으로 합니다: Profile/Setting, Provider, `Pack(extends=)`, `motif.agent.bridge.http.client`.
+  - 공개 이름, 시그니처, 팩 도구 ID, Profile 설정이 바뀌면 스냅샷을 갱신합니다 [CI]: `TYSTIO_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`. 코어 API는 `tests/project/public_surface.json`, 팩 API는 `packs/_shared/tests/public_surface.json`에 따로 기록합니다. 코어 스냅샷은 `src/tystio/agent/_surface.py`가 Public·Extension으로 정한 모듈만 기록합니다. 그 밖의 모듈은 Internal이라 스냅샷 없이 바꿀 수 있고, 팩은 Public·Extension 모듈로만 코어를 import합니다. 애플리케이션이 쓸 새 모듈은 `PUBLIC`에, 바깥 구현이 맞출 프로토콜 모듈은 `EXTENSION`에 더합니다.
+- 확장은 코어를 고치지 않고 정해진 지점으로 합니다: Profile/Setting, Provider, `Pack(extends=)`, `tystio.agent.bridge.http.client`.
   - 변경의 폐쇄성(A4): 기존 확장 계약으로 표현되는 기능을 더할 때 고치는 곳은 아래뿐입니다. `Kernel`, `Runtime`, `Context`를 함께 고쳐야 한다면 경계가 모자란다는 신호이고, 계약을 먼저 고칩니다.
 
     | 새 기능 | 고치는 곳 |
@@ -301,7 +301,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 - 값의 종류가 정해져 있으면 문자열 대신 타입으로 표현합니다.
   - 상태와 종류: `StrEnum`
   - 작은 결과 표시: `Literal`
-  - 같은 이름이나 속성(`x`, `x.kind`)을 세 가지 이상의 문자열과 비교하지 않습니다(`match`의 `case` 포함, [CI] `MOT104`).
+  - 같은 이름이나 속성(`x`, `x.kind`)을 세 가지 이상의 문자열과 비교하지 않습니다(`match`의 `case` 포함, [CI] `TYS104`).
   - Enum이나 `Literal` 값마다 갈라지는 `if`/`elif`가 모든 값을 다뤄야 하면 값마다 `is`로 비교하고 끝에 `typing.assert_never(value)`를 둡니다(예: `certainty_of`, `PolicyHolder.denial_reason`). 값을 더하면 mypy가 다루지 않은 곳을 모두 알려 줍니다. 나머지 값이 모두 같은 처리를 받는 것이 의도인 곳(허용 목록 뒤의 거부, 기본값)에는 두지 않습니다.
   - 중재가 내장 규칙으로 거부한 사유는 `kernel/reasons.RefusalReason`, 감사 `decision`은 `sdk/audit/emitter.AuditDecision`(판정·공개·승인·효과 상태 Enum과 `Outcome`)입니다. 사용자가 만든 규칙과 guard는 다른 문자열도 돌려줄 수 있습니다.
 - 함수 인자와 dataclass의 JSON Schema는 `sdk/schema.py` 하나가 만듭니다(구조화 출력, Claude 도구). `Annotated[T, "설명"]`의 문자열은 `description`이 됩니다. 도구 인자는 변환 없이 함수에 가므로 `Decimal` 인자는 문자열로 받습니다(구조화 출력은 문자열과 숫자를 모두 받아 `Decimal`로 바꿉니다).
@@ -332,7 +332,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   | 같은 종류의 순서 있는 값(색 채널, 좌표), 수학·표준 구조 | 튜플 |
   | 내부에서 잠깐 풀어 쓰는 값 | 튜플 |
 
-  - 팩의 공개 함수가 종류가 다른 값 3개 이상을 튜플로 돌려주면 CI가 막습니다 [CI] `MOT102`. 같은 모듈의 타입 별칭도 풀어서 봅니다. `tuple[bool, bool]`처럼 짧아도 뜻이 불분명하면 리뷰에서 이름 있는 타입을 요구합니다.
+  - 팩의 공개 함수가 종류가 다른 값 3개 이상을 튜플로 돌려주면 CI가 막습니다 [CI] `TYS102`. 같은 모듈의 타입 별칭도 풀어서 봅니다. `tuple[bool, bool]`처럼 짧아도 뜻이 불분명하면 리뷰에서 이름 있는 타입을 요구합니다.
 - 금액과 비율:
   - `Decimal`로 다룹니다. 팩에서는 `float()`를 쓰지 않습니다 [CI].
   - 공개 함수는 `float` 인자를 받지 않습니다(`Decimal`, `int`, 숫자 문자열). 예외는 Verifier가 읽는 출력 JSON의 숫자입니다. 표준 JSON 해석에서 소수는 `float`가 되므로 받되, 곧바로 `Decimal(str(value))`로 바꿉니다(finance `loan/verifiers.py`).
@@ -349,12 +349,12 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   | 표준 프로토콜 값 | 표준 타입이나 뜻 있는 상수 |
   | 단순 인덱스, 자명한 구조 연산(`pixels[:3]`, `months * 12`) | 그대로 |
 
-  - 팩에서 이름이 정책을 뜻하는 매개변수의 기본값이나 키워드 인자(`retries=3`, `timeout=30`, `max_items=50`)에 숫자를 바로 쓰면 CI가 막습니다 [CI] `MOT103`. 상수는 모듈 맨 위, import 바로 아래에 모읍니다.
+  - 팩에서 이름이 정책을 뜻하는 매개변수의 기본값이나 키워드 인자(`retries=3`, `timeout=30`, `max_items=50`)에 숫자를 바로 쓰면 CI가 막습니다 [CI] `TYS103`. 상수는 모듈 맨 위, import 바로 아래에 모읍니다.
 
 ## 5. 오류
 
 - 메시지 형식은 `<경로>: <인자>: <문제>`입니다 [CI]. 고칠 방법까지 적는 것은 리뷰로 봅니다.
-  - 경로는 `src/motif` 기준 모듈 경로입니다. 모듈마다 `MODULE = "<경로>"`를 두고 `f"{MODULE}: ..."`로 씁니다. 자기 경로를 문자열로 직접 쓰지 않습니다 [CI].
+  - 경로는 `src/tystio` 기준 모듈 경로입니다. 모듈마다 `MODULE = "<경로>"`를 두고 `f"{MODULE}: ..."`로 씁니다. 자기 경로를 문자열로 직접 쓰지 않습니다 [CI].
   - 경로는 사용자가 호출한 공개 API 위치를 가리켜도 됩니다.
   - CI는 `ValueError`, `TypeError`, `SdkError`의 문자열 메시지만 검사합니다. 다른 예외도 같은 형식을 씁니다.
   - 다른 오류를 감싸면 안쪽 메시지를 경로째 잇습니다.
@@ -379,7 +379,7 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ## 6. 부수 효과와 동시성
 
-- 외부 호출은 `ctx`를 통해서만 합니다. 팩의 HTTP 호출은 `http.client(ctx, provider)`(`from motif.agent.bridge import http`)로 하고, 자격 증명은 `CredentialTransport`로 붙입니다.
+- 외부 호출은 `ctx`를 통해서만 합니다. 팩의 HTTP 호출은 `http.client(ctx, provider)`(`from tystio.agent.bridge import http`)로 하고, 자격 증명은 `CredentialTransport`로 붙입니다.
 - 현재 시각을 직접 읽지 않습니다 [CI]: `datetime.now`, `date.today`, `utcnow`, `time.time`, `time_ns`. `platform/clock.py`의 `wall_clock` 하나만 시각을 읽고, 나머지는 `clock: Clock`을 받거나 `wall_clock`을 기본값으로 씁니다.
   - 시각이 필요한 객체는 `clock: Clock`(`kernel/clock.py`)을 받습니다.
   - 마감 시간 측정에는 `time.monotonic`을 써도 됩니다.
@@ -393,8 +393,8 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
   - 저장소의 한도에 닿으면 정해진 실패나 제한으로 드러냅니다.
   - 캐시가 있는 판정은 캐시 사용, 캐시 없음, 강제 퇴출, 한도 도달에서 같은 뜻의 결과가 나오는지 테스트합니다.
 - 스레드 사이에서 공유하는 상태는 `threading.Lock`으로 지킵니다. 블로킹 I/O(파일 저널, 문서 파싱)는 `asyncio.to_thread`나 offload로 이벤트 루프 밖에서 합니다.
-- 루프 안에서 바뀌는 이름은 10개 이하로 두고, 상태는 객체 하나에 담습니다([CI] `MOT105`).
-- 다섯 번 이상 이어지는 분기 대신 경우별 함수 표를 씁니다([CI] `MOT106`). 예: ko·en·zh `date.READERS`(정규식 그룹 이름 → 읽는 함수).
+- 루프 안에서 바뀌는 이름은 10개 이하로 두고, 상태는 객체 하나에 담습니다([CI] `TYS105`).
+- 다섯 번 이상 이어지는 분기 대신 경우별 함수 표를 씁니다([CI] `TYS106`). 예: ko·en·zh `date.READERS`(정규식 그룹 이름 → 읽는 함수).
 - 여러 단계로 쓰는 일(파일 교체, offset 기록, 녹화 저장, 감사 이벤트)은 세 가지를 지킵니다. 크래시 주입 테스트(`tests/ext/test_ext_crash_points.py`)에 단계마다 경우를 더합니다.
   - 되돌릴 수 없는 효과보다 의도를 먼저 기록합니다. 자리 예약, 보관 이름처럼 효과가 남길 흔적을 효과보다 먼저 남기고, 실패하면 거둡니다.
   - 값은 사건이 일어난 때 정합니다. 나중에 한꺼번에 쓰는 기록도 그때의 버전·시각·상태를 담습니다(예: 정책 변경 이벤트의 버전).
@@ -405,16 +405,16 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 - 외부 입력에는 크기·개수·깊이의 상한을 둡니다.
   - 상한은 `MAX_*` 상수로 두고, 공개 함수 입구에서 검사합니다.
-  - 언어·지역 팩의 텍스트 입력은 공통 기준을 따릅니다(`motif.packs._shared.limits`): 값 하나를 통째로 읽는 함수(`parse`, `resolve`, `validate`)는 256자, 긴 텍스트를 훑는 함수(`extract`, `detect`, `compose` 같은 변환)는 1,000,000자입니다. 입구에서 `value_text`·`running_text`로 검사하고, 넘으면 `ValueError`입니다. 날짜 `resolve`만은 넘는 입력을 모델에게 넘기도록 `None`을 돌려줍니다.
+  - 언어·지역 팩의 텍스트 입력은 공통 기준을 따릅니다(`tystio.packs._shared.limits`): 값 하나를 통째로 읽는 함수(`parse`, `resolve`, `validate`)는 256자, 긴 텍스트를 훑는 함수(`extract`, `detect`, `compose` 같은 변환)는 1,000,000자입니다. 입구에서 `value_text`·`running_text`로 검사하고, 넘으면 `ValueError`입니다. 날짜 `resolve`만은 넘는 입력을 모델에게 넘기도록 `None`을 돌려줍니다.
   - 금액·코드처럼 형식이 정해진 도메인 필드는 더 짧은 자체 상한을 둘 수 있습니다(finance `MAX_TEXT`, dart `amount.MAX_TEXT`).
   - 바꿀 수 있는 상한은 `DEFAULT_*`를 기본값으로 하는 설정 객체에 두고, 만들 때 검사합니다.
 - 휴리스틱 텍스트 규칙(숫자·수량·날짜 읽기)을 바꾸면 그 팩의 `tests/corpus/*.tsv` 기준 말뭉치가 그대로 통과해야 합니다. 회귀는 말뭉치가 아니라 코드를 고쳐 해결합니다. 말뭉치에는 올바른 결과만 적고, 틀리게 읽는 문장은 따로 표시해 두지 않고 같은 변경에서 코드를 고칩니다. 새 규칙에는 잡아야 할 문장과 건드리지 말아야 할 문장을 함께 더합니다.
-- 신뢰할 수 없는 텍스트에 쓰는 정규식은 선형 시간이어야 하고, 긴 적대적 입력 테스트를 둡니다(언어 팩은 `test_<팩>_limits.py`). 테스트는 절대 초가 아니라 입력을 8배로 늘렸을 때 CPU 시간이 몇 배 느는지를 같은 순간에 재서 확인합니다(`motif.agent.sdk.testing`의 `text_growth`·`size_growth`, 코어 테스트와 팩 테스트가 함께 씁니다). 병렬 부하에서도 결과가 흔들리지 않습니다.
+- 신뢰할 수 없는 텍스트에 쓰는 정규식은 선형 시간이어야 하고, 긴 적대적 입력 테스트를 둡니다(언어 팩은 `test_<팩>_limits.py`). 테스트는 절대 초가 아니라 입력을 8배로 늘렸을 때 CPU 시간이 몇 배 느는지를 같은 순간에 재서 확인합니다(`tystio.agent.sdk.testing`의 `text_growth`·`size_growth`, 코어 테스트와 팩 테스트가 함께 씁니다). 병렬 부하에서도 결과가 흔들리지 않습니다.
 - 팩의 정규식은 `\d` 대신 `[0-9]`로 숫자를 찾습니다 [CI]. `\d`는 아라비아-인도 숫자(`٣`) 같은 다른 문자 체계의 숫자도 맞춥니다. 전각 숫자(`３`)는 공개 함수 입구에서 `_shared.digits.ascii_digits`로 접습니다(길이와 위치는 그대로). NFKC 전체 정규화는 한글 호환 자모(`ㅋ`)까지 바꾸므로 쓰지 않습니다.
 - 개인정보 마스킹(`pii.mask`)은 숫자를 ASCII로 접은 사본에서 패턴을 맞추고 원문의 같은 위치를 가립니다. 패턴은 `[0-9]`로 쓰면 되고, 전각이나 다른 문자 체계의 숫자로 쓴 번호도 가려집니다. `\d`는 다른 문자 체계의 숫자도 맞춥니다.
 - 비밀값은 감사 기록, 로그, 에러 메시지, `repr` 어디에도 남기지 않습니다. `field(repr=False)`를 쓰거나 `__repr__`이 `<hidden>`을 출력하게 합니다.
 - JSON 응답은 크기를 먼저 확인하고, 너무 깊은 JSON(`RecursionError`)은 응답 오류로 바꿉니다. `json.loads`를 감싸는 `except`는 `ValueError`와 함께 `RecursionError`도 잡습니다.
-- JSON은 `motif.agent.kernel.digest` 하나로 다룹니다.
+- JSON은 `tystio.agent.kernel.digest` 하나로 다룹니다.
   - 읽기: `strict_json`(중복 키, NaN·Infinity, 256단 넘는 중첩을 `JsonRefused`로 거부). 다른 프로그램이 만든 값(도구·모델 결과)은 `exact_json`(정밀도를 잃는 실수도 거부). 이 모듈 밖에서 `json.loads`, `json.load`, `JSONDecoder`, 응답의 `.json()`을 쓰지 않습니다 [CI].
   - 다이제스트·서명·같음 비교용 쓰기: `canonical_json`, `canonical_bytes`
   - JSON 값으로 깊은 복사: `json_copy`
@@ -426,12 +426,12 @@ Pack은 아래층만 import합니다. 같은 층끼리, 위층은 import하지 �
 
 ## 8. 선택 의존성
 
-- 선택 의존성은 extra(`motif-agent[otel]`)로 설치합니다.
+- 선택 의존성은 extra(`tystio-agent[otel]`)로 설치합니다.
 - 선택 의존성을 쓰는 모듈은 맨 위에서 `try: import ... except ImportError`로 불러옵니다. 없으면 경로와 설치 안내를 붙여 `ImportError`를 다시 냅니다. 모듈 자체가 선택 부분이므로, 코어의 나머지는 이 모듈을 import하지 않습니다.
 - 한 함수만 선택 의존성을 쓰면 그 함수 안에서 import합니다.
 - 타입에만 필요하면 `TYPE_CHECKING` 아래에서 import합니다.
-- 설치 안내는 `INSTALL_HINT = "install the optional dependency with: pip install 'motif-agent[<extra>]'"` 형식으로 씁니다.
-- 팩의 서드파티 의존성도 같습니다. 의존성은 그 팩 이름의 extra에 적고(9.4절), 코어만 설치한 환경에서 팩을 import하면 `pip install 'motif-agent[<팩>]'`를 안내하는 `ImportError`를 냅니다(예: `motif.packs.pdf._reader`). 안내 문장은 `motif.agent.sdk.errors.install_hint("<팩>")`로 만듭니다.
+- 설치 안내는 `INSTALL_HINT = "install the optional dependency with: pip install 'tystio-agent[<extra>]'"` 형식으로 씁니다.
+- 팩의 서드파티 의존성도 같습니다. 의존성은 그 팩 이름의 extra에 적고(9.4절), 코어만 설치한 환경에서 팩을 import하면 `pip install 'tystio-agent[<팩>]'`를 안내하는 `ImportError`를 냅니다(예: `tystio.packs.pdf._reader`). 안내 문장은 `tystio.agent.sdk.errors.install_hint("<팩>")`로 만듭니다.
 
 ### 8.1 팩이 쓰는 라이브러리
 
@@ -493,26 +493,26 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 
 ### 9.4 배포
 
-- 배포본은 둘입니다. 코어 `motif-agent`(루트 `pyproject.toml`)와 모든 팩을 담은 `motif-packs`(`packs/pyproject.toml`)입니다. 팩마다 따로 배포본이나 PyPI 프로젝트를 만들지 않습니다(0.3의 `motif-pack-*`는 올리지 않습니다). 두 배포본은 같은 버전으로 함께 내고, `motif-packs`는 같은 버전의 `motif-agent`를 요구합니다(`motif-agent==<버전>`). 릴리스마다 `dist/`에는 두 배포본의 wheel과 sdist 네 파일만 있습니다(ADR 0009).
-- 저장소는 uv 작업 공간입니다(루트 `[tool.uv.workspace] members = ["packs"]`). 개발 환경(`make setup`)은 `motif-packs[all]`을 편집 설치합니다.
+- 배포본은 둘입니다. 코어 `tystio-agent`(루트 `pyproject.toml`)와 모든 팩을 담은 `tystio-packs`(`packs/pyproject.toml`)입니다. 팩마다 따로 배포본이나 PyPI 프로젝트를 만들지 않습니다(0.3의 `motif-pack-*`는 올리지 않습니다). 두 배포본은 같은 버전으로 함께 내고, `tystio-packs`는 같은 버전의 `tystio-agent`를 요구합니다(`tystio-agent==<버전>`). 릴리스마다 `dist/`에는 두 배포본의 wheel과 sdist 네 파일만 있습니다(ADR 0009).
+- 저장소는 uv 작업 공간입니다(루트 `[tool.uv.workspace] members = ["packs"]`). 개발 환경(`make setup`)은 `tystio-packs[all]`을 편집 설치합니다.
 - 팩의 정보가 있는 곳:
   - 서드파티 의존성: `packs/pyproject.toml`의 팩 이름 extra(`pdf = ["pypdf[crypto]>=7.3.1,<8"]`, 없으면 `ko = []`). 고르는 기준과 버전 범위는 8.1절에 있습니다. `all`은 모든 팩 extra의 합집합입니다 [CI]. 아래층 팩을 import하는 팩의 extra는 그 팩 extra의 의존성도 담습니다 [CI].
-  - 코어의 팩 extra: 루트 `pyproject.toml`의 `<이름> = ["motif-packs[<이름>]==<버전>"]`, `all = ["motif-packs[all]==<버전>"]` [CI]. 사용자는 코어 extra로 팩을 설치합니다.
-  - entry point: `packs/pyproject.toml`의 `[project.entry-points."motif.packs"]`에 `<이름> = "motif.packs.<이름>:pack"`. 코어는 팩 entry point를 두지 않습니다 [CI].
-  - 빌드 경로: `packs/pyproject.toml` wheel의 `packages`(`<그룹>/<팩>/src/motif`)와 `dev-mode-dirs`(편집 설치), sdist의 `only-include`(`<그룹>/<팩>`) [CI].
+  - 코어의 팩 extra: 루트 `pyproject.toml`의 `<이름> = ["tystio-packs[<이름>]==<버전>"]`, `all = ["tystio-packs[all]==<버전>"]` [CI]. 사용자는 코어 extra로 팩을 설치합니다.
+  - entry point: `packs/pyproject.toml`의 `[project.entry-points."tystio.packs"]`에 `<이름> = "tystio.packs.<이름>:pack"`. 코어는 팩 entry point를 두지 않습니다 [CI].
+  - 빌드 경로: `packs/pyproject.toml` wheel의 `packages`(`<그룹>/<팩>/src/tystio`)와 `dev-mode-dirs`(편집 설치), sdist의 `only-include`(`<그룹>/<팩>`) [CI].
   - 그룹: 폴더 `packs/<그룹>/`.
-  - `packs/_shared` 사용(`shared = true`)과 import할 아래층 팩(`packs = ["ko"]`): 팩 폴더의 `pyproject.toml`의 `[tool.motif]`.
+  - `packs/_shared` 사용(`shared = true`)과 import할 아래층 팩(`packs = ["ko"]`): 팩 폴더의 `pyproject.toml`의 `[tool.tystio]`.
 - 팩 폴더의 `pyproject.toml`은 저장소 도구(pytest, 검사 스크립트)만 읽고 빌드하지 않으므로 `[project]` 표를 두지 않습니다 [CI]. `test_pack.py`가 팩 폴더에서 pytest를 실행하므로 pytest 설정은 그 폴더에 있어야 하고, 팩만의 설정도 그 옆에 두어 팩과 함께 옮기고 지웁니다. 서드파티 의존성은 실제로 배포되는 `packs/pyproject.toml`의 extra에만 적어 같은 목록이 두 곳에 생기지 않게 합니다.
-- `LICENSE`와 `py.typed`: 코어 wheel에는 루트 `LICENSE`, `motif-packs` wheel에는 같은 내용의 `packs/LICENSE`가 들어갑니다 [CI]. 팩마다 `py.typed`를 둡니다.
-- 사용자는 `pip install "motif-agent[<이름>]"`으로 설치합니다. 이 extra는 `motif-packs`와 그 팩의 서드파티 의존성을 함께 설치합니다. `motif-packs`가 설치되면 모든 팩이 `motif-agent pack list`에 나오고, 서드파티 의존성이 없는 팩은 그대로 import됩니다. 코어만 설치하면 팩은 하나도 없습니다 [CI].
-- 버전은 `scripts/set_version.py`로 바꿉니다. 두 `pyproject.toml`의 버전과 서로를 고정한 요구사항(`motif-agent==`, `motif-packs[...]==`)을 함께 바꿉니다.
+- `LICENSE`와 `py.typed`: 코어 wheel에는 루트 `LICENSE`, `tystio-packs` wheel에는 같은 내용의 `packs/LICENSE`가 들어갑니다 [CI]. 팩마다 `py.typed`를 둡니다.
+- 사용자는 `pip install "tystio-agent[<이름>]"`으로 설치합니다. 이 extra는 `tystio-packs`와 그 팩의 서드파티 의존성을 함께 설치합니다. `tystio-packs`가 설치되면 모든 팩이 `tystio-agent pack list`에 나오고, 서드파티 의존성이 없는 팩은 그대로 import됩니다. 코어만 설치하면 팩은 하나도 없습니다 [CI].
+- 버전은 `scripts/set_version.py`로 바꿉니다. 두 `pyproject.toml`의 버전과 서로를 고정한 요구사항(`tystio-agent==`, `tystio-packs[...]==`)을 함께 바꿉니다.
 - 코어와 팩은 서로 없이도 검사됩니다. `packs/`를 떼어 낸 코어만의 저장소와, `src/` 없이 코어를 wheel로 설치한 팩만의 저장소에서 `make lint`, `make typecheck`, 테스트가 그대로 돕니다.
   - `Makefile`은 있는 폴더만 넘기고(`SOURCES`), 검사 스크립트는 코어나 팩이 없으면 그 쪽 규칙을 건너뜁니다(예: `check_shape`의 코어 기준선, `check_shared`).
   - 실제 팩을 데이터로 쓰는 저장소 테스트는 `packs/`가 없으면, 코어 소스를 데이터로 쓰는 테스트는 `src/`가 없으면 건너뜁니다. API 스냅샷은 소스가 있는 이름공간만 봅니다.
-  - ruff는 설치된 쪽도 우리 코드로 보도록 `motif`를 first-party로 둡니다.
+  - ruff는 설치된 쪽도 우리 코드로 보도록 `tystio`를 first-party로 둡니다.
   - 코어 전용: `scripts/bench_*`, `scripts/eval_recipes.py`, `test_project_data_compatibility.py`, `test_project_quick_start.py`, `test_project_readme_examples.py`, `test_project_guide_examples.py`, `test_project_docs_recipes.py`, `test_project_ruff_baseline.py`. 팩 전용: `scripts/test_pack.py`, `scripts/new_pack.py`, `scripts/check_shared.py`, `guide/content/*/pack-reference.html`. 나머지 검사 스크립트와 그 테스트는 양쪽이 함께 씁니다.
-  - `make test-core-alone`(CI `core-alone`)은 `motif-packs`를 빼고 설치한 환경에서 코어 테스트(`tests`, `tests/project` 제외)를 돌립니다. 배포 검사(`check_dist.py`)는 코어 wheel만 설치한 환경에 팩이 없는지도 봅니다.
-- 이 저장소 밖의 팩은 자기 배포본을 만들고 `motif-agent>=V,<다음 메이저`처럼 범위로 의존합니다.
+  - `make test-core-alone`(CI `core-alone`)은 `tystio-packs`를 빼고 설치한 환경에서 코어 테스트(`tests`, `tests/project` 제외)를 돌립니다. 배포 검사(`check_dist.py`)는 코어 wheel만 설치한 환경에 팩이 없는지도 봅니다.
+- 이 저장소 밖의 팩은 자기 배포본을 만들고 `tystio-agent>=V,<다음 메이저`처럼 범위로 의존합니다.
 
 ## 10. 코드 스타일
 
@@ -540,7 +540,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 - 비동기 테스트는 그냥 `async def test_...`로 씁니다(`asyncio_mode = "auto"`). `unittest.mock` 대신 가짜 객체와 `monkeypatch`를 씁니다.
 - 에러 경로마다 테스트를 둡니다. 확인하는 것은 그 오류의 계약입니다. 메시지가 계약인 인자·설정 오류는 `pytest.raises(..., match=...)`로 메시지까지, 사유 코드가 계약인 거부는 `.reason`으로, 예외 타입만 계약이면 타입으로 확인합니다.
 - 테스트는 프로세스 병렬 실행(`make test-fast`)에서도 통과해야 합니다. 파일은 `tmp_path`에 쓰고, 서버는 0번 포트로 열고, 환경 변수와 전역 상태는 `monkeypatch`로 바꿉니다.
-- 테스트에서 네트워크를 쓰지 않습니다. 외부 연동은 가짜 transport로 시험합니다. 실제 서비스는 환경 변수(`MOTIF_TEST_POSTGRES_DSN`)가 있을 때만 실행하고, CI의 별도 작업에서 돌립니다.
+- 테스트에서 네트워크를 쓰지 않습니다. 외부 연동은 가짜 transport로 시험합니다. 실제 서비스는 환경 변수(`TYSTIO_TEST_POSTGRES_DSN`)가 있을 때만 실행하고, CI의 별도 작업에서 돌립니다.
 - 기대값은 정확한 값으로 적습니다. `float`로 하는 수치 계산(점수, 유사도, 측정값)만 허용 오차를 밝힌 `pytest.approx`를 씁니다. 금액과 비율은 `Decimal`이므로 정확히 비교합니다.
 - 커버리지 기준:
   - 전체 85% 이상 [CI]
@@ -553,7 +553,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 - 속성 기반 테스트는 `hypothesis`로 씁니다. `settings(derandomize=True, database=None, deadline=None)`으로 매번 같은 입력을 돌리고 파일을 남기지 않습니다. 대상은 입력 범위가 넓고 성질로 말할 수 있는 코드입니다: JSON 왕복(`tests/core/test_core_properties.py`), 청크가 글자를 빠짐없이 덮음(`tests/blocks/test_blocks_properties.py`), 숫자 읽기(`test_ko_properties.py`), 상환표 합계(`test_finance_properties.py`).
 - 상태가 있는 코드는 `hypothesis.stateful`의 모델 테스트로 검사합니다. 단순한 파이썬 모델과 구현에 같은 호출을 보내고 매 단계 결과를 비교합니다: 저널 계약(`tests/journal_model_support.py`, 모든 저널 구현에 적용), `ManagedEffect`의 실행·재시도·중단·경합(`test_core_effect_model.py`), 앵커가 있는 상태 로그의 잘림과 변조(`test_ext_chainlog_model.py`). 신뢰할 수 없는 입력을 읽는 코드(JSON, 숫자·날짜 팩, HWPX, 인용, PII, 체인 로그)는 `*_fuzz.py`에서 임의 입력과 유효한 입력에 가까운 변형으로 문서화된 예외 외에는 나지 않는지 확인합니다. 코어 테스트는 `tests/hypothesis_support.py`의 `examples`로, 팩 테스트는 같은 고정 설정을 직접 적어 예제 수를 정합니다.
 - 표준이나 널리 쓰이는 라이브러리가 이미 정한 동작을 직접 구현한 코드는 그 라이브러리와 결과를 비교하는 차등 테스트를 둡니다(`*_against_<라이브러리>.py`): OOXML 팩과 openpyxl·python-docx·python-pptx, `finance`와 numpy-financial, `sdk/schema.py`와 Pydantic. 비교 라이브러리는 dev 그룹에만 넣고 `pytest.importorskip`으로 불러, 팩 extra나 런타임 의존성이 되지 않게 합니다. 일부러 다르게 동작하는 곳은 속성 테스트에서 빼고, 그 차이를 이름으로 말하는 테스트를 따로 씁니다.
-- 사람이 읽는 출력(추적 mermaid·JSON)은 골든 파일과 비교합니다: `tests/golden.py`의 `assert_golden`, 파일은 `tests/golden/`. 바꿀 때는 `MOTIF_UPDATE_GOLDEN=1`로 다시 쓰고 diff를 리뷰합니다. 실행마다 바뀌는 값(시간, ID)은 `ids_from(CountingIds())`와 치환으로 고정합니다.
+- 사람이 읽는 출력(추적 mermaid·JSON)은 골든 파일과 비교합니다: `tests/golden.py`의 `assert_golden`, 파일은 `tests/golden/`. 바꿀 때는 `TYSTIO_UPDATE_GOLDEN=1`로 다시 쓰고 diff를 리뷰합니다. 실행마다 바뀌는 값(시간, ID)은 `ids_from(CountingIds())`와 치환으로 고정합니다.
 - 식별자가 들어가는 결과는 `ids_from(CountingIds(prefix=...))`로 고정해 비교합니다(6절).
 - 돌연변이 테스트: `make mutation`이 `mutmut`으로 `pyproject.toml`의 `[tool.mutmut]` 모듈(`kernel/digest.py`, `kernel/values.py`, `kernel/checks.py`, `kernel/text.py`)을 바꿔 보고 살아남은 돌연변이를 보여줍니다. 오래 걸려 CI에서는 돌리지 않고, 테스트를 보강할 때 씁니다. 결과는 `mutants/`(git 무시). 지금 살아남는 돌연변이는 모두 결과가 같은 돌연변이입니다(`make mutation`으로 확인).
 
@@ -572,20 +572,20 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 |---|---|
 | 새 팩이 필요함 | `scripts/new_pack.py <이름> --group <그룹>`으로 `packs/<그룹>/<팩>/`에 만듭니다. |
 | 팩 안의 주제가 늘어남 | 주제당 모듈 하나를 둡니다. 모듈이 300줄을 넘으면 주제를 나눌지 검토합니다(1.4절). |
-| 팩 폴더의 항목이 8종을 넘음 | 영역 폴더로 묶고 import 경로에 드러냅니다(`motif.packs.finance.loan`, `.valuation`). 도구 ID(`<팩>.<주제>.<동사>`)는 바꾸지 않습니다. |
+| 팩 폴더의 항목이 8종을 넘음 | 영역 폴더로 묶고 import 경로에 드러냅니다(`tystio.packs.finance.loan`, `.valuation`). 도구 ID(`<팩>.<주제>.<동사>`)는 바꾸지 않습니다. |
 | 팩에 외부 연동이 필요함 | `integration` 그룹의 팩에 둡니다(9.2절). |
-| 두 팩이 같은 모양의 결과를 주고받음 | 그 계약을 `motif.agent.contracts`로 올립니다. |
+| 두 팩이 같은 모양의 결과를 주고받음 | 그 계약을 `tystio.agent.contracts`로 올립니다. |
 | 코어에 새 부분이 필요함 | `scripts/check_boundary.py`의 `CORE_LAYERS`에 층을 정해 더합니다 [CI]. |
 | 팩을 없앰 | 메이저 릴리스에서 팩 폴더, `packs/pyproject.toml`의 extra·entry point·빌드 경로, 루트 `pyproject.toml`의 그 팩 extra를 함께 내리고 CHANGELOG에 적습니다. |
 
 ### 새 팩 체크리스트
 
 1. `uv run python scripts/new_pack.py <이름> --group <그룹> --title <이름> --summary <하는 일>`(`locale` 팩은 `--languages <코드,...>`도, `packs/_shared`를 쓰는 팩은 `--shared`도)
-   - `--shared`는 `[tool.motif] shared = true`와 두 링크를 만듭니다. 이미 있는 팩에 공용 코드를 들이면 플래그를 적고 `uv run python scripts/check_shared.py --link`를 실행합니다.
+   - `--shared`는 `[tool.tystio] shared = true`와 두 링크를 만듭니다. 이미 있는 팩에 공용 코드를 들이면 플래그를 적고 `uv run python scripts/check_shared.py --link`를 실행합니다.
 2. 주제 모듈, `_tools.py`, `profile`을 채우고 `packs/<그룹>/<팩>/tests/`에 테스트를 둡니다(커버리지 100%). `locale`, `domain`, `governance` Pack은 생성된 `glossary.py`에 원어 용어를 적습니다.
-3. `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`로 스냅샷을 갱신하고, 패키징 테스트의 팩 목록에 추가합니다.
-4. 팩이 서드파티 패키지를 쓰면 `packs/pyproject.toml`의 그 팩 extra와 `all`, 루트 dev 그룹에 적고 `uv lock`을 실행합니다(기준은 8.1절). 아래층 팩을 import하면 `[tool.motif] packs`에 적습니다.
-5. `make quality`, `uv run python scripts/test_pack.py <이름>`, `make dist-check`가 통과하는지 확인합니다. 팩은 `motif-packs`에 들어가므로 PyPI에서 할 일은 없습니다.
+3. `TYSTIO_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`로 스냅샷을 갱신하고, 패키징 테스트의 팩 목록에 추가합니다.
+4. 팩이 서드파티 패키지를 쓰면 `packs/pyproject.toml`의 그 팩 extra와 `all`, 루트 dev 그룹에 적고 `uv lock`을 실행합니다(기준은 8.1절). 아래층 팩을 import하면 `[tool.tystio] packs`에 적습니다.
+5. `make quality`, `uv run python scripts/test_pack.py <이름>`, `make dist-check`가 통과하는지 확인합니다. 팩은 `tystio-packs`에 들어가므로 PyPI에서 할 일은 없습니다.
 6. 가이드 팩 레퍼런스(`guide/content/{en,ko}/pack-reference.html`)와 CHANGELOG에 설치와 사용 예를 적습니다.
 
 ## 14. 자동 검사 전체 목록
@@ -605,11 +605,11 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `make test-fast` | `pytest -q -n auto -p no:randomly`(`pytest-xdist`로 CPU 수만큼 프로세스를 나눠 실행, 커버리지 없음). 커버리지를 재지 않는 빠른 확인용이고, `make quality`와 CI는 `make test`를 씁니다 |
 | `make test-core` | `pytest -q -n auto -p no:randomly tests`(코어 테스트만, 팩 제외, 커버리지 없음) |
 | `make test-sdk` | `tests/sdk`만 같은 방식으로 |
-| `make test-core-alone` | `uv sync --frozen --no-install-package motif-packs` → `pytest -q -n auto -p no:randomly tests --ignore=tests/project` → `uv sync --frozen`(팩 없이 코어 테스트) |
-| `make test-pack PACK=<팩>` | `scripts/test_pack.py <팩>`(코어 wheel과 `motif-packs` wheel에 그 팩 extra만 설치해 테스트, 커버리지 100%). `PACK` 없이 부르면 팩 목록을 보이고 종료 코드 2 |
+| `make test-core-alone` | `uv sync --frozen --no-install-package tystio-packs` → `pytest -q -n auto -p no:randomly tests --ignore=tests/project` → `uv sync --frozen`(팩 없이 코어 테스트) |
+| `make test-pack PACK=<팩>` | `scripts/test_pack.py <팩>`(코어 wheel과 `tystio-packs` wheel에 그 팩 extra만 설치해 테스트, 커버리지 100%). `PACK` 없이 부르면 팩 목록을 보이고 종료 코드 2 |
 | `make test-docs` | README Quick Start·예제, 가이드 예제 출력과 팩 레퍼런스·레시피 페이지 테스트, `guide/generator/build.py --check`, `guide/generator/check_sources.py` |
 | `make quality` | lint + typecheck + test |
-| `make build` | `dist/`를 지우고 `uv build --all-packages -o dist`(`motif-agent`와 `motif-packs`마다 sdist를 만들고, 그 sdist에서 wheel을 빌드) |
+| `make build` | `dist/`를 지우고 `uv build --all-packages -o dist`(`tystio-agent`와 `tystio-packs`마다 sdist를 만들고, 그 sdist에서 wheel을 빌드) |
 | `make dist-check` | build → `twine check --strict dist/*` → `check_dist.py --extras --install` |
 | `make release-check` | quality + dist-check |
 | `make mutation` | `mutmut run` → `mutmut results`(CI 밖) |
@@ -621,7 +621,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `core-alone` | 모든 PR, `main` push | Python 3.12에서 `make test-core-alone` |
 | `wording` | PR만 | PR의 커밋 메시지(`origin/<base>..HEAD`)와 PR 제목·설명에 `check_wording.py` |
 | `postgres` | 모든 PR, `main` push | Postgres 16 서비스에서 `test_ext_effects_postgres_live.py`, `test_ext_journal_contract_postgres.py`(Python 3.12, 3.13, 3.14) |
-| `audit` | 모든 PR, `main` push | `uv export`로 잠긴 서드파티 의존성 전체(모든 extra와 그룹)를 뽑아 `pip-audit --strict`로 알려진 취약점을 검사. `motif-viewer`도 PyPI 배포본으로 잠가 함께 검사합니다 |
+| `audit` | 모든 PR, `main` push | `uv export`로 잠긴 서드파티 의존성 전체(모든 extra와 그룹)를 뽑아 `pip-audit --strict`로 알려진 취약점을 검사. `tystio-viewer`도 PyPI 배포본으로 잠가 함께 검사합니다 |
 | `bench` | 모든 PR, `main` push | `make bench` |
 | `dist` | 모든 PR, `main` push | Python 3.12, 3.13, 3.14에서 `make dist-check` |
 | `guide`(`.github/workflows/guide.yml`) | `guide/`, `src/`, 의존성이 바뀐 PR과 `main` push | `build.py --check`(생성물이 최신), `dg.assets --check`(README 그림), `check_sources.py`(감사 이벤트·런타임 한도·이전 안내의 옮긴 import 경로, 가이드와 예제의 import가 Public·Extension 모듈인지), `guide/generator/snippets`와 `start/demo.py` 실행. `v*` 태그에서는 GitHub Pages로 배포 |
@@ -630,8 +630,8 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | 배포 작업(`.github/workflows/publish.yml`) | 하는 일 |
 |---|---|
 | 트리거 | `v*` 태그 push만 |
-| `build` | 태그가 `v` + `pyproject.toml`의 버전과 같은지 확인 → `uv sync --frozen` → `make release-check`(`RELEASE_TAG` 설정) → `dist/`에 `motif_agent-<버전>`과 `motif_packs-<버전>`의 `.tar.gz`와 `-py3-none-any.whl` 네 파일만 있는지 확인 → 산출물 업로드 |
-| `testpypi` | 환경 `testpypi`, trusted publishing(`id-token: write`, 토큰 없음). `dist/`의 네 파일을 한 번에 올림. PyPI와 TestPyPI의 `motif-agent`, `motif-packs` 두 프로젝트에 이 워크플로를 trusted publisher로 등록해야 합니다 |
+| `build` | 태그가 `v` + `pyproject.toml`의 버전과 같은지 확인 → `uv sync --frozen` → `make release-check`(`RELEASE_TAG` 설정) → `dist/`에 `tystio_agent-<버전>`과 `tystio_packs-<버전>`의 `.tar.gz`와 `-py3-none-any.whl` 네 파일만 있는지 확인 → 산출물 업로드 |
+| `testpypi` | 환경 `testpypi`, trusted publishing(`id-token: write`, 토큰 없음). `dist/`의 네 파일을 한 번에 올림. PyPI와 TestPyPI의 `tystio-agent`, `tystio-packs` 두 프로젝트에 이 워크플로를 trusted publisher로 등록해야 합니다 |
 | `pypi` | `testpypi`가 성공한 뒤, 환경 `pypi`에서 같은 순서로 올림 |
 
 워크플로 공통 규칙: 권한은 `contents: read`이고 배포 작업만 `id-token: write`를 가집니다. 모든 action은 커밋 SHA로 고정합니다. checkout은 `persist-credentials: false`로 하고, 의존성은 `uv sync --frozen`으로 `uv.lock`과 똑같이 설치합니다.
@@ -659,7 +659,7 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 
 - `PLR0913`(인자 6개)은 코어의 조립 함수(`Runtime.local` 등)가 키워드 인자를 많이 받는 설계라 팩에만 적용합니다.
 - `print`를 쓸 수 있는 코어 파일: `cli/commands.py`, `cli/dev.py`, `cli/inspection.py`, `cli/run.py`, `cli/trace.py`, `app/application.py`, `app/trace.py`, `platform/forking.py`.
-- `external = ["MOT"]`: `check_shape`의 `# noqa: MOTnnn`을 ruff가 모르는 코드로 보고하지 않습니다.
+- `external = ["TYS"]`: `check_shape`의 `# noqa: TYSnnn`을 ruff가 모르는 코드로 보고하지 않습니다.
 
 ### 14.3 mypy, pytest, 커버리지
 
@@ -672,11 +672,11 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
   - 대상은 `tests`와 `packs`이고, `pythonpath = ["scripts"]`라서 테스트가 검사 스크립트를 import할 수 있습니다.
   - `--strict-markers`라서 등록하지 않은 marker는 실패합니다.
   - `filterwarnings`가 `ResourceWarning`과 `PytestUnraisableExceptionWarning`을 오류로 올립니다. 닫지 않은 런타임, 파일, 소켓, 이벤트 루프가 남으면 그 테스트가 실패합니다.
-- **커버리지**: `motif.agent`와 `motif.packs`, 분기 커버리지, 85% 미만이면 실패. `assert_never(` 줄은 셈에서 뺍니다(`exclude_also`).
+- **커버리지**: `tystio.agent`와 `tystio.packs`, 분기 커버리지, 85% 미만이면 실패. `assert_never(` 줄은 셈에서 뺍니다(`exclude_also`).
 
 ### 14.4 `scripts/check_naming.py`
 
-이름 문법은 `motif.agent.sdk.naming`에 있습니다. `--no-packs`는 entry point로 설치된 팩을 건너뜁니다(코어만 볼 때).
+이름 문법은 `tystio.agent.sdk.naming`에 있습니다. `--no-packs`는 entry point로 설치된 팩을 건너뜁니다(코어만 볼 때).
 
 | 코드 | 대상 | 실패 조건 |
 |---|---|---|
@@ -706,17 +706,17 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 
 | 코드 | 대상 | 실패 조건 |
 |---|---|---|
-| `BND101` | `src/motif/agent` | `motif.packs`를 import함 |
-| `BND102` | `src/motif/packs` | `.py` 파일이 있음 |
-| `BND103` | `motif.agent` 안의 층(1.1절, `motif.agent` 바로 아래 파일 제외) | 같은 층이나 위층을 import하거나, 층이 없는 폴더가 있음(`ALLOWED_UPWARD` 제외, 지금 비어 있음) |
+| `BND101` | `src/tystio/agent` | `tystio.packs`를 import함 |
+| `BND102` | `src/tystio/packs` | `.py` 파일이 있음 |
+| `BND103` | `tystio.agent` 안의 층(1.1절, `tystio.agent` 바로 아래 파일 제외) | 같은 층이나 위층을 import하거나, 층이 없는 폴더가 있음(`ALLOWED_UPWARD` 제외, 지금 비어 있음) |
 | `BND104` | 코어 문자열 상수(docstring 제외) | 한글, 한자, 가나(반각·호환·확장 영역 포함)나, NFKC 정규화 뒤 국가 전화 코드(`+82` 등)가 있음(`ALLOWED` 제외, 지금 비어 있음) |
-| `BND105` | 코어 테스트 | `motif.packs`를 import함 |
-| `BND106` | 팩, 팩 테스트 | 층이 낮지 않거나 자기 `[tool.motif] packs`에 적지 않은 팩을 import함 |
-| `BND107` | 팩 `pyproject.toml`의 `[tool.motif] packs` | 낮은 층이 아닌 팩이나 없는 팩을 적음 |
-| `BND108` | 팩, 팩 테스트, 공용 코드 | `motif.agent`의 `_`로 시작하는 경로를 import하거나, `from motif.agent.X import N`의 `N`이 `X.__all__`에 없거나, `import motif.agent.X`의 `X`에 `__all__`이 없음 |
-| `BND109` | 팩 | 코어를 `contracts`·`sdk`·`blocks`·`bridge`의 Public·Extension 모듈(`motif/agent/_surface.py`)과 `app.pack`의 `Pack` 밖에서 import함. 팩 테스트는 `motif.agent`와 `motif.agent.app.pack`도 쓸 수 있음 |
+| `BND105` | 코어 테스트 | `tystio.packs`를 import함 |
+| `BND106` | 팩, 팩 테스트 | 층이 낮지 않거나 자기 `[tool.tystio] packs`에 적지 않은 팩을 import함 |
+| `BND107` | 팩 `pyproject.toml`의 `[tool.tystio] packs` | 낮은 층이 아닌 팩이나 없는 팩을 적음 |
+| `BND108` | 팩, 팩 테스트, 공용 코드 | `tystio.agent`의 `_`로 시작하는 경로를 import하거나, `from tystio.agent.X import N`의 `N`이 `X.__all__`에 없거나, `import tystio.agent.X`의 `X`에 `__all__`이 없음 |
+| `BND109` | 팩 | 코어를 `contracts`·`sdk`·`blocks`·`bridge`의 Public·Extension 모듈(`tystio/agent/_surface.py`)과 `app.pack`의 `Pack` 밖에서 import함. 팩 테스트는 `tystio.agent`와 `tystio.agent.app.pack`도 쓸 수 있음 |
 | `BND110` | `integration` 밖의 팩 | 도구 등록(`@….tool`, `await` 없이 부른 `….tool(...)`)에 `key_scope='call'`이 없음 |
-| `BND111` | `integration` 밖의 팩, 공용 코드 | `PURE_STDLIB` 밖의 표준 라이브러리나, `motif`와 자기 extra의 의존성 밖의 모듈을 import하거나, 내장 `open`을 씀 |
+| `BND111` | `integration` 밖의 팩, 공용 코드 | `PURE_STDLIB` 밖의 표준 라이브러리나, `tystio`와 자기 extra의 의존성 밖의 모듈을 import하거나, 내장 `open`을 씀 |
 | `BND112` | 공용 코드 | 팩을 import함 |
 | `BND113` | `locale` 팩 | `Money`를 import함 |
 | `BND114` | 코어, 코어 테스트, 팩, 팩 테스트, 공용 코드 | 상대 import를 씀(ruff `TID252`를 `noqa`로 꺼도 실패) |
@@ -724,32 +724,32 @@ ADR은 Problem, Existing Solutions, Why Insufficient, Decision, Complexity Cost,
 | `BND116` | 코어, 팩, 팩 테스트, 공용 코드 | 대상을 끝까지 읽을 수 없는 실행 중 import가 있음(`ALLOWED_RUN_TIME` 제외) |
 | `BND117` | 모든 예외 목록 | 대상이 사라졌거나 더는 필요 없음 |
 | `BND118` | `kernel`, `ports` | 시각·I/O·잠금·스레드·asyncio를 쓰는 표준 라이브러리(`IMPURE_STDLIB`)를 import하거나 내장 `open`을 씀 |
-| `BND119` | `_internal/runtime` | `motif.agent.adapters`를 import함. 구체 구현은 조립 지점이 `ports`로 넘김 |
-| `BND120` | `adapters`, `bridge`, `ext` | `motif.agent._internal`(실행 엔진)을 import함. 포트 구현은 `kernel`, `ports`, `platform`, `sdk`의 공개 계약만 씀 |
+| `BND119` | `_internal/runtime` | `tystio.agent.adapters`를 import함. 구체 구현은 조립 지점이 `ports`로 넘김 |
+| `BND120` | `adapters`, `bridge`, `ext` | `tystio.agent._internal`(실행 엔진)을 import함. 포트 구현은 `kernel`, `ports`, `platform`, `sdk`의 공개 계약만 씀 |
 
 - 실행 중 import는 대상을 문자열, 모듈 수준 문자열 상수, 그 둘을 `+`나 f-string으로 이은 것, `import_module(".x", package=...)`까지 읽습니다.
 - `ALLOWED_RUN_TIME`에는 `app/__init__.py`(`PRODUCTION_NAMES`의 지연 로딩), `blocks/catalog.py`(`blocks/standard.py`가 적은 모듈에서 표준 블록 로딩), `blocks/document/provider.py`(선택 파서 라이브러리)가 사유와 함께 있습니다.
-- 팩 API 스냅샷은 코어 테스트가 아니라 `test_project_public_surface.py`가 `importlib`로 `motif.packs`를 찾아 기록합니다.
+- 팩 API 스냅샷은 코어 테스트가 아니라 `test_project_public_surface.py`가 `importlib`로 `tystio.packs`를 찾아 기록합니다.
 - 팩이 실제로 일으키는 I/O는 팩 테스트의 `packs/_shared/tests/pack_io_guard.py`가 막습니다. 이 감사 훅은 `ALLOWED_EVENTS`에 없는 감사 이벤트를 모두 거부합니다(팩이 시작한 스레드의 이벤트 포함, import 중 이벤트 제외).
 
 ### 14.5.1 `scripts/check_shared.py`
 
 | 코드 | 대상 | 실패 조건 |
 |---|---|---|
-| `SHR101` | `[tool.motif] shared = true`인 팩 | `tests/shared` 링크가 없거나, `packs/_shared/tests`가 아닌 곳을 가리키거나, 실제 폴더로 복사되어 있음 |
+| `SHR101` | `[tool.tystio] shared = true`인 팩 | `tests/shared` 링크가 없거나, `packs/_shared/tests`가 아닌 곳을 가리키거나, 실제 폴더로 복사되어 있음 |
 | `SHR102` | 팩 소스 | `_shared` 폴더나 링크가 있음 |
 | `SHR103` | `shared`를 선언하지 않은 팩 | `tests/shared`가 있음 |
 
 - `--link`는 링크를 만들거나 고칩니다. 실제 파일이나 폴더는 지우지 않습니다.
 - pytest는 `packs/_shared`를 직접 모으지 않습니다(팩의 링크로만 실행).
-- wheel은 `packages`의 `packs/_shared/src/motif`로 공용 코드를 한 번 담고, sdist는 `packs/_shared` 전체를 담습니다. 팩 테스트의 `tests/shared` 링크는 sdist에 실제 파일로 들어갑니다.
+- wheel은 `packages`의 `packs/_shared/src/tystio`로 공용 코드를 한 번 담고, sdist는 `packs/_shared` 전체를 담습니다. 팩 테스트의 `tests/shared` 링크는 sdist에 실제 파일로 들어갑니다.
 - `make dist-check`는 링크를 따라가 배포본과 소스를 비교하고, sdist에 링크가 남아 있으면 실패합니다.
 
 ### 14.6 `scripts/check_style.py`
 
 ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과 팩 모듈 크기·폴더 항목 수 경고는 0.4에서 뺐습니다. 주석으로 남긴 코드는 ruff `ERA001`이 잡고, 나머지는 리뷰로 봅니다.
 
-14.6·14.7과 `vulture`의 "팩 소스"는 팩마다의 `src/motif/packs/<팩>`과 공용 코드 `packs/_shared/src/motif/packs/_shared`입니다. `check_boundary`는 공용 코드에도 팩의 import 규칙을 적용하고, 공용 코드가 팩을 import하지 않는지 봅니다. `check_naming`은 공용 코드를 보지 않습니다. 공용 코드에는 공개 이름이 없습니다.
+14.6·14.7과 `vulture`의 "팩 소스"는 팩마다의 `src/tystio/packs/<팩>`과 공용 코드 `packs/_shared/src/tystio/packs/_shared`입니다. `check_boundary`는 공용 코드에도 팩의 import 규칙을 적용하고, 공용 코드가 팩을 import하지 않는지 봅니다. `check_naming`은 공용 코드를 보지 않습니다. 공용 코드에는 공개 이름이 없습니다.
 
 | 코드 | 대상 | 실패 조건 |
 |---|---|---|
@@ -771,32 +771,32 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 
 ### 14.6.1 `scripts/check_rules.py`
 
-`src/motif/packs/<팩>/_rules`가 있는 팩(규정 기반 Pack, 9.3절)만 봅니다.
+`src/tystio/packs/<팩>/_rules`가 있는 팩(규정 기반 Pack, 9.3절)만 봅니다.
 
 | 코드 | 대상 | 실패 조건 |
 |---|---|---|
 | `RUL101` | `_rules` 폴더 | `__init__.py`와 `y<네 자리 연도>` 폴더 밖의 항목이 있거나, 연도 폴더 안에 폴더가 있음 |
 | `RUL102` | 연도 폴더의 `__init__.py` | 없거나 docstring 밖의 문장이 있음 |
 | `RUL103` | 연도 폴더의 모듈 | docstring, `from` import, 대입 밖의 문장(`import`, 함수·클래스 정의, `if`·반복문, 식 문장)이 있거나, 조건식, 비교, `and`·`or`, 컴프리헨션, `lambda`가 있음 |
-| `RUL104` | 연도 폴더의 모듈 | `datetime`·`decimal`·`motif` 밖에서 import하거나, 그 모듈이 import한 이름 밖의 것을 부름(`open()`, `date.today()` 등) |
+| `RUL104` | 연도 폴더의 모듈 | `datetime`·`decimal`·`tystio` 밖에서 import하거나, 그 모듈이 import한 이름 밖의 것을 부름(`open()`, `date.today()` 등) |
 | `RUL105` | 규칙 항목(`id=`를 받는 생성자 호출) | `id`(ASCII snake_case 문자열), `term`(비지 않은 원어 문자열), `source`(`제N조`를 담은 문자열), `effective` 중 빠진 것이 있거나 꼴이 틀림 |
 | `RUL106` | 규칙 id | 팩 안에서 겹치거나, 팩 `tests/` 바로 아래 `test_*.py` 어디에도 따옴표로 둘러싼 그대로(`"<id>"`) 나오지 않음 |
 
 ### 14.7 `scripts/check_shape.py`
 
-팩 소스는 모든 규칙을 따릅니다. 코어(`src/motif/agent`)는 `MOT104`·`MOT105`·`MOT106`·`MOT108`만 따릅니다. `MOT101`·`MOT102`·`MOT103`은 코어의 기존 공개 시그니처를 바꾸지 않고는 지킬 수 없어 팩에만 적용합니다. 각 검사는 함수마다 그 함수 자신의 본문만 보고 안쪽에 정의한 함수는 따로 보므로, 같은 위반을 두 번 보고하지 않습니다. `noqa`의 사유는 `check_style`이 코어와 팩 모두에서 봅니다.
+팩 소스는 모든 규칙을 따릅니다. 코어(`src/tystio/agent`)는 `TYS104`·`TYS105`·`TYS106`·`TYS108`만 따릅니다. `TYS101`·`TYS102`·`TYS103`은 코어의 기존 공개 시그니처를 바꾸지 않고는 지킬 수 없어 팩에만 적용합니다. 각 검사는 함수마다 그 함수 자신의 본문만 보고 안쪽에 정의한 함수는 따로 보므로, 같은 위반을 두 번 보고하지 않습니다. `noqa`의 사유는 `check_style`이 코어와 팩 모두에서 봅니다.
 
-예외는 보고된 줄에 `# noqa: MOTnnn -- 사유`를 붙입니다. 코드 없는 `# noqa`는 MOT 규칙을 끄지 않습니다.
+예외는 보고된 줄에 `# noqa: TYSnnn -- 사유`를 붙입니다. 코드 없는 `# noqa`는 MOT 규칙을 끄지 않습니다.
 
 | 코드 | 대상 | 실패 조건 |
 |---|---|---|
-| `MOT101` | 팩 소스 | 위치 인자에 기본값이 있음 |
-| `MOT102` | 팩 소스 | 공개 모듈의 공개 함수·메서드(이름이 `_`로 시작하지 않고 다른 함수 안에 있지 않음)의 반환 타입 `tuple[...]`이 항목 3개 이상이고 항목의 타입이 모두 같지는 않음. 같은 모듈의 타입 별칭(`type X = tuple[...]`, `X = tuple[...]`)은 풀어서 봄. `tuple[X, ...]`, `tuple[int, int, int]`, `_`로 시작하는 모듈은 통과 |
-| `MOT103` | 팩 소스(함수 본문, 모듈·클래스 본문, 데코레이터) | 이름을 `_`로 나눈 낱말에 `POLICY_WORDS`(`timeout`, `deadline`, `retries`, `attempts`, `limit`, `max`, `capacity`, `delay`, `backoff`, `interval`, `ttl`, `seconds`, `bytes` 등)가 있는 매개변수의 기본값, 또는 그런 이름의 키워드 인자에 숫자 리터럴(부호 포함)을 씀. 그 밖의 숫자(인덱스, `months * 12`)는 검사하지 않음 |
-| `MOT104` | 코어 `src/motif/agent`, 팩 소스 | 한 함수에서 같은 이름이나 속성(`x`, `x.kind`)을 서로 다른 문자열 3개 이상과 비교함. `==`·`!=`(어느 쪽에 있든), `x in ("a", "b")`, `match x`의 `case "a"`를 셈. `"a" in x`(키 확인)는 세지 않음 |
-| `MOT105` | 코어 `src/motif/agent`, 팩 소스 | 루프 안에서 값이 바뀌는 이름이 10개 초과 |
-| `MOT106` | 코어 `src/motif/agent`, 팩 소스 | `if`/`elif` 사슬, 또는 `else` 없이 같은 값을 `x[...]`, `x.get(...)`, `"키" in x`로 시험하는 `if`가 5번 이상 이어짐 |
-| `MOT108` | 코어 `src/motif/agent`, 팩 소스 | 숫자 값을 가진 대문자 상수의 이름이 숫자 낱말로만 됨(`TWELVE`, `ONE_HUNDRED`) |
+| `TYS101` | 팩 소스 | 위치 인자에 기본값이 있음 |
+| `TYS102` | 팩 소스 | 공개 모듈의 공개 함수·메서드(이름이 `_`로 시작하지 않고 다른 함수 안에 있지 않음)의 반환 타입 `tuple[...]`이 항목 3개 이상이고 항목의 타입이 모두 같지는 않음. 같은 모듈의 타입 별칭(`type X = tuple[...]`, `X = tuple[...]`)은 풀어서 봄. `tuple[X, ...]`, `tuple[int, int, int]`, `_`로 시작하는 모듈은 통과 |
+| `TYS103` | 팩 소스(함수 본문, 모듈·클래스 본문, 데코레이터) | 이름을 `_`로 나눈 낱말에 `POLICY_WORDS`(`timeout`, `deadline`, `retries`, `attempts`, `limit`, `max`, `capacity`, `delay`, `backoff`, `interval`, `ttl`, `seconds`, `bytes` 등)가 있는 매개변수의 기본값, 또는 그런 이름의 키워드 인자에 숫자 리터럴(부호 포함)을 씀. 그 밖의 숫자(인덱스, `months * 12`)는 검사하지 않음 |
+| `TYS104` | 코어 `src/tystio/agent`, 팩 소스 | 한 함수에서 같은 이름이나 속성(`x`, `x.kind`)을 서로 다른 문자열 3개 이상과 비교함. `==`·`!=`(어느 쪽에 있든), `x in ("a", "b")`, `match x`의 `case "a"`를 셈. `"a" in x`(키 확인)는 세지 않음 |
+| `TYS105` | 코어 `src/tystio/agent`, 팩 소스 | 루프 안에서 값이 바뀌는 이름이 10개 초과 |
+| `TYS106` | 코어 `src/tystio/agent`, 팩 소스 | `if`/`elif` 사슬, 또는 `else` 없이 같은 값을 `x[...]`, `x.get(...)`, `"키" in x`로 시험하는 `if`가 5번 이상 이어짐 |
+| `TYS108` | 코어 `src/tystio/agent`, 팩 소스 | 숫자 값을 가진 대문자 상수의 이름이 숫자 낱말로만 됨(`TWELVE`, `ONE_HUNDRED`) |
 
 ### 14.7.1 `scripts/check_structure.py`
 
@@ -804,14 +804,14 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 
 | 코드 | 대상 | 실패 조건 |
 |---|---|---|
-| `STR101` | 코어 `src/motif/agent` | 다른 모듈이 정의한 `_` 이름을 `x._name`으로 읽거나 `from ... import _name`으로 가져옴. `x`가 클래스로 주석된 매개변수면 그 클래스를 정의한 모듈을 주인으로 보고, 아니면 같은 이름을 정의한 모든 모듈을 주인으로 봄. 주인 모듈이 `FRIENDS`에 이유와 함께 읽는 모듈을 적었거나, 같은 패키지의 `_` 모듈을 가져오면 통과. `self`·`cls`의 속성은 검사하지 않음 |
-| `STR102` | 코어 `src/motif/agent` | 모듈 최상단에서 바뀌는 값(`[]`, `{}`, `set()`, `dict()`, `defaultdict()`, `WeakSet()`, `WeakKeyDictionary()` 등)을 이름에 묶음, 또는 `global`을 씀. `__all__`과 `MODULE_STATE`에 이유와 함께 적은 이름은 통과 |
-| `STR103` | 코어 `src/motif/agent`, 팩 소스 | 한 클래스에 동기 메서드 `name`과 비동기 `aname`(`_name`/`_aname`, `__enter__`/`__aenter__`)이 함께 있는데 한쪽이 다른 쪽을 부르지 않고, 같은 `_` 도우미를 함께 부르지 않고, 짝 메서드(`close`/`aclose`)를 나란히 부르지도 않음. 동기 쪽이 `raise` 한 줄이거나 두 본문이 같으면 통과 |
-| `STR104` | 코어 `src/motif/agent` | `_`로 시작하지 않는 같은 이름의 클래스를 모듈 최상단에 두 곳 이상에서 정의함 |
+| `STR101` | 코어 `src/tystio/agent` | 다른 모듈이 정의한 `_` 이름을 `x._name`으로 읽거나 `from ... import _name`으로 가져옴. `x`가 클래스로 주석된 매개변수면 그 클래스를 정의한 모듈을 주인으로 보고, 아니면 같은 이름을 정의한 모든 모듈을 주인으로 봄. 주인 모듈이 `FRIENDS`에 이유와 함께 읽는 모듈을 적었거나, 같은 패키지의 `_` 모듈을 가져오면 통과. `self`·`cls`의 속성은 검사하지 않음 |
+| `STR102` | 코어 `src/tystio/agent` | 모듈 최상단에서 바뀌는 값(`[]`, `{}`, `set()`, `dict()`, `defaultdict()`, `WeakSet()`, `WeakKeyDictionary()` 등)을 이름에 묶음, 또는 `global`을 씀. `__all__`과 `MODULE_STATE`에 이유와 함께 적은 이름은 통과 |
+| `STR103` | 코어 `src/tystio/agent`, 팩 소스 | 한 클래스에 동기 메서드 `name`과 비동기 `aname`(`_name`/`_aname`, `__enter__`/`__aenter__`)이 함께 있는데 한쪽이 다른 쪽을 부르지 않고, 같은 `_` 도우미를 함께 부르지 않고, 짝 메서드(`close`/`aclose`)를 나란히 부르지도 않음. 동기 쪽이 `raise` 한 줄이거나 두 본문이 같으면 통과 |
+| `STR104` | 코어 `src/tystio/agent` | `_`로 시작하지 않는 같은 이름의 클래스를 모듈 최상단에 두 곳 이상에서 정의함 |
 | `STR105` | `tests`, 팩 `tests` | `time.sleep(...)`이나 `asyncio.sleep(...)`을 0이 아닌 값으로 부름. `REAL_TIME_TESTS`에 이유와 함께 적은 파일은 통과. 목록의 파일에 그런 대기가 더 없으면 목록에서 빼라고 실패 |
-| `STR106` | 코어 `src/motif/agent` | 한 모듈이 `__all__`이나 그 패키지의 `__all__`로 내보내는 공개 함수 이름을 다른 모듈이 모듈 최상단 공개 함수로 또 정의함. 내보내지 않는 모듈 안 도우미끼리 이름이 같은 것은 검사하지 않음. `SHARED_FUNCTION_NAMES`에 이유와 함께 적은 이름은 통과 |
-| `STR107` | 코어 `src/motif/agent` | 실행 엔진(`WIRED_CLASSES`: `Kernel`, `ReleaseGate`, `ManagedEffect`, `AuditEmitter` 등)을 조립 모듈(`sdk/execution/assembly.py`, `sdk/execution/wiring.py`) 밖에서 만듦 |
-| `STR108` | 코어 `src/motif/agent` | 실행 엔진(`sdk/execution/`, `sdk/agents/`, `sdk/release/`) 밖의 모듈이 `frame_of`, `derived`, `services_of`를 import함 |
+| `STR106` | 코어 `src/tystio/agent` | 한 모듈이 `__all__`이나 그 패키지의 `__all__`로 내보내는 공개 함수 이름을 다른 모듈이 모듈 최상단 공개 함수로 또 정의함. 내보내지 않는 모듈 안 도우미끼리 이름이 같은 것은 검사하지 않음. `SHARED_FUNCTION_NAMES`에 이유와 함께 적은 이름은 통과 |
+| `STR107` | 코어 `src/tystio/agent` | 실행 엔진(`WIRED_CLASSES`: `Kernel`, `ReleaseGate`, `ManagedEffect`, `AuditEmitter` 등)을 조립 모듈(`sdk/execution/assembly.py`, `sdk/execution/wiring.py`) 밖에서 만듦 |
+| `STR108` | 코어 `src/tystio/agent` | 실행 엔진(`sdk/execution/`, `sdk/agents/`, `sdk/release/`) 밖의 모듈이 `frame_of`, `derived`, `services_of`를 import함 |
 
 ### 14.8 `scripts/check_wording.py`
 
@@ -850,8 +850,8 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 
 | 테스트 | 검사하는 것 |
 |---|---|
-| `test_project_public_surface.py` | `__all__`이 있는 코어의 Public·Extension 모듈과 모든 팩 모듈의 공개 이름, 인자 이름·종류·기본값 유무, 클래스가 선언하거나 motif 클래스에게서 물려받은 공개 메서드·속성·열거 멤버와 그 인자, 팩의 도구·블록·검사·agent, Profile 설정이 이름공간별 스냅샷(`motif.agent`는 `tests/project/public_surface.json`, `motif.packs`는 `packs/_shared/tests/public_surface.json`)과 같음. `packs/`가 없으면 코어만 봄. 새 모듈이나 바뀐 이름은 실패. `MOTIF_UPDATE_PUBLIC_SURFACE=1`로 갱신 |
-| `test_project_packaging.py` | `py.typed`가 있음. `motif/`·`motif/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩 목록이 정해진 그룹·이름 목록과 같음. 코어 wheel의 `packages`는 `src/motif` 하나이고 sdist에 팩이 없음. `packs/pyproject.toml` wheel의 `packages`가 `_shared/src/motif`와 모든 팩의 `src/motif`, `dev-mode-dirs`가 그 부모 폴더, sdist의 `only-include`가 README·`LICENSE`·설정·`_shared`·모든 팩 폴더를 담고, `packs/LICENSE`가 루트 `LICENSE`와 같음. `mypy_path`에 모든 팩의 `src`. 루트가 `packs`를 멤버로 둔 uv 작업 공간이고 dev 그룹에 `motif-packs[all]`이 있음. 팩 폴더의 `pyproject.toml`은 `[tool.pytest.ini_options]`와 `[tool.motif]`(`shared`, `packs`)만 두고 `LICENSE`가 없으며, README와 `__init__.py`, `py.typed`, 테스트를 가짐. 코어는 팩마다 `motif-packs[<팩>]==<버전>` extra와 `all = ["motif-packs[all]==<버전>"]`을 두고 팩 entry point가 없음. `motif-packs`는 같은 버전·라이선스·Python 범위이고 `motif-agent==<버전>`만 요구하며, 팩마다 extra를 두고, 그 요구 사항은 모두 `이름>=하한,<상한` 꼴이며(URL·경로 없음), 아래층 팩 extra를 포함하며, `all`은 그 합집합이고 dev 그룹에도 있음. entry point `motif.packs`는 모든 팩. 런타임 의존성은 없고 `viewer` extra가 `motif-viewer>=0.2,<0.3`, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'motif-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄) |
+| `test_project_public_surface.py` | `__all__`이 있는 코어의 Public·Extension 모듈과 모든 팩 모듈의 공개 이름, 인자 이름·종류·기본값 유무, 클래스가 선언하거나 tystio 클래스에게서 물려받은 공개 메서드·속성·열거 멤버와 그 인자, 팩의 도구·블록·검사·agent, Profile 설정이 이름공간별 스냅샷(`tystio.agent`는 `tests/project/public_surface.json`, `tystio.packs`는 `packs/_shared/tests/public_surface.json`)과 같음. `packs/`가 없으면 코어만 봄. 새 모듈이나 바뀐 이름은 실패. `TYSTIO_UPDATE_PUBLIC_SURFACE=1`로 갱신 |
+| `test_project_packaging.py` | `py.typed`가 있음. `tystio/`·`tystio/packs/`에 `__init__.py`가 없음(네임스페이스 패키지). 팩 목록이 정해진 그룹·이름 목록과 같음. 코어 wheel의 `packages`는 `src/tystio` 하나이고 sdist에 팩이 없음. `packs/pyproject.toml` wheel의 `packages`가 `_shared/src/tystio`와 모든 팩의 `src/tystio`, `dev-mode-dirs`가 그 부모 폴더, sdist의 `only-include`가 README·`LICENSE`·설정·`_shared`·모든 팩 폴더를 담고, `packs/LICENSE`가 루트 `LICENSE`와 같음. `mypy_path`에 모든 팩의 `src`. 루트가 `packs`를 멤버로 둔 uv 작업 공간이고 dev 그룹에 `tystio-packs[all]`이 있음. 팩 폴더의 `pyproject.toml`은 `[tool.pytest.ini_options]`와 `[tool.tystio]`(`shared`, `packs`)만 두고 `LICENSE`가 없으며, README와 `__init__.py`, `py.typed`, 테스트를 가짐. 코어는 팩마다 `tystio-packs[<팩>]==<버전>` extra와 `all = ["tystio-packs[all]==<버전>"]`을 두고 팩 entry point가 없음. `tystio-packs`는 같은 버전·라이선스·Python 범위이고 `tystio-agent==<버전>`만 요구하며, 팩마다 extra를 두고, 그 요구 사항은 모두 `이름>=하한,<상한` 꼴이며(URL·경로 없음), 아래층 팩 extra를 포함하며, `all`은 그 합집합이고 dev 그룹에도 있음. entry point `tystio.packs`는 모든 팩. 런타임 의존성은 없고 `viewer` extra가 `tystio-viewer>=0.3,<0.4`, 모든 코어의 `pip install '` 설치 안내가 모두 `pip install 'tystio-agent[`를 담음(`INSTALL_HINT`의 나머지 문장은 리뷰로 봄) |
 | `test_project_data_compatibility.py` | 0.1.1의 효과 저널과 감사 로그(`fixtures/v0_1_1/`)를 지금 버전이 읽고, 복구하고, 이어 씀 |
 | `test_project_quick_start.py` | README 두 개의 Quick Start가 실행되고 바로 아래 출력과 같은 내용을 출력함. 두 언어의 코드가 같음 |
 | `test_project_guide_examples.py` | `guide/generator/snippets`의 예제가 영어·한국어 가이드에 `python <파일>` 바로 아래 적힌 출력과 같은 내용을 출력함. 두 언어에 적힌 출력이 같음 |
@@ -867,15 +867,15 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 
 ### 14.10 `scripts/test_pack.py` (CI `packs`)
 
-모든 팩이 `motif-packs` wheel 하나에 들어 있으므로, 이 검사는 "다른 팩이 설치되어 있지 않은가"가 아니라 "다른 팩과 그 의존성 없이도 이 팩이 동작하는가"를 봅니다.
+모든 팩이 `tystio-packs` wheel 하나에 들어 있으므로, 이 검사는 "다른 팩이 설치되어 있지 않은가"가 아니라 "다른 팩과 그 의존성 없이도 이 팩이 동작하는가"를 봅니다.
 
-1. 소스에서 `motif-agent`와 `motif-packs` wheel을 빌드하고(`uv build --wheel`), 팩마다 새 가상 환경에 코어 wheel, `<motif-packs wheel>[<팩>]`과 pytest·pytest-asyncio·pytest-cov·hypothesis만 설치합니다. 버전은 dev 그룹과 같습니다. CI는 Python 3.12·3.13·3.14 각각에서 돌립니다.
+1. 소스에서 `tystio-agent`와 `tystio-packs` wheel을 빌드하고(`uv build --wheel`), 팩마다 새 가상 환경에 코어 wheel, `<tystio-packs wheel>[<팩>]`과 pytest·pytest-asyncio·pytest-cov·hypothesis만 설치합니다. 버전은 dev 그룹과 같습니다. CI는 Python 3.12·3.13·3.14 각각에서 돌립니다.
 2. 격리를 확인합니다.
    - 팩이 저장소가 아니라 설치된 wheel에서 import됩니다(공용 코드도 wheel에 실제 파일로 들어 있어야 통과).
-   - `find_packs()`의 배포본이 `motif-packs` 하나입니다.
+   - `find_packs()`의 배포본이 `tystio-packs` 하나입니다.
    - 다른 팩의 extra에만 있는 서드파티 의존성(예: `ko`에는 `httpx2`, `pypdf`)이 설치되어 있지 않습니다.
-   - 실행 중 import 차단기(pytest 플러그인 `motif_pack_guard`)가 그 팩과 `[tool.motif] packs`에 적은 팩 말고는 `motif.packs.*` import를 모두 거부합니다. `check_boundary.py`가 소스에서 보는 규칙을 동적 import까지 실제로 확인합니다.
-3. 그 팩 extra가 설치한 배포본을 `motif-packs`의 요구 사항부터 하위 의존성까지 따라가며 라이선스를 확인합니다(8.1절). `License-Expression`, 라이선스 분류자, `License` 순서로 읽고, SPDX 식을 허용 목록만으로 충족할 수 있어야 통과합니다. 읽을 수 없으면 `REVIEWED`에 적으라고 안내하며 실패합니다.
+   - 실행 중 import 차단기(pytest 플러그인 `motif_pack_guard`)가 그 팩과 `[tool.tystio] packs`에 적은 팩 말고는 `tystio.packs.*` import를 모두 거부합니다. `check_boundary.py`가 소스에서 보는 규칙을 동적 import까지 실제로 확인합니다.
+3. 그 팩 extra가 설치한 배포본을 `tystio-packs`의 요구 사항부터 하위 의존성까지 따라가며 라이선스를 확인합니다(8.1절). `License-Expression`, 라이선스 분류자, `License` 순서로 읽고, SPDX 식을 허용 목록만으로 충족할 수 있어야 통과합니다. 읽을 수 없으면 `REVIEWED`에 적으라고 안내하며 실패합니다.
 4. 그 팩의 테스트를 차단기를 켠 채 **분기 커버리지 100%** 기준으로 실행합니다.
 
 ### 14.11 `scripts/check_dist.py`, `scripts/set_version.py` (`make dist-check`)
@@ -883,18 +883,18 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 | 코드 | 대상 | 실패 조건 |
 |---|---|---|
 | `DST101` | 루트 `pyproject.toml` | 버전이 릴리스 형식(`1.2.3`, `1.2.3rc1` 등)이 아님 |
-| `DST102` | `packs/pyproject.toml`과 README·`docs/`·`guide/`의 버전 표기(`motif-agent==`, `motif-packs==`, `guide/site/home.html`·`build.py`의 `v<버전>`) | 루트 `pyproject.toml`의 버전과 다름 |
+| `DST102` | `packs/pyproject.toml`과 README·`docs/`·`guide/`의 버전 표기(`tystio-agent==`, `tystio-packs==`, `guide/site/home.html`·`build.py`의 `v<버전>`) | 루트 `pyproject.toml`의 버전과 다름 |
 | `DST103` | 런타임 의존성, extra, dependency group | 0.3의 `motif-pack-*` 배포본을 요구함 |
 | `DST104` | 팩 폴더(`packs/<그룹>/<팩>`)의 `pyproject.toml` | `[project]` 표가 있음 |
 | `DST105` | `--tag`(기본값 `RELEASE_TAG`) | `v<버전>`과 다름 |
-| `DST106` | `dist/` | `motif_agent`와 `motif_packs`의 wheel(`.whl`)과 sdist(`.tar.gz`) 네 파일이 아님 |
-| `DST107` | wheel 파일 | `motif/__init__.py`나 `motif/packs/__init__.py`가 있거나, `motif-agent` wheel에 `motif/agent/` 밖의 파일이, `motif-packs` wheel에 `motif/packs/<팩>/` 밖의 파일이 있거나, 파일 목록이 소스 트리(링크를 따라간 `_shared` 포함)와 다르거나, `LICENSE`가 없음 |
-| `DST108` | wheel 메타데이터 | 이름, 버전, Python 범위, 라이선스, 의존성, extra가 각 `pyproject.toml`과 다르거나, `motif-agent`의 entry point가 console script가 아니거나 팩을 등록하거나, `motif-packs`의 `motif.packs` entry point가 `packs/`의 모든 팩이 아님 |
-| `DST109` | sdist | `motif-agent` sdist에 `pyproject.toml`, `PKG-INFO`, 영어·한국어 README, recipes 문서, `LICENSE`, `check_dist.py`, `tests/conftest.py`, 코어 소스, 모든 `test_*.py` 중 빠진 것이 있거나, `motif-packs` sdist에 `pyproject.toml`, `PKG-INFO`, `README.md`, `LICENSE`, `conftest.py`, `_shared`, 팩마다 `pyproject.toml`·`README.md`·소스·모든 `test_*.py` 중 빠진 것이 있거나, 링크가 있음 |
-| `DST110` | `motif-agent` wheel만 설치한 새 가상 환경 | `motif-agent` 밖의 배포본이 설치되거나, `motif.agent.*` import가 `pip install 'motif-agent[`를 안내하는 `ImportError` 밖의 이유로 실패하거나, 팩이 하나라도 보이거나, `motif-agent --help`가 `usage: motif-agent`로 시작하지 않거나, `python -m motif.agent.cli --help`가 실패하거나, README Quick Start 출력이 다름 |
+| `DST106` | `dist/` | `tystio_agent`와 `tystio_packs`의 wheel(`.whl`)과 sdist(`.tar.gz`) 네 파일이 아님 |
+| `DST107` | wheel 파일 | `tystio/__init__.py`나 `tystio/packs/__init__.py`가 있거나, `tystio-agent` wheel에 `tystio/agent/` 밖의 파일이, `tystio-packs` wheel에 `tystio/packs/<팩>/` 밖의 파일이 있거나, 파일 목록이 소스 트리(링크를 따라간 `_shared` 포함)와 다르거나, `LICENSE`가 없음 |
+| `DST108` | wheel 메타데이터 | 이름, 버전, Python 범위, 라이선스, 의존성, extra가 각 `pyproject.toml`과 다르거나, `tystio-agent`의 entry point가 console script가 아니거나 팩을 등록하거나, `tystio-packs`의 `tystio.packs` entry point가 `packs/`의 모든 팩이 아님 |
+| `DST109` | sdist | `tystio-agent` sdist에 `pyproject.toml`, `PKG-INFO`, 영어·한국어 README, recipes 문서, `LICENSE`, `check_dist.py`, `tests/conftest.py`, 코어 소스, 모든 `test_*.py` 중 빠진 것이 있거나, `tystio-packs` sdist에 `pyproject.toml`, `PKG-INFO`, `README.md`, `LICENSE`, `conftest.py`, `_shared`, 팩마다 `pyproject.toml`·`README.md`·소스·모든 `test_*.py` 중 빠진 것이 있거나, 링크가 있음 |
+| `DST110` | `tystio-agent` wheel만 설치한 새 가상 환경 | `tystio-agent` 밖의 배포본이 설치되거나, `tystio.agent.*` import가 `pip install 'tystio-agent[`를 안내하는 `ImportError` 밖의 이유로 실패하거나, 팩이 하나라도 보이거나, `tystio-agent --help`가 `usage: tystio-agent`로 시작하지 않거나, `python -m tystio.agent.cli --help`가 실패하거나, README Quick Start 출력이 다름 |
 | `DST111` | `--extras`: 두 wheel과 `docling`을 뺀 모든 extra를 설치한 새 가상 환경 | 모듈 import가 실패함 |
-| `DST112` | `--install`: `dist/`에서만 `core`, `core[pdf]`, `core[all]`을 설치한 새 가상 환경 | `core`에 팩이 보이거나, `core[pdf]`·`core[all]`에서 모든 팩이 `find_packs()`와 `motif-agent pack list`에 배포본 `motif-packs`로 나오지 않거나, `load_pack`이 설치하지 않은 extra 안내 밖의 이유로 실패함(`core[all]`에서는 어떤 이유로든 실패함) |
-| `DST113` | 두 `pyproject.toml`의 extra | 코어의 팩 extra가 `motif-packs[<팩>]==<버전>`이 아니거나, 코어 `all`이 `motif-packs[all]==<버전>`이 아니거나, `motif-packs`에 팩 extra가 없거나, `motif-packs`의 `all`이 어느 팩 extra의 요구사항을 빠뜨림 |
+| `DST112` | `--install`: `dist/`에서만 `core`, `core[pdf]`, `core[all]`을 설치한 새 가상 환경 | `core`에 팩이 보이거나, `core[pdf]`·`core[all]`에서 모든 팩이 `find_packs()`와 `tystio-agent pack list`에 배포본 `tystio-packs`로 나오지 않거나, `load_pack`이 설치하지 않은 extra 안내 밖의 이유로 실패함(`core[all]`에서는 어떤 이유로든 실패함) |
+| `DST113` | 두 `pyproject.toml`의 extra | 코어의 팩 extra가 `tystio-packs[<팩>]==<버전>`이 아니거나, 코어 `all`이 `tystio-packs[all]==<버전>`이 아니거나, `tystio-packs`에 팩 extra가 없거나, `tystio-packs`의 `all`이 어느 팩 extra의 요구사항을 빠뜨림 |
 
 - 버전의 원본은 루트 `pyproject.toml`이고 `set_version.py`로만 바꿉니다. 루트 버전과 README·`docs/`·`guide/`의 버전 표기를 함께 고치고 `uv lock`을 실행합니다.
 - `check_dist.py`는 `dist/`에서 `.whl`과 `.tar.gz`만 세고, 다른 파일이 섞이면 배포 작업(`publish.yml`)이 거부합니다.
@@ -906,10 +906,10 @@ ruff가 보지 않는 규칙만 둡니다. 주석 형식(`# Why: `만 허용)과
 
 - 이름과 그룹은 `Pack(...)`으로 검사합니다. 이미 있는 팩, 코어 extra나 entry point와 같은 이름, 표준 블록 이름은 거부합니다.
 - 배포본을 만들지 않습니다. 생성하는 파일: `pyproject.toml`(pytest 설정만), README, `__init__.py`, `py.typed`, `tests/test_<팩>_tools.py`(이름·그룹·라이선스·언어·지역 선언과 빈 도구 목록 검사)
-  - README 첫 줄은 기존 팩과 같은 꼴입니다: `<title> <그룹> pack for motif-agent: <summary>`(`--title`, `--summary`, 한 줄).
+  - README 첫 줄은 기존 팩과 같은 꼴입니다: `<title> <그룹> pack for tystio-agent: <summary>`(`--title`, `--summary`, 한 줄).
   - `language` 팩은 `languages=["<팩>"]`, `locale` 팩은 `locales=["<팩 대문자>"]`와 `--languages`로 받은 `languages`를 적습니다(`locale` 팩은 `--languages`가 필수).
   - `locale`·`domain`·`governance` 팩에는 `glossary.py`와 그 테스트도 만듭니다.
-- `--shared`는 `pyproject.toml`에 `[tool.motif] shared = true`를 적고 `check_shared.py --link`와 같은 링크(`tests/shared` → `packs/_shared/tests`)를 만듭니다.
+- `--shared`는 `pyproject.toml`에 `[tool.tystio] shared = true`를 적고 `check_shared.py --link`와 같은 링크(`tests/shared` → `packs/_shared/tests`)를 만듭니다.
 - 루트 `pyproject.toml`에 빈 extra(`<팩> = []`, `all` 앞), entry point, wheel `packages`와 `dev-mode-dirs`, sdist `only-include`, `mypy_path`를 더하고 `uv lock`, `uv sync`를 실행합니다(`--no-lock`이면 건너뜀). 서드파티 의존성은 직접 extra와 `all`에 적습니다.
 
 ## 15. 알려진 예외

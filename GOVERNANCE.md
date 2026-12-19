@@ -1,12 +1,12 @@
 # Governance
 
-Motif is maintained by a small group and decides in the open: every decision that changes what users or extension authors rely on is made in a public issue or pull request.
+Tystio is maintained by a small group and decides in the open: every decision that changes what users or extension authors rely on is made in a public issue or pull request.
 
 ## Roles
 
 | Role | Who | Can |
 |---|---|---|
-| Maintainer | members of the [motif-agent](https://github.com/motif-agent) organization with write access | merge pull requests, triage issues, cut releases, decide proposals |
+| Maintainer | members of the [tystio-agent](https://github.com/tystio-agent) organization with write access | merge pull requests, triage issues, cut releases, decide proposals |
 | Contributor | anyone who opens an issue or pull request | propose changes, review, vote with reactions |
 
 A contributor who has landed several substantial pull requests and reviews others' work can be invited as a maintainer by the existing maintainers.
@@ -32,7 +32,7 @@ A feature is added to the core only when every answer below is yes; otherwise it
 The tiers, the version rules and the conditions for 1.0 are in [API stability](https://motif-agent.github.io/motif-agent/#stability).
 
 - Public names are those in each module's `__all__`; `tests/project/public_surface.json` records them. Changing that file is an API change and is called out in the pull request.
-- While Motif is 0.x, a minor release (0.4 → 0.5) may break the public API; every break is listed in [CHANGELOG.md](CHANGELOG.md) with what to use instead. A patch release (0.4.0 → 0.4.1) does not break it.
+- While Tystio is 0.x, a minor release (0.4 → 0.5) may break the public API; every break is listed in [CHANGELOG.md](CHANGELOG.md) with what to use instead. A patch release (0.4.0 → 0.4.1) does not break it.
 - Where a replacement exists, the old name keeps working for at least one minor release and emits a `DeprecationWarning` that names the replacement and the release that removes it. This applies from 0.5.0; 0.4.0 moved and removed names without a warning period, and its CHANGELOG lists where each one went.
 
 ## Dependencies and licenses
@@ -47,4 +47,4 @@ A maintainer tags a release from a `main` commit whose CI is green. The publish 
 
 ## Continuity
 
-The repositories, the PyPI projects and the documentation site belong to the `motif-agent` organization, not to a person. If no maintainer responds to issues or pull requests for six months, contributors may open an issue asking the organization owners to add new maintainers.
+The repositories, the PyPI projects and the documentation site belong to the `tystio-agent` organization, not to a person. If no maintainer responds to issues or pull requests for six months, contributors may open an issue asking the organization owners to add new maintainers.

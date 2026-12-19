@@ -11,9 +11,9 @@ A phone-first page that checks whether a delayed, cancelled or overbooked flight
 - **Claude agent**: Claude answers on the visitor's own Claude account, using two page tools, `lookup_airport` and `great_circle_km`. The first run asks the visitor's permission.
 - **Rules (offline)**: a rule engine answers with no account and no network. The page switches to it when Claude is not available.
 
-Either way, Motif does not trust the answer. It recomputes it from the regulation data and shows only what passes.
+Either way, Tystio does not trust the answer. It recomputes it from the regulation data and shows only what passes.
 
-## What Motif checks
+## What Tystio checks
 
 | Agent | Requires | Verifier | Blocks when |
 |---|---|---|---|
@@ -23,7 +23,7 @@ Either way, Motif does not trust the answer. It recomputes it from the regulatio
 
 The letter agent only runs after the claim is released, and the released claim is its evidence. The verifiers never import the rule engine: they read the article parameters in `rules.json` and the airport coordinates passed as evidence.
 
-The **Agent** tab shows the declared structure in the Motif agent viewer, and its run panel runs an agent in the page. The **Logs** tab lists each run's audit events: blocks, authorised model calls, each verifier's verdict and receipt, and the release decision.
+The **Agent** tab shows the declared structure in the Tystio agent viewer, and its run panel runs an agent in the page. The **Logs** tab lists each run's audit events: blocks, authorised model calls, each verifier's verdict and receipt, and the release decision.
 
 ## Demo switches
 
@@ -51,7 +51,7 @@ python scripts/build_browser_examples.py flight_claim
 uv run pytest tests/project/test_project_browser_examples.py
 ```
 
-The build writes the page's files for this release into `dist/browser/flight_claim/`. Pyodide 0.27.7 is served next to them under `pyodide/` and is not built. The test runs the rule engine path, every demo switch and the viewer run panel, and checks that the bundled Motif source matches this checkout.
+The build writes the page's files for this release into `dist/browser/flight_claim/`. Pyodide 0.27.7 is served next to them under `pyodide/` and is not built. The test runs the rule engine path, every demo switch and the viewer run panel, and checks that the bundled Tystio source matches this checkout.
 
 ## Sources and limits
 

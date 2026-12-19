@@ -3,18 +3,18 @@ from typing import Any
 import pytest
 
 from block_fakes import EventLog, running, scripted
-from motif.agent.blocks import guardrail, tool
-from motif.agent.blocks.guardrail import (
+from tystio.agent.blocks import guardrail, tool
+from tystio.agent.blocks.guardrail import (
     GUARDRAIL_REFUSED,
     GuardrailDecision,
     LengthCheck,
     ModelCheck,
     PatternCheck,
 )
-from motif.agent.blocks.pii import PiiVerifier
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.recipes.tool_execution import run_tool
-from motif.agent.sdk import (
+from tystio.agent.blocks.pii import PiiVerifier
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.recipes.tool_execution import run_tool
+from tystio.agent.sdk import (
     Context,
     EffectIdConflict,
     EffectState,

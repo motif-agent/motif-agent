@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from motif.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
 

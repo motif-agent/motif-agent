@@ -1,9 +1,9 @@
 import pytest
 
 from masking import masked_text
-from motif.agent.blocks import pii
-from motif.agent.sdk.testing import LINEAR_LIMIT, text_growth
-from motif.packs.cn.patterns import CHINESE_PATTERNS, PATTERNS
+from tystio.agent.blocks import pii
+from tystio.agent.sdk.testing import LINEAR_LIMIT, text_growth
+from tystio.packs.cn.patterns import CHINESE_PATTERNS, PATTERNS
 
 
 def masked(text: str) -> str:

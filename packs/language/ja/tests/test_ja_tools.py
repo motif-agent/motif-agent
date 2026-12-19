@@ -3,10 +3,10 @@ from typing import Any
 
 import pytest
 
-from motif.agent import App
-from motif.agent.app.pack import find_packs, load_pack
-from motif.agent.sdk import Context
-from motif.packs.ja import _tools, pack
+from tystio.agent import App
+from tystio.agent.app.pack import find_packs, load_pack
+from tystio.agent.sdk import Context
+from tystio.packs.ja import _tools, pack
 
 TOOLS = {"ja.number.parse", "ja.number.extract", "ja.period.parse", "ja.quantity.parse"}
 
@@ -25,7 +25,7 @@ def test_the_pack_declares_its_metadata_and_canonical_tools() -> None:
 
 def test_the_installed_entry_point_finds_this_pack() -> None:
     [found] = [item for item in find_packs() if item.name == "ja"]
-    assert found.target == "motif.packs.ja:pack"
+    assert found.target == "tystio.packs.ja:pack"
     assert load_pack(found) is pack
 
 

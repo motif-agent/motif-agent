@@ -4,14 +4,14 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from hypothesis_support import examples
-from motif.agent.blocks.citations import (
+from tystio.agent.blocks.citations import (
     QUOTE_MISMATCH,
     citation_problem,
     comparable_documents,
     occurs_whole,
     quotable_text,
 )
-from motif.agent.blocks.pii.service import DEFAULT_PATTERNS, detect, masked_text, passes_luhn
+from tystio.agent.blocks.pii.service import DEFAULT_PATTERNS, detect, masked_text, passes_luhn
 
 WORD = st.text(alphabet=st.characters(categories=("Lu", "Ll", "Lo", "Nd")), min_size=1, max_size=6)
 WORDS = st.lists(WORD, min_size=1, max_size=12)

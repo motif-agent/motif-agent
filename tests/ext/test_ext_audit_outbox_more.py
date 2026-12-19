@@ -11,15 +11,15 @@ from typing import Any
 
 import pytest
 
-from motif.agent.ext.audit.jsonl import JsonlAuditSink
-from motif.agent.ext.audit.outbox import (
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink
+from tystio.agent.ext.audit.outbox import (
     OutboxAuditSink,
     OutboxShipper,
     offset_path,
     quarantine_path,
     shipped_offset,
 )
-from motif.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType, AuditUnavailable
 
 
 def event(number: int) -> AuditEvent:
@@ -92,7 +92,7 @@ def test_records_without_event_ids_are_quarantined(
     quarantine_path(path).write_bytes(b"old\n")
     quarantine_path(path).chmod(0o600)
     collected = Collector()
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.audit.outbox"):
+    with caplog.at_level(logging.WARNING, logger="tystio.agent.ext.audit.outbox"):
         assert OutboxShipper(path, collected).ship_once() == 0
     assert collected.batches == []
     assert quarantine_path(path).read_bytes().splitlines()[:3] == [
@@ -137,7 +137,7 @@ def test_offset_recovery_rules(tmp_path: Path, caplog: pytest.LogCaptureFixture)
     offset_path(path).write_text("", encoding="ascii")
     assert shipped_offset(path) == 0
     offset_path(path).write_text("abc", encoding="ascii")
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.audit.outbox"):
+    with caplog.at_level(logging.WARNING, logger="tystio.agent.ext.audit.outbox"):
         assert shipped_offset(path) == 0
     assert "unreadable offset, shipping from the start" in caplog.text
     offset_path(path).write_text("999999", encoding="ascii")
@@ -281,7 +281,7 @@ def test_a_crash_while_rotating_loses_no_record_appended_past_the_old_offset(
     for number in range(3, 9):
         log.append(event(number))
     assert path.stat().st_size > old_offset
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.audit.outbox"):
+    with caplog.at_level(logging.WARNING, logger="tystio.agent.ext.audit.outbox"):
         assert shipped_offset(path) == 0
         assert OutboxShipper(path, collected).ship_once() == 6
     assert "the log was rotated after this offset" in caplog.text

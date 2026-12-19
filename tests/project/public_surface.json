@@ -1,5 +1,5 @@
 {
- "motif.agent.app": {
+ "tystio.agent.app": {
   "AgentApp": [
    "runtime:positional_or_keyword",
    "agents:positional_or_keyword",
@@ -323,7 +323,7 @@
    "bundle:positional_or_keyword"
   ]
  },
- "motif.agent.app.pack": {
+ "tystio.agent.app.pack": {
   "ENTRY_POINTS": "str",
   "FoundPack": [
    "name:positional_or_keyword",
@@ -351,13 +351,13 @@
    "found:positional_or_keyword"
   ]
  },
- "motif.agent.blocks": {
+ "tystio.agent.blocks": {
   "BlockInvalid": "callable",
   "json_value": [
    "value:positional_or_keyword"
   ]
  },
- "motif.agent.blocks.answer": {
+ "tystio.agent.blocks.answer": {
   "ANSWER_PROMPT": "str",
   "Answer": [
    "text:positional_or_keyword",
@@ -384,7 +384,7 @@
    "attempts:keyword_only="
   ]
  },
- "motif.agent.blocks.assurance": {
+ "tystio.agent.blocks.assurance": {
   "ComplianceVerifier": [
    "dimension_id:positional_or_keyword",
    "forbidden:keyword_only=",
@@ -406,7 +406,7 @@
    ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ]
  },
- "motif.agent.blocks.batch": {
+ "tystio.agent.blocks.batch": {
   "BATCH_PROMPT": "str",
   "Choice": [
    "name:positional_or_keyword",
@@ -437,7 +437,7 @@
    "batch_size:keyword_only="
   ]
  },
- "motif.agent.blocks.calculate": {
+ "tystio.agent.blocks.calculate": {
   "CalculationInvalid": "callable",
   "CalculationVerifier": [
    "dimension_id:positional_or_keyword",
@@ -456,7 +456,7 @@
    "variables:positional_or_keyword"
   ]
  },
- "motif.agent.blocks.chunk": {
+ "tystio.agent.blocks.chunk": {
   "chunk": [
    "ctx:positional_or_keyword",
    "document:positional_or_keyword",
@@ -465,7 +465,7 @@
    "document_id:keyword_only="
   ]
  },
- "motif.agent.blocks.clarify": {
+ "tystio.agent.blocks.clarify": {
   "Clarification": [
    "missing:positional_or_keyword",
    "questions:positional_or_keyword",
@@ -482,7 +482,7 @@
    "limit:keyword_only="
   ]
  },
- "motif.agent.blocks.classify": {
+ "tystio.agent.blocks.classify": {
   "AllowedLabelVerifier": [
    "dimension_id:positional_or_keyword",
    "labels:positional_or_keyword",
@@ -526,7 +526,7 @@
    "attempts:keyword_only="
   ]
  },
- "motif.agent.blocks.context": {
+ "tystio.agent.blocks.context": {
   "Dropped": [
    "id:positional_or_keyword",
    "reason:positional_or_keyword"
@@ -548,7 +548,7 @@
    "limit:keyword_only="
   ]
  },
- "motif.agent.blocks.date": {
+ "tystio.agent.blocks.date": {
   "DateInvalid": "callable",
   "DateRules": "TypeAliasType",
   "DateVerifier": [
@@ -577,7 +577,7 @@
   ],
   "rules": "Setting"
  },
- "motif.agent.blocks.document": {
+ "tystio.agent.blocks.document": {
   "MAX_PAGES": "int",
   "MAX_PAGE_CHARS": "int",
   "PARSE_PROMPT": "str",
@@ -619,7 +619,7 @@
    "attempts:keyword_only="
   ]
  },
- "motif.agent.blocks.entity": {
+ "tystio.agent.blocks.entity": {
   "Linked": [
    "code:positional_or_keyword",
    "name:positional_or_keyword",
@@ -643,7 +643,7 @@
    "parameters:keyword_only="
   ]
  },
- "motif.agent.blocks.extract": {
+ "tystio.agent.blocks.extract": {
   "EXTRACT_PROMPT": "str",
   "Entity": [
    "type:positional_or_keyword",
@@ -687,7 +687,7 @@
   ],
   "library": "Setting"
  },
- "motif.agent.blocks.generate": {
+ "tystio.agent.blocks.generate": {
   "CitationVerifier": [
    "dimension_id:positional_or_keyword",
    "documents:positional_or_keyword=",
@@ -717,7 +717,7 @@
    "attempts:keyword_only="
   ]
  },
- "motif.agent.blocks.guardrail": {
+ "tystio.agent.blocks.guardrail": {
   "Ask": "GenericAlias",
   "GUARDRAIL_REFUSED": "str",
   "GuardrailCheck": "GenericAlias",
@@ -782,7 +782,7 @@
    "baseline:keyword_only="
   ]
  },
- "motif.agent.blocks.normalize": {
+ "tystio.agent.blocks.normalize": {
   "DEFAULT_STEPS": "tuple",
   "NormalizeStep": "TypeAliasType",
   "STEPS": "mappingproxy",
@@ -793,7 +793,7 @@
   ],
   "steps": "Setting"
  },
- "motif.agent.blocks.output": {
+ "tystio.agent.blocks.output": {
   "STRUCTURED_PROMPT": "str",
   "SchemaVerifier": [
    "dimension_id:positional_or_keyword",
@@ -815,7 +815,7 @@
    "response_schema:keyword_only="
   ]
  },
- "motif.agent.blocks.pii": {
+ "tystio.agent.blocks.pii": {
   "DEFAULT_MASK": "str",
   "DEFAULT_PATTERNS": "mappingproxy",
   "Masked": [
@@ -849,7 +849,7 @@
   ],
   "patterns": "Setting"
  },
- "motif.agent.blocks.ranking": {
+ "tystio.agent.blocks.ranking": {
   "merge": [
    "ctx:positional_or_keyword",
    "rankings:positional_or_keyword",
@@ -858,7 +858,7 @@
    "weights:keyword_only="
   ]
  },
- "motif.agent.blocks.reconcile": {
+ "tystio.agent.blocks.reconcile": {
   "Mismatch": [
    "key:positional_or_keyword",
    "field:positional_or_keyword",
@@ -892,7 +892,7 @@
    "tolerance:keyword_only="
   ]
  },
- "motif.agent.blocks.repository": {
+ "tystio.agent.blocks.repository": {
   "Document": [
    "id:positional_or_keyword",
    "text:positional_or_keyword",
@@ -962,7 +962,7 @@
    "chat:positional_or_keyword"
   ]
  },
- "motif.agent.blocks.rerank": {
+ "tystio.agent.blocks.rerank": {
   "MAX_DOCUMENTS": "int",
   "RERANK_PROMPT": "str",
   "RerankProvider": [
@@ -993,7 +993,7 @@
    "attempts:keyword_only="
   ]
  },
- "motif.agent.blocks.retrieve": {
+ "tystio.agent.blocks.retrieve": {
   "retrieve": [
    "ctx:positional_or_keyword",
    "query:positional_or_keyword",
@@ -1003,7 +1003,7 @@
    "parameters:keyword_only="
   ]
  },
- "motif.agent.blocks.route": {
+ "tystio.agent.blocks.route": {
   "ROUTE_PROMPT": "str",
   "RouteReason": "GenericAlias",
   "RouteRule": [
@@ -1033,7 +1033,7 @@
    "attempts:keyword_only="
   ]
  },
- "motif.agent.blocks.sql": {
+ "tystio.agent.blocks.sql": {
   "SQL_PROMPT": "str",
   "SqlInvalid": [
    "violations:positional_or_keyword",
@@ -1075,12 +1075,12 @@
    "parameters:keyword_only="
   ]
  },
- "motif.agent.blocks.standard": {
+ "tystio.agent.blocks.standard": {
   "SQL_PACKAGE": "str",
   "STANDARD_BLOCKS": "tuple",
   "standard_names": []
  },
- "motif.agent.blocks.state": {
+ "tystio.agent.blocks.state": {
   "DialogueState": [
    "slots:positional_or_keyword",
    "turn:positional_or_keyword=",
@@ -1096,7 +1096,7 @@
    "clear:keyword_only="
   ]
  },
- "motif.agent.blocks.template": {
+ "tystio.agent.blocks.template": {
   "TemplateInvalid": "callable",
   "render": [
    "ctx:positional_or_keyword",
@@ -1104,7 +1104,7 @@
    "values:positional_or_keyword"
   ]
  },
- "motif.agent.blocks.tool": {
+ "tystio.agent.blocks.tool": {
   "MAX_DISPATCH_DEPTH": "int",
   "Offered": "TypeAliasType",
   "ToolDispatchInvalid": "callable",
@@ -1116,7 +1116,7 @@
    "effect_id:keyword_only="
   ]
  },
- "motif.agent.bridge.anthropic": {
+ "tystio.agent.bridge.anthropic": {
   "PROVIDER": "str",
   "anthropic_client": [
    "ctx:positional_or_keyword",
@@ -1124,7 +1124,7 @@
    "options:var_keyword"
   ]
  },
- "motif.agent.bridge.bedrock_boto": {
+ "tystio.agent.bridge.bedrock_boto": {
   "MediatedBoto": [
    "resource:positional_or_keyword",
    "send:keyword_only=",
@@ -1136,7 +1136,7 @@
    ".route:property"
   ]
  },
- "motif.agent.bridge.claude_agent": {
+ "tystio.agent.bridge.claude_agent": {
   "claude_tools": [
    "ctx:positional_or_keyword",
    "tools:positional_or_keyword",
@@ -1162,7 +1162,7 @@
    "mediated:keyword_only="
   ]
  },
- "motif.agent.bridge.cohere": {
+ "tystio.agent.bridge.cohere": {
   "PROVIDER": "str",
   "cohere_client": [
    "ctx:positional_or_keyword",
@@ -1170,7 +1170,7 @@
    "options:var_keyword"
   ]
  },
- "motif.agent.bridge.contract": {
+ "tystio.agent.bridge.contract": {
   "HTTP_ACTION": "str",
   "Inspect": "GenericAlias",
   "RequestRefused": "callable",
@@ -1178,7 +1178,7 @@
    "limit:positional_or_keyword"
   ]
  },
- "motif.agent.bridge.gemini": {
+ "tystio.agent.bridge.gemini": {
   "PROVIDER": "str",
   "gemini_client": [
    "ctx:positional_or_keyword",
@@ -1186,14 +1186,14 @@
    "options:var_keyword"
   ]
  },
- "motif.agent.bridge.http": {
+ "tystio.agent.bridge.http": {
   "client": [
    "ctx:positional_or_keyword",
    "provider:positional_or_keyword",
    "options:var_keyword"
   ]
  },
- "motif.agent.bridge.mistral": {
+ "tystio.agent.bridge.mistral": {
   "PROVIDER": "str",
   "mistral_client": [
    "ctx:positional_or_keyword",
@@ -1201,7 +1201,7 @@
    "options:var_keyword"
   ]
  },
- "motif.agent.bridge.ollama": {
+ "tystio.agent.bridge.ollama": {
   "OPTIONS": "frozenset",
   "PROVIDER": "str",
   "ollama_client": [
@@ -1210,7 +1210,7 @@
    "options:var_keyword"
   ]
  },
- "motif.agent.bridge.openai_agents": {
+ "tystio.agent.bridge.openai_agents": {
   "AgentsApi": "TypeAliasType",
   "PROVIDER": "str",
   "agents_model": [
@@ -1233,7 +1233,7 @@
    "options:var_keyword"
   ]
  },
- "motif.agent.bridge.proxy": {
+ "tystio.agent.bridge.proxy": {
   "ProxyEndpoint": [
    "base_url:positional_or_keyword",
    "token:positional_or_keyword",
@@ -1249,7 +1249,7 @@
    "max_connections:keyword_only="
   ]
  },
- "motif.agent.bridge.pydantic_ai": {
+ "tystio.agent.bridge.pydantic_ai": {
   "PROVIDER": "str",
   "openai_provider": [
    "ctx:positional_or_keyword",
@@ -1262,7 +1262,7 @@
    "names:keyword_only="
   ]
  },
- "motif.agent.bridge.ruleset": {
+ "tystio.agent.bridge.ruleset": {
   "Endpoint": [
    "method:positional_or_keyword",
    "path:positional_or_keyword",
@@ -1314,7 +1314,7 @@
    ".untyped_client:bool"
   ]
  },
- "motif.agent.bridge.ruleset_json": {
+ "tystio.agent.bridge.ruleset_json": {
   "ruleset_from_json": [
    "text:positional_or_keyword"
   ],
@@ -1322,7 +1322,7 @@
    "ruleset:positional_or_keyword"
   ]
  },
- "motif.agent.bridge.tools": {
+ "tystio.agent.bridge.tools": {
   "DescribedTool": [
    "name:positional_or_keyword",
    "description:positional_or_keyword",
@@ -1362,7 +1362,7 @@
    "names:keyword_only="
   ]
  },
- "motif.agent.bridge.transport": {
+ "tystio.agent.bridge.transport": {
   "CredentialTransport": [
    "key:keyword_only=",
    "variable:keyword_only=",
@@ -1403,7 +1403,7 @@
    "url:positional_or_keyword"
   ]
  },
- "motif.agent.bridge.transport_httpx": {
+ "tystio.agent.bridge.transport_httpx": {
   "HttpxBridge": [
    "http:positional_or_keyword",
    "ctx:positional_or_keyword",
@@ -1415,7 +1415,7 @@
    "client:positional_or_keyword"
   ]
  },
- "motif.agent.contracts": {
+ "tystio.agent.contracts": {
   "Money": [
    "amount:positional_or_keyword",
    "currency:positional_or_keyword"
@@ -1459,7 +1459,7 @@
    ".reason:NoneType"
   ]
  },
- "motif.agent.contracts.date": {
+ "tystio.agent.contracts.date": {
   "ParsedDate": [
    "value:positional_or_keyword",
    "precision:positional_or_keyword",
@@ -1469,13 +1469,13 @@
   ],
   "Precision": "GenericAlias"
  },
- "motif.agent.contracts.money": {
+ "tystio.agent.contracts.money": {
   "Money": [
    "amount:positional_or_keyword",
    "currency:positional_or_keyword"
   ]
  },
- "motif.agent.contracts.number": {
+ "tystio.agent.contracts.number": {
   "MAX_DIGITS": "int",
   "PRECISION": "int",
   "ParsedNumber": [
@@ -1500,7 +1500,7 @@
    "window:keyword_only="
   ]
  },
- "motif.agent.contracts.period": {
+ "tystio.agent.contracts.period": {
   "ParsedPeriod": [
    "years:positional_or_keyword",
    "months:positional_or_keyword",
@@ -1512,7 +1512,7 @@
    ".to_dict:method(self:positional_or_keyword)"
   ]
  },
- "motif.agent.contracts.quantity": {
+ "tystio.agent.contracts.quantity": {
   "ParsedQuantity": [
    "value:positional_or_keyword",
    "unit:positional_or_keyword",
@@ -1522,7 +1522,7 @@
    "end:positional_or_keyword"
   ]
  },
- "motif.agent.contracts.validation": {
+ "tystio.agent.contracts.validation": {
   "Validation": [
    "valid:positional_or_keyword",
    "value:positional_or_keyword",
@@ -1530,7 +1530,7 @@
    ".reason:NoneType"
   ]
  },
- "motif.agent.ext.audit.asynchronous": {
+ "tystio.agent.ext.audit.asynchronous": {
   "AsyncJsonlAuditSink": [
    "path:positional_or_keyword",
    "durable:keyword_only=",
@@ -1608,7 +1608,7 @@
    ".pending:property"
   ]
  },
- "motif.agent.ext.audit.jsonl": {
+ "tystio.agent.ext.audit.jsonl": {
   "AuditLogRead": [
    "events:positional_or_keyword",
    "torn_tail:positional_or_keyword",
@@ -1630,7 +1630,7 @@
    "max_bytes:keyword_only="
   ]
  },
- "motif.agent.ext.audit.outbox": {
+ "tystio.agent.ext.audit.outbox": {
   "InsertRecords": "GenericAlias",
   "LocalAuditLog": [
    "args:var_positional",
@@ -1664,7 +1664,7 @@
    "path:positional_or_keyword"
   ]
  },
- "motif.agent.ext.audit.sqlite": {
+ "tystio.agent.ext.audit.sqlite": {
   "IN_MEMORY_DATABASE": "str",
   "SqliteAuditSink": [
    "path:positional_or_keyword",
@@ -1678,7 +1678,7 @@
    ".path:property"
   ]
  },
- "motif.agent.ext.integrations.fastapi": {
+ "tystio.agent.ext.integrations.fastapi": {
   "DEFAULT_STATUS_MAP": "mappingproxy",
   "install": [
    "api:positional_or_keyword",
@@ -1686,7 +1686,7 @@
    "principal:keyword_only=",
    "audit_sink:keyword_only="
   ],
-  "motif_context": [
+  "tystio_context": [
    "request:positional_or_keyword"
   ],
   "release_response": [
@@ -1694,7 +1694,7 @@
    "status_map:keyword_only="
   ]
  },
- "motif.agent.ext.integrations.langchain": {
+ "tystio.agent.ext.integrations.langchain": {
   "LangChainModel": [
    "resource:positional_or_keyword",
    "model:positional_or_keyword",
@@ -1742,7 +1742,7 @@
    "tool:positional_or_keyword"
   ]
  },
- "motif.agent.ext.integrations.mcp": {
+ "tystio.agent.ext.integrations.mcp": {
   "CacheMode": "GenericAlias",
   "MAX_LIST_PAGES": "int",
   "McpConnection": [
@@ -1799,7 +1799,7 @@
    "max_result_bytes:keyword_only="
   ]
  },
- "motif.agent.ext.integrations.otel": {
+ "tystio.agent.ext.integrations.otel": {
   "OtelBridge": [
    "tracer_provider:positional_or_keyword=",
    "meter_provider:positional_or_keyword=",
@@ -1840,7 +1840,7 @@
    "path:positional_or_keyword"
   ]
  },
- "motif.agent.ext.integrations.providers.openai": {
+ "tystio.agent.ext.integrations.providers.openai": {
   "ModelRefused": "callable",
   "openai_client": [
    "base_url:keyword_only=",
@@ -1858,7 +1858,7 @@
    "options:keyword_only="
   ]
  },
- "motif.agent.ext.redaction": {
+ "tystio.agent.ext.redaction": {
   "AMBIGUOUS_JSON": "str",
   "REDACTION_FAILED": "str",
   "Redactor": "GenericAlias",
@@ -1876,7 +1876,7 @@
    "value:positional_or_keyword"
   ]
  },
- "motif.agent.ext.replay.guard": {
+ "tystio.agent.ext.replay.guard": {
   "Consumption": [
    "run_id:positional_or_keyword",
    "expires_at:positional_or_keyword"
@@ -1904,7 +1904,7 @@
    ".records:method(self:positional_or_keyword)"
   ]
  },
- "motif.agent.ext.replay.recording": {
+ "tystio.agent.ext.replay.recording": {
   "FileRecordVault": [
    "directory:positional_or_keyword",
    "clock:positional_or_keyword",
@@ -1994,7 +1994,7 @@
    "route:positional_or_keyword"
   ]
  },
- "motif.agent.ext.storage.anchor": {
+ "tystio.agent.ext.storage.anchor": {
   "FileHeadAnchor": [
    "path:positional_or_keyword",
    "key:positional_or_keyword",
@@ -2023,7 +2023,7 @@
    "mac:positional_or_keyword"
   ]
  },
- "motif.agent.ext.storage.errors": {
+ "tystio.agent.ext.storage.errors": {
   "AnchorCorrupt": "callable",
   "AnchorMismatch": "callable",
   "AnchorMissing": "callable",
@@ -2038,7 +2038,7 @@
   "TailTruncated": "callable",
   "TailUnauthenticated": "callable"
  },
- "motif.agent.ext.storage.journal": {
+ "tystio.agent.ext.storage.journal": {
   "ARCHIVE_SUFFIX": "str",
   "DEFAULT_JOURNAL_MAX_BATCH": "int",
   "FileEffectJournal": [
@@ -2077,7 +2077,7 @@
    "meta:positional_or_keyword"
   ]
  },
- "motif.agent.ext.storage.ledger": {
+ "tystio.agent.ext.storage.ledger": {
   "FileRecordingLedger": [
    "path:positional_or_keyword",
    "entry_type:positional_or_keyword",
@@ -2097,7 +2097,7 @@
   ],
   "LEDGER_SPEC": "ChainSpec"
  },
- "motif.agent.ext.storage.postgres": {
+ "tystio.agent.ext.storage.postgres": {
   "PostgresEffectJournal": [
    "dsn:positional_or_keyword",
    "owner_id:keyword_only=",
@@ -2132,7 +2132,7 @@
   ],
   "generated_owner_id": []
  },
- "motif.agent.ext.storage.records": {
+ "tystio.agent.ext.storage.records": {
   "InvalidRecordKey": "callable",
   "JsonRecordStore": [
    "directory:positional_or_keyword",
@@ -2143,7 +2143,7 @@
   ],
   "RecordCorrupt": "callable"
  },
- "motif.agent.ext.storage.runs": {
+ "tystio.agent.ext.storage.runs": {
   "FileRunStore": [
    "directory:positional_or_keyword",
    ".directory:property",
@@ -2152,7 +2152,7 @@
    ".save:method(self:positional_or_keyword,record:positional_or_keyword)"
   ]
  },
- "motif.agent.ext.storage.state_log": {
+ "tystio.agent.ext.storage.state_log": {
   "FileStateLog": [
    "path:positional_or_keyword",
    "anchor:keyword_only=",
@@ -2179,7 +2179,7 @@
    "message:positional_or_keyword"
   ]
  },
- "motif.agent.ext.trust.asymmetric": {
+ "tystio.agent.ext.trust.asymmetric": {
   "AsymmetricUnavailable": [],
   "DOMAIN_PREFIX": "bytes",
   "ED25519_V1": "str",
@@ -2260,7 +2260,7 @@
    "payload:positional_or_keyword"
   ]
  },
- "motif.agent.ext.trust.authoring": {
+ "tystio.agent.ext.trust.authoring": {
   "ApprovalIssuer": [
    "issuer_id:positional_or_keyword",
    "signer:positional_or_keyword",
@@ -2292,7 +2292,7 @@
    "bundle:positional_or_keyword"
   ]
  },
- "motif.agent.ext.trust.human_review": {
+ "tystio.agent.ext.trust.human_review": {
   "EVIDENCE_KEY": "str",
   "HumanReviewVerifier": [
    "ledger:positional_or_keyword",
@@ -2317,7 +2317,7 @@
    "dimension_id:positional_or_keyword"
   ]
  },
- "motif.agent.kernel.audit": {
+ "tystio.agent.kernel.audit": {
   "AuditEvent": [
    "event_id:positional_or_keyword",
    "timestamp:positional_or_keyword",
@@ -2378,10 +2378,10 @@
    "event:positional_or_keyword"
   ]
  },
- "motif.agent.kernel.clock": {
+ "tystio.agent.kernel.clock": {
   "Clock": "GenericAlias"
  },
- "motif.agent.kernel.effects.errors": {
+ "tystio.agent.kernel.effects.errors": {
   "DefinitelyNotExecuted": "callable",
   "EffectAlreadyRecorded": [
    "effect_id:positional_or_keyword",
@@ -2407,7 +2407,7 @@
    ".STATE:member"
   ]
  },
- "motif.agent.kernel.effects.state": {
+ "tystio.agent.kernel.effects.state": {
   "EffectCertainty": [
    "values:var_positional",
    ".CONFIRMED:member",
@@ -2441,7 +2441,7 @@
    ".STATUS_LOOKUP:member"
   ]
  },
- "motif.agent.kernel.evidence": {
+ "tystio.agent.kernel.evidence": {
   "EvidenceStatus": [
    "values:var_positional",
    ".FRESH:member",
@@ -2451,7 +2451,7 @@
    ".UNREGISTERED:member"
   ]
  },
- "motif.agent.kernel.operation": {
+ "tystio.agent.kernel.operation": {
   "Adapter": "GenericAlias",
   "DeniedBeforeDispatch": [
    "reason:positional_or_keyword",
@@ -2499,7 +2499,7 @@
   "Route": "GenericAlias",
   "Rule": "GenericAlias"
  },
- "motif.agent.kernel.permission": {
+ "tystio.agent.kernel.permission": {
   "PermissionPolicy": [
    "args:var_positional",
    "kwargs:var_keyword",
@@ -2532,13 +2532,13 @@
    "tenant_id:positional_or_keyword"
   ]
  },
- "motif.agent.kernel.permission_value": {
+ "tystio.agent.kernel.permission_value": {
   "Permission": [
    "resource:positional_or_keyword",
    "action:positional_or_keyword"
   ]
  },
- "motif.agent.kernel.policy.bundle": {
+ "tystio.agent.kernel.policy.bundle": {
   "BundleRejected": [
    "reason:positional_or_keyword",
    "detail:positional_or_keyword="
@@ -2588,7 +2588,7 @@
    "tier:positional_or_keyword"
   ]
  },
- "motif.agent.kernel.policy.view": {
+ "tystio.agent.kernel.policy.view": {
   "BundlePhase": [
    "values:var_positional",
    ".DEGRADED:member",
@@ -2610,7 +2610,7 @@
   ],
   "RevocationNotDurable": []
  },
- "motif.agent.kernel.principal": {
+ "tystio.agent.kernel.principal": {
   "AdmitRefusal": [
    "values:var_positional",
    ".CAPACITY:member",
@@ -2674,7 +2674,7 @@
    "x:positional_only"
   ]
  },
- "motif.agent.kernel.receipts": {
+ "tystio.agent.kernel.receipts": {
   "Diagnostic": [
    "code:positional_or_keyword",
    "target:positional_or_keyword=",
@@ -2740,7 +2740,7 @@
    ".revisable:bool"
   ]
  },
- "motif.agent.kernel.signing": {
+ "tystio.agent.kernel.signing": {
   "SignatureVerifier": [
    "args:var_positional",
    "kwargs:var_keyword",
@@ -2752,7 +2752,7 @@
    ".sign:method(self:positional_or_keyword,payload:positional_or_keyword)"
   ]
  },
- "motif.agent.ports.audit": {
+ "tystio.agent.ports.audit": {
   "AsyncAuditSink": [
    "args:var_positional",
    "kwargs:var_keyword",
@@ -2784,7 +2784,7 @@
    ".activate:method(self:positional_or_keyword,run_id:positional_or_keyword,operation_id:positional_or_keyword)"
   ]
  },
- "motif.agent.ports.journal": {
+ "tystio.agent.ports.journal": {
   "BatchingJournal": [
    "args:var_positional",
    "kwargs:var_keyword",
@@ -2862,14 +2862,14 @@
    "journal:positional_or_keyword"
   ]
  },
- "motif.agent.ports.policy": {
+ "tystio.agent.ports.policy": {
   "PolicyVersionSink": [
    "args:var_positional",
    "kwargs:var_keyword",
    ".set_policy_version:method(self:positional_or_keyword,policy_version:positional_or_keyword)"
   ]
  },
- "motif.agent.ports.state_log": {
+ "tystio.agent.ports.state_log": {
   "StateLog": [
    "args:var_positional",
    "kwargs:var_keyword",
@@ -2888,7 +2888,7 @@
    ".REPLAY:member"
   ]
  },
- "motif.agent.ports.verification": {
+ "tystio.agent.ports.verification": {
   "DiagnosticRecords": [
    "args:var_positional",
    "kwargs:var_keyword",
@@ -2923,7 +2923,7 @@
    ".verify:method(self:positional_or_keyword,calls:positional_or_keyword,subject:positional_or_keyword,evidence:positional_or_keyword)"
   ]
  },
- "motif.agent.recipes.document_comparison": {
+ "tystio.agent.recipes.document_comparison": {
   "Comparison": [
    "fields:positional_or_keyword",
    "left:positional_or_keyword",
@@ -2952,7 +2952,7 @@
    "attempts:keyword_only="
   ]
  },
- "motif.agent.recipes.document_extraction": {
+ "tystio.agent.recipes.document_extraction": {
   "DocumentFields": [
    "values:positional_or_keyword",
    "found:positional_or_keyword",
@@ -2988,7 +2988,7 @@
    "attempts:keyword_only="
   ]
  },
- "motif.agent.recipes.grounded_rag": {
+ "tystio.agent.recipes.grounded_rag": {
   "GroundedAnswer": [
    "answer:positional_or_keyword",
    "documents:positional_or_keyword",
@@ -3027,7 +3027,7 @@
    "require_all:keyword_only="
   ]
  },
- "motif.agent.recipes.hybrid_search": {
+ "tystio.agent.recipes.hybrid_search": {
   "SearchFailed": [
    "failures:positional_or_keyword"
   ],
@@ -3054,7 +3054,7 @@
    "require_all:keyword_only="
   ]
  },
- "motif.agent.recipes.iterative_refinement": {
+ "tystio.agent.recipes.iterative_refinement": {
   "Draft": "TypeAliasType",
   "Refined": [
    "release:positional_or_keyword",
@@ -3069,7 +3069,7 @@
    "attempts:keyword_only="
   ]
  },
- "motif.agent.recipes.safe_sql": {
+ "tystio.agent.recipes.safe_sql": {
   "QueryAnswer": [
    "sql:positional_or_keyword",
    "rows:positional_or_keyword",
@@ -3091,7 +3091,7 @@
    "attempts:keyword_only="
   ]
  },
- "motif.agent.recipes.slot_filling": {
+ "tystio.agent.recipes.slot_filling": {
   "Reader": "TypeAliasType",
   "SlotTurn": [
    "state:positional_or_keyword",
@@ -3115,7 +3115,7 @@
    "attempts:keyword_only="
   ]
  },
- "motif.agent.recipes.summarization": {
+ "tystio.agent.recipes.summarization": {
   "Summary": [
    "text:positional_or_keyword",
    "parts:positional_or_keyword",
@@ -3137,7 +3137,7 @@
    "attempts:keyword_only="
   ]
  },
- "motif.agent.recipes.tool_execution": {
+ "tystio.agent.recipes.tool_execution": {
   "ToolOutcome": "GenericAlias",
   "ToolRun": [
    "name:positional_or_keyword",
@@ -3164,7 +3164,7 @@
    "baseline:keyword_only="
   ]
  },
- "motif.agent.sdk": {
+ "tystio.agent.sdk": {
   "Adapter": "GenericAlias",
   "AgentRegistry": [
    ".get:method(self:positional_or_keyword,name:positional_or_keyword)",
@@ -4064,7 +4064,7 @@
   ],
   "wall_clock": []
  },
- "motif.agent.sdk.errors": {
+ "tystio.agent.sdk.errors": {
   "EffectError": "callable",
   "EffectIdConflict": [
    "message:positional_or_keyword",
@@ -4105,7 +4105,7 @@
    "effects_reached:keyword_only="
   ]
  },
- "motif.agent.sdk.profile": {
+ "tystio.agent.sdk.profile": {
   "Profile": [
    "name:positional_or_keyword",
    "values:positional_or_keyword",
@@ -4132,7 +4132,7 @@
    ".parameter:member_descriptor"
   ]
  },
- "motif.agent.sdk.security.config": {
+ "tystio.agent.sdk.security.config": {
   "EffectKeyRequired": "callable",
   "MIN_SIGNING_KEY_BYTES": "int",
   "Protection": [
@@ -4267,7 +4267,7 @@
    "target:positional_or_keyword"
   ]
  },
- "motif.agent.sdk.security.release_basis": {
+ "tystio.agent.sdk.security.release_basis": {
   "ReleaseBasis": [
    "policy:positional_or_keyword",
    "denial:positional_or_keyword",
@@ -4275,7 +4275,7 @@
    ".diagnostics:tuple"
   ]
  },
- "motif.agent.sdk.testing": {
+ "tystio.agent.sdk.testing": {
   "GROWTH": "int",
   "LINEAR_LIMIT": "float",
   "RecordedEvents": [

@@ -18,15 +18,15 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExportResult
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import NoOpTracerProvider, StatusCode
 
-from motif.agent.ext.integrations.otel.bridge import OtelBridge
-from motif.agent.ext.integrations.otel.decorator import observe
-from motif.agent.ext.integrations.otel.export import (
+from tystio.agent.ext.integrations.otel.bridge import OtelBridge
+from tystio.agent.ext.integrations.otel.decorator import observe
+from tystio.agent.ext.integrations.otel.export import (
     SPAN_LOCK_SECONDS,
     SpanFileExporter,
     span_file_provider,
 )
-from motif.agent.ext.integrations.otel.loader import OtelUnavailable
-from motif.agent.ext.integrations.otel.mapping import (
+from tystio.agent.ext.integrations.otel.loader import OtelUnavailable
+from tystio.agent.ext.integrations.otel.mapping import (
     CALL_FAILURE_ATTRIBUTE,
     INPUT_ATTRIBUTE,
     OUTPUT_ATTRIBUTE,
@@ -35,7 +35,7 @@ from motif.agent.ext.integrations.otel.mapping import (
     span_attributes,
     span_name,
 )
-from motif.agent.kernel.audit import AuditEvent, AuditEventType
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType
 
 T = AuditEventType
 
@@ -211,7 +211,7 @@ def test_link_returns_hex_ids_and_handles_noop_and_failures(
 
     broken = OtelBridge(h.provider)
     broken._tracer = Broken()  # type: ignore[assignment]
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.otel"):
+    with caplog.at_level(logging.WARNING, logger="tystio.agent.ext.integrations.otel"):
         assert broken.link("run", "op", None) is None
         broken.observe(event(T.RUN_STARTED))
     messages = [r.getMessage() for r in caplog.records]
@@ -237,7 +237,7 @@ def test_a_failing_counter_does_not_stop_span_recording(caplog: pytest.LogCaptur
             raise RuntimeError("meter down")
 
     h.bridge._events = BrokenCounter()  # type: ignore[assignment]
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.otel"):
+    with caplog.at_level(logging.WARNING, logger="tystio.agent.ext.integrations.otel"):
         h.bridge.observe(event(T.RUN_STARTED))
         h.bridge.observe(event(T.RUN_COMPLETED))
     messages = [r.getMessage() for r in caplog.records]
@@ -362,7 +362,7 @@ async def test_observe_decorator_async_errors_and_unrecordable_values(
     def loop(value: object) -> None:
         return None
 
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.otel"):
+    with caplog.at_level(logging.WARNING, logger="tystio.agent.ext.integrations.otel"):
         loop(circular)
     unhashable()
     spans = {s.name: s for s in exporter.get_finished_spans()}
@@ -423,7 +423,7 @@ def test_span_file_exporter_refuses_exposed_or_missing_files(
     path.chmod(0o644)
     exporter = SpanFileExporter(path)
     assert exporter.path == path
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.otel"):
+    with caplog.at_level(logging.WARNING, logger="tystio.agent.ext.integrations.otel"):
         assert exporter.export(finished) is SpanExportResult.FAILURE
         missing = SpanFileExporter(tmp_path / "no" / "spans.jsonl")
         assert missing.export(finished) is SpanExportResult.FAILURE
@@ -442,18 +442,18 @@ def test_missing_opentelemetry_raises_unavailable(monkeypatch: pytest.MonkeyPatc
         return real_import(name, *args, **kwargs)  # type: ignore[arg-type]
 
     monkeypatch.setattr(builtins, "__import__", blocked)
-    with pytest.raises(OtelUnavailable, match=r"opentelemetry: .*motif-agent\[otel\]"):
+    with pytest.raises(OtelUnavailable, match=r"opentelemetry: .*tystio-agent\[otel\]"):
         OtelBridge()
-    with pytest.raises(OtelUnavailable, match=r"motif-agent\[otel\]"):
+    with pytest.raises(OtelUnavailable, match=r"tystio-agent\[otel\]"):
         observe()
-    with pytest.raises(OtelUnavailable, match=r"opentelemetry-sdk: .*motif-agent\[otel-file\]"):
+    with pytest.raises(OtelUnavailable, match=r"opentelemetry-sdk: .*tystio-agent\[otel-file\]"):
         span_file_provider("x")
 
 
 def test_the_package_exports_the_integration_without_importing_opentelemetry() -> None:
     probe = (
         "import sys\n"
-        "from motif.agent.ext.integrations.otel import OtelBridge, observe, span_file_provider\n"
+        "from tystio.agent.ext.integrations.otel import OtelBridge, observe, span_file_provider\n"
         "assert not [name for name in sys.modules if name.startswith('opentelemetry')]\n"
     )
     subprocess.run([sys.executable, "-c", probe], check=True)
@@ -549,7 +549,7 @@ def test_span_file_exporter_leaves_out_a_span_that_is_not_strict_json_and_writes
         pass
     path = tmp_path / "spans.jsonl"
     exporter = SpanFileExporter(path)
-    with caplog.at_level(logging.WARNING, logger="motif.agent.ext.integrations.otel"):
+    with caplog.at_level(logging.WARNING, logger="tystio.agent.ext.integrations.otel"):
         assert exporter.export(memory.get_finished_spans()) is SpanExportResult.FAILURE
     assert [json.loads(line)["name"] for line in path.read_bytes().splitlines()] == ["plain"]
     assert "1 spans are not strict JSON and were left out" in caplog.text

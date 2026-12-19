@@ -2,10 +2,10 @@ from typing import Any
 
 import pytest
 
-from motif.agent import App
-from motif.agent.sdk import Context
-from motif.packs import iso20022
-from motif.packs.iso20022 import _tools
+from tystio.agent import App
+from tystio.agent.sdk import Context
+from tystio.packs import iso20022
+from tystio.packs.iso20022 import _tools
 
 TRANSFER = """<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pacs.008.001.08"><FIToFICstmrCdtTrf>
 <GrpHdr><MsgId>P</MsgId><CreDtTm>2026-12-10T10:00:00Z</CreDtTm><NbOfTxs>2</NbOfTxs>

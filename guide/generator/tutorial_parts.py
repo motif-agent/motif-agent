@@ -219,7 +219,7 @@ PARTS.append(dict(
     files=[("support_agent.py", "python", "f6", "f5"), ("app.py", "python", "f6", "f5")],
     outputs=[("전화번호가 든 질문", *ask("f6", 0)), ("담당자를 묻는 질문", *ask("f6", 1))],
     steps=[
-        dict(html="표준 블록과 짝 검사기를 가져옵니다.", file="support_agent.py", find="from motif.agent.blocks", n=1),
+        dict(html="표준 블록과 짝 검사기를 가져옵니다.", file="support_agent.py", find="from tystio.agent.blocks", n=1),
         dict(html="에이전트가 질문을 먼저 가리고, 가린 문장으로 초안을 만듭니다.", file="support_agent.py", find="masked = await", n=2),
         dict(html="차원을 <code>support.no_pii</code>로 바꾸고 <code>PiiVerifier</code>를 씁니다. 휴대폰, 주민번호 형식, 이메일, 16자리 카드 번호를 찾습니다.", file="support_agent.py", find="no_pii = PiiVerifier", n=1),
         dict(html="가짜 모델을 바꿉니다. 평소에는 받은 질문을 그대로 되돌려 주어 모델이 무엇을 받았는지 보여 주고, \"담당자\"를 물으면 이메일을 흘립니다.", file="app.py", find="async def support_model", n=4),
@@ -253,17 +253,17 @@ PARTS.append(dict(
     id="a8", title="A8. 기록 확인하기", reqs=["R4"],
     question="한 번의 요청에서 무슨 일이 있었는지 나중에 어떻게 확인하는가?",
     why="문제가 생기면 \"이 답은 어떤 검색 결과로, 어떤 검사를 거쳐 나갔는가\"를 답할 수 있어야 합니다. 런타임은 모든 단계를 감사 이벤트로 남기고, CLI가 응답의 <code>run_id</code>로 그 요청의 호출 트리를 보여 줍니다.",
-    learn=["관측자(<code>observe(event)</code>)로 감사 이벤트를 파일에 쓰기", "<code>AgentApp</code>으로 앱을 CLI에 알리기", "<code>motif-agent trace</code>로 응답의 <code>run_id</code>를 호출 트리로 보기", "<code>motif-agent dev</code>로 에이전트 구조를 보고 실행해 보기"],
-    success="<code>motif-agent trace</code>가 <code>mask_pii</code>, <code>draft_answer</code>, 검색 도구(효과 기록 4단계), 모델 호출, 검증을 하나의 트리로 보여 줍니다.",
+    learn=["관측자(<code>observe(event)</code>)로 감사 이벤트를 파일에 쓰기", "<code>AgentApp</code>으로 앱을 CLI에 알리기", "<code>tystio-agent trace</code>로 응답의 <code>run_id</code>를 호출 트리로 보기", "<code>tystio-agent dev</code>로 에이전트 구조를 보고 실행해 보기"],
+    success="<code>tystio-agent trace</code>가 <code>mask_pii</code>, <code>draft_answer</code>, 검색 도구(효과 기록 4단계), 모델 호출, 검증을 하나의 트리로 보여 줍니다.",
     files=[("app.py", "python", "f8", "f7")],
-    outputs=[("요청", *ask("f8")), ("호출 트리", f"uv run motif-agent trace --audit audit.jsonl --run {OUT2['f8_rid']} --format mermaid", OUT2["f8_trace"]["text"]), ("뷰어", "uv run motif-agent dev --app app:agent_app", OUT2["f8_viewer"]["text"])],
+    outputs=[("요청", *ask("f8")), ("호출 트리", f"uv run tystio-agent trace --audit audit.jsonl --run {OUT2['f8_rid']} --format mermaid", OUT2["f8_trace"]["text"]), ("뷰어", "uv run tystio-agent dev --app app:agent_app", OUT2["f8_viewer"]["text"])],
     steps=[
         dict(html="감사 이벤트를 <code>audit.jsonl</code>에 한 줄씩 쓰는 관측자를 만듭니다.", file="app.py", find="AUDIT_PATH =", n=8),
         dict(html="런타임 구성을 <code>build_runtime</code>으로 묶어 서버와 CLI가 같은 구성을 쓰게 합니다.", file="app.py", find="def build_runtime", n=8),
         dict(html="<code>agent_app</code>이 런타임과 에이전트 목록을 CLI에 알려 줍니다.", file="app.py", find="def agent_app", n=6),
         dict(html=RESTART + " 응답의 <code>run_id</code>를 복사합니다." + verify(ask("f8"), "<code>release</code>와 <code>run_id</code>가 나오면 성공입니다. 실행 ID는 매번 다릅니다."), file="출력"),
-        dict(html="그 실행 ID로 호출 트리를 봅니다." + verify(("uv run motif-agent trace --audit audit.jsonl --run <RUN_ID> --format mermaid", OUT2["f8_trace"]["text"]), "트리에 <code>mask_pii</code>, <code>draft_answer</code> 아래의 <code>search_handbook</code>(효과 기록 4단계)와 모델 호출, 그리고 <code>verification.completed:pass</code>가 보이면 R4가 지켜진 것입니다."), file="출력"),
-        dict(html="뷰어로 에이전트 구조를 보고 실행해 봅니다. 출력된 주소를 열고 에이전트를 고르면 질문을 넣어 실행할 수 있습니다." + shell("uv run motif-agent dev --app app:agent_app", OUT2["f8_viewer"]["text"])),
+        dict(html="그 실행 ID로 호출 트리를 봅니다." + verify(("uv run tystio-agent trace --audit audit.jsonl --run <RUN_ID> --format mermaid", OUT2["f8_trace"]["text"]), "트리에 <code>mask_pii</code>, <code>draft_answer</code> 아래의 <code>search_handbook</code>(효과 기록 4단계)와 모델 호출, 그리고 <code>verification.completed:pass</code>가 보이면 R4가 지켜진 것입니다."), file="출력"),
+        dict(html="뷰어로 에이전트 구조를 보고 실행해 봅니다. 출력된 주소를 열고 에이전트를 고르면 질문을 넣어 실행할 수 있습니다." + shell("uv run tystio-agent dev --app app:agent_app", OUT2["f8_viewer"]["text"])),
     ],
     recap=["감사 이벤트에는 프롬프트·응답·도구 인자가 없습니다. 무엇이 일어났는지만 남습니다(<a href='#audit'>감사 이벤트</a>).", "응답에 <code>run_id</code>를 실어 두면 고객 문의 한 건을 감사 기록 한 묶음으로 바로 찾을 수 있습니다.", "운영에서는 감사 저장소가 실패하면 실행이 막힙니다. 다음은 SECURE 구성을 docker compose로 띄워 보는 <a href='#production'>퀵스타트</a>입니다."],
     next=("quickstart", "Docker Compose로 보안 구성 실행하기"),
@@ -297,9 +297,9 @@ A0 = (
     + table(["파트", "이 파트의 질문", "확인 방법", "요구사항"], [
         [f'<a href="#{q["id"]}">{q["id"].upper()}</a>', q["question"], CHECKS[q["id"]], ", ".join(q["reqs"])] for q in PARTS])
     + '<p class="muted">각 파트의 코드 패널에서 초록 줄은 앞 파트에서 바뀐 줄, 파란 줄은 지금 단계가 가리키는 줄입니다. 확인 상자의 출력은 실제로 서버를 띄우고 요청해서 얻은 결과이며 <code>run_id</code>는 매번 다릅니다.</p>'
-    '<h2>준비</h2><ol class="steps plainsteps"><li>새 프로젝트를 만들고 패키지를 설치합니다. Python 3.12 이상과 <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a>가 필요하고, Linux나 macOS에서 실행합니다. motif-agent는 PyPI에서 설치하고, FastAPI, uvicorn, 시험용 httpx·pytest를 함께 설치합니다.'
-    + shell("mkdir support-agent && cd support-agent\nuv init --bare\nuv add motif-agent fastapi uvicorn httpx pytest")
-    + '</li><li>설치를 확인합니다.' + verify(('uv run python -c "import motif.agent.sdk, fastapi; print(\'ok\')"', "ok"), "<code>ok</code>가 나오면 준비가 끝났습니다.")
+    '<h2>준비</h2><ol class="steps plainsteps"><li>새 프로젝트를 만들고 패키지를 설치합니다. Python 3.12 이상과 <a href="https://docs.astral.sh/uv/" target="_blank" rel="noopener">uv</a>가 필요하고, Linux나 macOS에서 실행합니다. tystio-agent는 PyPI에서 설치하고, FastAPI, uvicorn, 시험용 httpx·pytest를 함께 설치합니다.'
+    + shell("mkdir support-agent && cd support-agent\nuv init --bare\nuv add tystio-agent fastapi uvicorn httpx pytest")
+    + '</li><li>설치를 확인합니다.' + verify(('uv run python -c "import tystio.agent.sdk, fastapi; print(\'ok\')"', "ok"), "<code>ok</code>가 나오면 준비가 끝났습니다.")
     + '</li></ol><a class="next" href="#integration">시작: A1. FastAPI 엔드포인트에 에이전트 붙이기 →</a></div>'
 )
 

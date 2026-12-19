@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-from motif.packs.privacy import glossary
+from tystio.packs.privacy import glossary
 
 SOURCE = Path(glossary.__file__).parent
 

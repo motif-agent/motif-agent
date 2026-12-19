@@ -1,8 +1,8 @@
-<p class="lead">Every exception Motif raises says where it came from and why. This page lists them by what the caller should do next: change the code, change the configuration, try again, or check what already happened.</p>
+<p class="lead">Every exception Tystio raises says where it came from and why. This page lists them by what the caller should do next: change the code, change the configuration, try again, or check what already happened.</p>
 
 <h2 id="message">Read an error message</h2>
-<p>Messages have the form <code>path: subject: reason</code>. The path is the source file under <code>motif/agent/</code> or <code>motif/packs/</code> that raised the error, the subject is the argument, name or operation it is about, and the reason says what is wrong with it. When one check wraps another, the inner message follows the outer subject.</p>
-<pre class="code" data-language="txt" tabindex="0"><code>motif.agent.sdk.errors.SdkError: app/pack.py: shipping: tool: sdk/naming.py: action: &#x27;quote&#x27; is not an approved verb</code></pre>
+<p>Messages have the form <code>path: subject: reason</code>. The path is the source file under <code>tystio/agent/</code> or <code>tystio/packs/</code> that raised the error, the subject is the argument, name or operation it is about, and the reason says what is wrong with it. When one check wraps another, the inner message follows the outer subject.</p>
+<pre class="code" data-language="txt" tabindex="0"><code>tystio.agent.sdk.errors.SdkError: app/pack.py: shipping: tool: sdk/naming.py: action: &#x27;quote&#x27; is not an approved verb</code></pre>
 <table><thead><tr><th scope="col">Part</th><th scope="col">In this message</th></tr></thead><tbody>
 <tr><th scope="row">Exception type</th><td><code>SdkError</code>: the code used the API in a way it does not accept. Fix the code; a retry fails the same way.</td></tr>
 <tr><th scope="row">Where</th><td><code>app/pack.py</code>, for the pack <code>shipping</code>, while registering a tool.</td></tr>
@@ -27,14 +27,14 @@
 <h2 id="fix-configuration">Errors to fix in configuration</h2>
 <p>These are raised while the app or runtime is built, or on the first run, so a misconfigured service fails before it serves a request.</p>
 <table><thead><tr><th scope="col">Exception</th><th scope="col">Raised when</th><th scope="col">What to change</th></tr></thead><tbody>
-<tr><th scope="row"><code>SecurityConfigurationError</code></th><td>Settings conflict, for example static policy layers together with a policy holder, a SECURE runtime without a principal directory, a SECURE app given a memory journal, a journal that does not declare <code>durable</code>, or <code>App.development</code> under <code>MOTIF_ENV=production</code>.</td><td>The message names the setting. <a href="#configuration">Runtime settings</a> lists what each posture needs.</td></tr>
+<tr><th scope="row"><code>SecurityConfigurationError</code></th><td>Settings conflict, for example static policy layers together with a policy holder, a SECURE runtime without a principal directory, a SECURE app given a memory journal, a journal that does not declare <code>durable</code>, or <code>App.development</code> under <code>TYSTIO_ENV=production</code>.</td><td>The message names the setting. <a href="#configuration">Runtime settings</a> lists what each posture needs.</td></tr>
 <tr><th scope="row"><code>PostureRefused</code></th><td><code>App.secure</code> is missing a policy, principals, keys, audit or journal, or is given <code>mode="report"</code>.</td><td>Supply the named input. <a href="#production">Configure a production runtime</a> builds a complete SECURE app.</td></tr>
 <tr><th scope="row"><code>EffectKeyRequired</code></th><td>A tool in a SECURE app has no effect key.</td><td>Give the tool <code>key=</code>, or choose <code>key_scope="explicit"</code> or <code>"call"</code>. See <a href="#effects/identity">effect keys</a>.</td></tr>
 <tr><th scope="row"><code>BundleRejected</code></th><td>The policy holder refuses an offered bundle. <code>reason</code> is one of <code>malformed</code>, <code>forged</code>, <code>expired</code>, <code>revoked</code>, <code>wrong_bundle</code>, <code>rollback</code>, <code>relaxation_not_approved</code>, <code>state_unavailable</code> or <code>invalid_policy</code> (a runtime has no verifier for a required dimension). The active bundle stays in place.</td><td>Correct what <code>reason</code> and <code>detail</code> name, then offer a bundle signed with a higher version. A bundle that grants more than its predecessor also needs a relaxation approval.</td></tr>
 <tr><th scope="row"><code>ReleaseHistoryFull</code></th><td>One run or agent call decided more distinct values with <code>ctx.release</code> than <code>max_release_records</code> (65,536 by default).</td><td>Split the work into several runs, or raise <code>RuntimeLimits.max_release_records</code>.</td></tr>
-<tr><th scope="row"><code>ModuleNotFoundError</code> naming an extra</th><td>An integration or pack needs a package that is not installed.</td><td>Run the <code>pip install 'motif-agent[...]'</code> command in the message.</td></tr>
+<tr><th scope="row"><code>ModuleNotFoundError</code> naming an extra</th><td>An integration or pack needs a package that is not installed.</td><td>Run the <code>pip install 'tystio-agent[...]'</code> command in the message.</td></tr>
 </tbody></table>
-<p>Set <code>MOTIF_ENV=production</code> in deployments. Development constructors then raise instead of starting a runtime without enforced policy.</p>
+<p>Set <code>TYSTIO_ENV=production</code> in deployments. Development constructors then raise instead of starting a runtime without enforced policy.</p>
 
 <h2 id="retry">Errors you can retry</h2>
 <table><thead><tr><th scope="col">Exception</th><th scope="col">Raised when</th><th scope="col">When to retry</th></tr></thead><tbody>
@@ -52,7 +52,7 @@
 <tr><th scope="row"><code>certainty</code></th><td><code>not_executed</code>, <code>in_progress</code>, <code>failed</code>, <code>confirmed</code> or <code>unknown</code>.</td></tr>
 <tr><th scope="row"><code>retry_safe</code></th><td><code>True</code> only for <code>not_executed</code> and <code>failed</code>: the outside system did not change.</td></tr>
 </tbody></table>
-<p><code>motif.agent.sdk.effect_fields(error)</code> returns these four fields as a dictionary for logs and HTTP responses, or <code>None</code> for an error that is not about an effect.</p>
+<p><code>tystio.agent.sdk.effect_fields(error)</code> returns these four fields as a dictionary for logs and HTTP responses, or <code>None</code> for an error that is not about an effect.</p>
 <table><thead><tr><th scope="col">Exception</th><th scope="col">Raised when</th><th scope="col">What to do</th></tr></thead><tbody>
 <tr><th scope="row"><code>ToolOutcomeUnconfirmed</code></th><td>A registered tool ended in a state other than <code>confirmed</code>.</td><td>If <code>retry_safe</code>, retry with <code>ctx.retry</code> and the same effect ID. Otherwise reconcile with the outside system; <code>unknown</code> needs a lookup or a person.</td></tr>
 <tr><th scope="row"><code>EffectIdConflict</code></th><td>A registered tool was called with an effect ID the journal already holds, or a retry was refused.</td><td>Read <code>state</code>. A <code>confirmed</code> effect already happened; do not issue it again.</td></tr>
@@ -92,5 +92,5 @@ IllegalTransition
 JournalUnavailable, RetryNotSafe, DefinitelyNotExecuted
 BundleRejected
 └── RevocationNotDurable
-PersistenceError                  (motif.agent.ext.storage.errors)</code></pre>
+PersistenceError                  (tystio.agent.ext.storage.errors)</code></pre>
 <p>The command line turns any of these into a message and an exit code; see <a href="#cli/exit">exit codes</a>.</p>

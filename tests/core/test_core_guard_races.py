@@ -5,13 +5,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from motif.agent._internal.runtime.mediation import Kernel
-from motif.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
-from motif.agent.kernel.digest import snapshot_of
-from motif.agent.kernel.operation import MediationDenied, Operation, OperationKind
-from motif.agent.kernel.reasons import RefusalReason
-from motif.agent.sdk.execution.development import VirtualClock
-from motif.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from tystio.agent._internal.runtime.mediation import Kernel
+from tystio.agent._internal.runtime.runs.run_identity import ExternalRunId, OpenRuns, RunSequence
+from tystio.agent.kernel.digest import snapshot_of
+from tystio.agent.kernel.operation import MediationDenied, Operation, OperationKind
+from tystio.agent.kernel.reasons import RefusalReason
+from tystio.agent.sdk.execution.development import VirtualClock
+from tystio.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
 
 ROUTE = (OperationKind.TOOL_CALL, "pay", "charge")
 PAYLOAD = snapshot_of({"order": "o1"})

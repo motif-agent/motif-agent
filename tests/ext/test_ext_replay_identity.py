@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from motif.agent.ext.replay.recording import (
+from tystio.agent.ext.replay.recording import (
     FileRecordVault,
     Recorder,
     RecordingCorrupt,
@@ -15,9 +15,9 @@ from motif.agent.ext.replay.recording import (
     Replayer,
     ReplayMiss,
 )
-from motif.agent.kernel.digest import canonical_json, digest_of_bytes
-from motif.agent.kernel.operation import Operation, OperationKind
-from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
+from tystio.agent.kernel.digest import canonical_json, digest_of_bytes
+from tystio.agent.kernel.operation import Operation, OperationKind
+from tystio.agent.kernel.principal import PrincipalContext, PrincipalRef
 
 T0 = datetime(2026, 5, 1, tzinfo=UTC)
 READERS = frozenset({"replay"})
@@ -147,7 +147,7 @@ async def test_an_old_recording_without_a_route_is_refused_with_the_fix(
 
 
 def test_the_corrupt_old_recording_names_its_format() -> None:
-    from motif.agent.ext.replay.recording import _stored_identity
+    from tystio.agent.ext.replay.recording import _stored_identity
 
     with pytest.raises(ValueError, match="recordings without a route are no longer read"):
         _stored_identity({"call_id": "old-1"})
@@ -157,7 +157,7 @@ def test_the_corrupt_old_recording_names_its_format() -> None:
 def test_stored_and_new_occurrences_are_refused_with_one_message(
     tmp_path: Path, occurrence: Any
 ) -> None:
-    from motif.agent.ext.replay.recording import _stored_identity
+    from tystio.agent.ext.replay.recording import _stored_identity
 
     problem = "ext/replay/recording.py: occurrence: must be at least 0"
     vault = file_vault(tmp_path)

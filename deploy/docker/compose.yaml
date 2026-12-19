@@ -7,7 +7,7 @@ x-agent: &agent
   image: agent-demo:local
   environment:
     DATABASE_URL: postgresql://agent:${POSTGRES_PASSWORD:-agent-demo}@postgres:5432/agent
-    MOTIF_ENV: development
+    TYSTIO_ENV: development
     OTEL_SERVICE_NAME: support-agent
     OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
 
@@ -31,7 +31,7 @@ services:
     command:
       - python
       - -c
-      - "import os; from motif.agent.ext.storage.postgres import create_schema; create_schema(os.environ['DATABASE_URL'])"
+      - "import os; from tystio.agent.ext.storage.postgres import create_schema; create_schema(os.environ['DATABASE_URL'])"
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,8 +60,8 @@ services:
       - sh
       - -c
       - >-
-        motif-agent manifest --app service:agent_app -o /tmp/manifest.json
-        && motif-viewer page -o /site --manifest /tmp/manifest.json
+        tystio-agent manifest --app service:agent_app -o /tmp/manifest.json
+        && tystio-viewer page -o /site --manifest /tmp/manifest.json
         && exec python -m http.server 8080 --bind 0.0.0.0 --directory /site
     ports:
       - "127.0.0.1:8080:8080"

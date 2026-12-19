@@ -37,7 +37,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: make release-check
-      - name: Check that the build holds only the motif-agent and motif-packs wheels and sdists of this version
+      - name: Check that the build holds only the tystio-agent and tystio-packs wheels and sdists of this version
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -46,8 +46,8 @@ jobs:
           count=0
           for file in dist/*; do
             case "$(basename "$file")" in
-              motif_agent-"$version".tar.gz | motif_agent-"$version"-py3-none-any.whl) ;;
-              motif_packs-"$version".tar.gz | motif_packs-"$version"-py3-none-any.whl) ;;
+              tystio_agent-"$version".tar.gz | tystio_agent-"$version"-py3-none-any.whl) ;;
+              tystio_packs-"$version".tar.gz | tystio_packs-"$version"-py3-none-any.whl) ;;
               *) echo "Unexpected file in dist/: $file" >&2; exit 1 ;;
             esac
             count=$((count + 1))

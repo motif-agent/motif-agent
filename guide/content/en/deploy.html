@@ -1,7 +1,7 @@
 <p class="lead">Run the same agent code as a container stack with PostgreSQL, an OpenTelemetry Collector, Jaeger and a static viewer page.</p>
 <h2 id="levels">Choose where records go</h2>
 <table><thead><tr><th scope="col">Level</th><th scope="col">Audit</th><th scope="col">Effect journal</th><th scope="col">Spans</th></tr></thead><tbody>
-<tr><th scope="row">Local, <code>App.development()</code></th><td><code>.motif/audit.jsonl</code></td><td>in memory</td><td><code>.motif/spans.jsonl</code> with the <code>otel-file</code> extra</td></tr>
+<tr><th scope="row">Local, <code>App.development()</code></th><td><code>.tystio/audit.jsonl</code></td><td>in memory</td><td><code>.tystio/spans.jsonl</code> with the <code>otel-file</code> extra</td></tr>
 <tr><th scope="row">Docker Compose demo</th><td>JSON Lines on a volume</td><td><code>PostgresEffectJournal</code></td><td>a <code>TracerProvider</code> with an OTLP exporter, sent to a Collector</td></tr>
 </tbody></table>
 <p>The agents, models, tools and checks do not change between the two. Only the arguments of <code>App.development</code> or <code>App.secure</code> do: <code>audit=</code>, <code>journal=</code> and <code>trace=</code>.</p>
@@ -15,11 +15,11 @@ curl -i -X POST http://127.0.0.1:8000/refunds/A-100</code></pre>
 <p>The answer is released with status 200. The first refund returns 200 and the second 409 <code>effect_id_conflict</code>, because PostgreSQL already holds effect <code>refund-A-100</code>; that stays true after <code>docker compose restart agent-api</code>. <code>topic=weather</code> returns 422 because <code>answer.present</code> fails.</p>
 <table><thead><tr><th scope="col">Service</th><th scope="col">Role</th><th scope="col">Host port</th></tr></thead><tbody>
 <tr><th scope="row"><code>agent-api</code></th><td>FastAPI with <code>install</code> and <code>release_response</code>; each response carries <code>X-Run-Id</code></td><td><code>127.0.0.1:8000</code></td></tr>
-<tr><th scope="row"><code>viewer</code></th><td>Static page from <code>motif-agent manifest</code> and <code>motif-viewer page</code>; no run endpoint</td><td><code>127.0.0.1:8080</code></td></tr>
+<tr><th scope="row"><code>viewer</code></th><td>Static page from <code>tystio-agent manifest</code> and <code>tystio-viewer page</code>; no run endpoint</td><td><code>127.0.0.1:8080</code></td></tr>
 <tr><th scope="row"><code>collector</code>, <code>jaeger</code></th><td>OTLP/HTTP in, Jaeger UI out</td><td><code>127.0.0.1:16686</code></td></tr>
 <tr><th scope="row"><code>postgres</code>, <code>schema</code></th><td>Effect journal; <code>schema</code> runs <code>create_schema</code> once before the app starts</td><td>none</td></tr>
 </tbody></table>
-<p>Read a run from the audit log with <code>docker compose -f deploy/docker/compose.yaml exec agent-api motif-agent trace --audit /data/audit.jsonl --run &lt;X-Run-Id&gt; --format tree</code>. Remove everything with <code>docker compose -f deploy/docker/compose.yaml down -v</code>.</p>
+<p>Read a run from the audit log with <code>docker compose -f deploy/docker/compose.yaml exec agent-api tystio-agent trace --audit /data/audit.jsonl --run &lt;X-Run-Id&gt; --format tree</code>. Remove everything with <code>docker compose -f deploy/docker/compose.yaml down -v</code>.</p>
 
 <h2 id="observe">Keep traces and audit apart</h2>
 <p>The demo passes <code>TracerProvider(resource=Resource.create())</code> with a <code>BatchSpanProcessor(OTLPSpanExporter())</code> as <code>trace=</code>. The exporter and resource read <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> and <code>OTEL_SERVICE_NAME</code>, so moving to another backend changes only those variables. The exporter package <code>opentelemetry-exporter-otlp-proto-http</code> is not part of any extra; the demo image installs it.</p>
@@ -27,8 +27,8 @@ curl -i -X POST http://127.0.0.1:8000/refunds/A-100</code></pre>
 
 <h2 id="limits">Know what the demo leaves out</h2>
 <ul>
-<li>It runs with <code>MOTIF_ENV=development</code>: no signed policy or receipt keys, and every request uses the default principal. For a service, build the app as in <a href="#production">Configure a production runtime</a> and pass <code>principal=</code> to <code>install</code>.</li>
+<li>It runs with <code>TYSTIO_ENV=development</code>: no signed policy or receipt keys, and every request uses the default principal. For a service, build the app as in <a href="#production">Configure a production runtime</a> and pass <code>principal=</code> to <code>install</code>.</li>
 <li>There is no authentication or TLS, and every port is published on <code>127.0.0.1</code> only.</li>
 <li>The audit log is one file on one volume, so keep one app replica per audit volume. To run more replicas, give each an <code>OutboxAuditSink</code> on its own disk and run <code>OutboxShipper(path, insert)</code> as a separate job that copies the records into a central store such as PostgreSQL (<a href="#audit/storage">Choose where audit events are stored</a>).</li>
-<li><code>motif-agent dev</code> refuses a non-loopback <code>--host</code> because its page can run agents. Serve the static page from <code>motif-viewer page</code> instead, as the demo does.</li>
+<li><code>tystio-agent dev</code> refuses a non-loopback <code>--host</code> because its page can run agents. Serve the static page from <code>tystio-viewer page</code> instead, as the demo does.</li>
 </ul>

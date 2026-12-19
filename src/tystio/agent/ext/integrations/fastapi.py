@@ -1,0 +1,215 @@
+import inspect
+import logging
+from collections.abc import AsyncIterator, Callable, Mapping
+from contextlib import asynccontextmanager
+from typing import Any
+
+from tystio.agent.kernel.effects.errors import EffectRecordExists, JournalUnavailable
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.kernel.principal import PrincipalContext
+from tystio.agent.kernel.release import DEFAULT_STATUS_MAP, ReleaseDecision, ReleaseResult
+from tystio.agent.platform.ids import new_id
+from tystio.agent.sdk.audit.emitter import AuditWriteFailed
+from tystio.agent.sdk.errors import (
+    EffectIdConflict,
+    RunCapacityExceeded,
+    RunIdActive,
+    RuntimeClosed,
+    SdkError,
+    ToolOutcomeUnconfirmed,
+    effect_fields,
+    install_hint,
+    retry_safe_of_error,
+)
+from tystio.agent.sdk.execution.context import Context
+from tystio.agent.sdk.execution.lifecycle import RunNotActive
+from tystio.agent.sdk.execution.runs import DEFAULT_PRINCIPAL
+from tystio.agent.sdk.execution.runtime import Runtime
+from tystio.agent.sdk.security.config import SecurityConfigurationError, SecurityPosture
+
+MODULE = "ext/integrations/fastapi.py"
+INSTALL_HINT = install_hint("fastapi")
+STATE_KEY = "tystio_runtime"
+RETRY_AFTER_SECONDS = "1"
+CONTEXT_KEY = "tystio_context"
+
+try:
+    from fastapi import FastAPI, Request
+    from fastapi.responses import JSONResponse
+except ImportError as error:
+    raise ImportError(f"{MODULE}: fastapi: package is not installed; {INSTALL_HINT}") from error
+
+PrincipalFactory = Callable[[Request], PrincipalContext]
+
+
+def _runtime_of(target: Any) -> Runtime:
+    candidate = target if isinstance(target, Runtime) else getattr(target, "runtime", None)
+    if not isinstance(candidate, Runtime):
+        raise TypeError(f"{MODULE}: target: expected a Runtime or an object with a .runtime")
+    return candidate
+
+
+def _error(
+    status: int,
+    code: str,
+    error: Exception,
+    headers: dict[str, str] | None = None,
+    *,
+    request: Request | None = None,
+) -> "JSONResponse":
+    body: dict[str, Any] = {"error": code, "type": type(error).__name__}
+    facts = effect_fields(error)
+    if facts is not None:
+        if request is not None:
+            facts["retry_safe"] = _request_retry_safe(request, error)
+        body.update(facts)
+    return JSONResponse(body, status_code=status, headers=headers)
+
+
+async def _denied(request: Request, error: Exception) -> "JSONResponse":
+    reason = error.reason if isinstance(error, MediationDenied) else "denied"
+    return JSONResponse({"denied": reason, "type": type(error).__name__}, status_code=403)
+
+
+async def _run_id_active(request: Request, error: Exception) -> "JSONResponse":
+    return _error(409, "run_id_active", error)
+
+
+async def _effect_conflict(request: Request, error: Exception) -> "JSONResponse":
+    return _error(409, "effect_id_conflict", error, request=request)
+
+
+async def _capacity(request: Request, error: Exception) -> "JSONResponse":
+    return _error(503, "run_capacity_exceeded", error, {"Retry-After": RETRY_AFTER_SECONDS})
+
+
+def _request_retry_safe(request: Request, error: Exception) -> bool:
+    context = getattr(request.state, CONTEXT_KEY, None)
+    reached = context.effects_reached if isinstance(context, Context) else frozenset()
+    return retry_safe_of_error(error, effects_reached=reached)
+
+
+async def _audit_failed(request: Request, error: Exception) -> "JSONResponse":
+    if effect_fields(error) is not None and not _request_retry_safe(request, error):
+        return _error(502, "effect_unaudited", error, request=request)
+    return _error(503, "audit_unavailable", error, request=request)
+
+
+async def _journal_unavailable(request: Request, error: Exception) -> "JSONResponse":
+    if _request_retry_safe(request, error):
+        return _error(
+            503,
+            "journal_unavailable",
+            error,
+            {"Retry-After": RETRY_AFTER_SECONDS},
+            request=request,
+        )
+    return _error(502, "journal_unavailable", error, request=request)
+
+
+async def _runtime_closed(request: Request, error: Exception) -> "JSONResponse":
+    return _error(503, "runtime_closed", error, {"Retry-After": RETRY_AFTER_SECONDS})
+
+
+async def _unconfirmed(request: Request, error: Exception) -> "JSONResponse":
+    return _error(502, "tool_outcome_unconfirmed", error, request=request)
+
+
+async def _run_not_active(request: Request, error: Exception) -> "JSONResponse":
+    return _error(500, "run_not_active", error)
+
+
+async def _sdk_error(request: Request, error: Exception) -> "JSONResponse":
+    return _error(500, "sdk_error", error)
+
+
+HANDLERS: tuple[tuple[type[Exception], Callable[..., Any]], ...] = (
+    (SdkError, _sdk_error),
+    (RunNotActive, _run_not_active),
+    (MediationDenied, _denied),
+    (RunIdActive, _run_id_active),
+    (EffectIdConflict, _effect_conflict),
+    (RunCapacityExceeded, _capacity),
+    (RuntimeClosed, _runtime_closed),
+    (AuditWriteFailed, _audit_failed),
+    (ToolOutcomeUnconfirmed, _unconfirmed),
+    (JournalUnavailable, _journal_unavailable),
+    (EffectRecordExists, _effect_conflict),
+)
+
+
+async def _shutdown(target: Any, runtime: Runtime, sink: Any) -> None:
+    log = logging.getLogger(__name__)
+    suspended = runtime.suspended_runs()
+    if suspended:
+        log.warning("%s: shutdown: %d suspended runs remain", MODULE, len(suspended))
+    for name in ("flush", "aclose", "close"):
+        method = getattr(sink, name, None)
+        if callable(method):
+            try:
+                done = method()
+                if inspect.isawaitable(done):
+                    await done
+            except Exception:
+                log.warning("%s: shutdown: audit sink %s failed", MODULE, name, exc_info=True)
+            if name == "aclose":
+                break
+    closing = getattr(target, "aclose", None)
+    try:
+        await (closing() if callable(closing) else runtime.aclose())
+    except Exception:
+        log.warning("%s: shutdown: closing the runtime failed", MODULE, exc_info=True)
+
+
+def install(
+    api: "FastAPI",
+    target: Any,
+    *,
+    principal: PrincipalFactory | None = None,
+    audit_sink: Any = None,
+) -> Runtime:
+    runtime = _runtime_of(target)
+    if principal is None and runtime.posture is SecurityPosture.SECURE:
+        raise SecurityConfigurationError(
+            f"{MODULE}: install: the SECURE posture needs principal=, a function that builds "
+            "the PrincipalContext of each request (for example from its verified token); "
+            "without it every request would run as the default principal"
+        )
+    inner = api.router.lifespan_context
+
+    @asynccontextmanager
+    async def lifespan(app: Any) -> AsyncIterator[Any]:
+        setattr(api.state, STATE_KEY, runtime)
+        try:
+            async with inner(app) as state:
+                yield state
+        finally:
+            await _shutdown(target, runtime, audit_sink)
+
+    api.router.lifespan_context = lifespan
+    api.state.tystio_principal = principal
+    setattr(api.state, STATE_KEY, runtime)
+    for kind, handler in HANDLERS:
+        api.add_exception_handler(kind, handler)
+    return runtime
+
+
+async def tystio_context(request: Request) -> AsyncIterator[Context]:
+    state = request.app.state
+    runtime: Runtime = getattr(state, STATE_KEY)
+    factory: PrincipalFactory | None = getattr(state, "tystio_principal", None)
+    run_id = new_id()
+    principal = DEFAULT_PRINCIPAL if factory is None else factory(request)
+    async with runtime.run(run_id, principal) as context:
+        setattr(request.state, CONTEXT_KEY, context)
+        yield context
+
+
+def release_response(
+    result: ReleaseResult, *, status_map: Mapping[ReleaseDecision, int] | None = None
+) -> "JSONResponse":
+    status, body = result.to_response(status_map)
+    return JSONResponse(body, status_code=status)
+
+
+__all__ = ["DEFAULT_STATUS_MAP", "install", "tystio_context", "release_response"]

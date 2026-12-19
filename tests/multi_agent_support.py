@@ -1,8 +1,8 @@
 from collections.abc import Sequence
 from typing import Any
 
-from motif.agent.kernel.audit import AuditEvent, AuditEventType
-from motif.agent.sdk import Snapshot, Verdict, VerificationResult, node_spec_of, verifier
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType
+from tystio.agent.sdk import Snapshot, Verdict, VerificationResult, node_spec_of, verifier
 
 
 class Recorded:

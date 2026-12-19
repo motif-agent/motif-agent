@@ -6,12 +6,12 @@ from typing import Any
 
 import pytest
 
-from motif.agent import App
-from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.kernel.effects.state import EffectState
-from motif.agent.sdk import Context
-from motif.agent.sdk.execution.recovery import FirstRecovery, JournalRecoveryFailed, RecoveryState
-from motif.agent.sdk.execution.runtime import services_of
+from tystio.agent import App
+from tystio.agent.ext.storage.journal import FileEffectJournal
+from tystio.agent.kernel.effects.state import EffectState
+from tystio.agent.sdk import Context
+from tystio.agent.sdk.execution.recovery import FirstRecovery, JournalRecoveryFailed, RecoveryState
+from tystio.agent.sdk.execution.runtime import services_of
 
 
 def state_of(recovery: FirstRecovery) -> RecoveryState:

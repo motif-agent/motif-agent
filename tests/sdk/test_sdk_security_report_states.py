@@ -3,19 +3,19 @@ from typing import Any
 
 import pytest
 
-from motif.agent.app import Permission
-from motif.agent.kernel.operation import OperationKind
-from motif.agent.kernel.policy.view import BundlePhase
-from motif.agent.kernel.signing import HmacVerifier
-from motif.agent.sdk.security.assembly import ProtectionFacts
-from motif.agent.sdk.security.config import (
+from tystio.agent.app import Permission
+from tystio.agent.kernel.operation import OperationKind
+from tystio.agent.kernel.policy.view import BundlePhase
+from tystio.agent.kernel.signing import HmacVerifier
+from tystio.agent.sdk.security.assembly import ProtectionFacts
+from tystio.agent.sdk.security.config import (
     Protection,
     ProtectionStatus,
     SecurityPosture,
     SigningPath,
 )
-from motif.agent.sdk.security.report import build_security_report
-from motif.agent.sdk.security.validation import DurableStateFacts, InformationFlowDeclaration
+from tystio.agent.sdk.security.report import build_security_report
+from tystio.agent.sdk.security.validation import DurableStateFacts, InformationFlowDeclaration
 
 ACTIVE = ProtectionStatus.ACTIVE
 DISABLED = ProtectionStatus.DISABLED

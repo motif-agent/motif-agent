@@ -6,14 +6,14 @@ from typing import Any
 
 import pytest
 
-from motif.agent.cli.commands import main
-from motif.agent.devtools.span_trace import (
+from otel_support import file_runtime, top
+from tystio.agent.cli.commands import main
+from tystio.agent.devtools.span_trace import (
     SpanFileUnavailable,
     build_span_trace,
     read_spans,
     trace_spans,
 )
-from otel_support import file_runtime, top
 
 
 def record_run(path: Path, run_id: str, *, failing_check: bool = False) -> None:
@@ -76,8 +76,8 @@ def test_json_output_is_the_span_tree_of_the_run(
     ]
     delegate = entry["children"][1]
     [child_run] = delegate["children"]
-    assert child_run["attributes"]["motif.run_id"] == "demo~leaf.1"
-    assert child_run["attributes"]["motif.parent_run"] == "demo"
+    assert child_run["attributes"]["tystio.run_id"] == "demo~leaf.1"
+    assert child_run["attributes"]["tystio.parent_run"] == "demo"
     assert record["span_count"] == 17
     assert "input.value" not in json.dumps(record)
 
@@ -166,7 +166,7 @@ def test_a_complete_last_line_without_a_newline_is_still_read(tmp_path: Path) ->
     path = tmp_path / "s.jsonl"
     path.write_text(
         json.dumps(
-            span_record("agent.run", "a1", None, **{"motif.run_id": "r", "motif.unit": "run"})
+            span_record("agent.run", "a1", None, **{"tystio.run_id": "r", "tystio.unit": "run"})
         ),
         encoding="utf-8",
     )
@@ -180,8 +180,8 @@ def test_spans_without_a_known_parent_are_listed_separately(
     path = tmp_path / "orphans.jsonl"
     write_lines(
         path,
-        span_record("agent.run", "a1", None, **{"motif.run_id": "r", "motif.unit": "run"}),
-        span_record("agent.operation lost", "a2", "zz", **{"motif.run_id": "r"}),
+        span_record("agent.run", "a1", None, **{"tystio.run_id": "r", "tystio.unit": "run"}),
+        span_record("agent.operation lost", "a2", "zz", **{"tystio.run_id": "r"}),
     )
     assert main(["trace", "--spans", str(path), "--run", "r", "--format", "tree"]) == 0
     assert capsys.readouterr().out.splitlines() == [
@@ -202,8 +202,8 @@ def test_text_from_a_span_file_cannot_inject_control_characters(
     evil = "x\x1b[31m\nfake"
     write_lines(
         path,
-        span_record("agent.run", "a1", None, **{"motif.run_id": "r", "motif.unit": "run"}),
-        span_record(f"agent.operation {evil}", "a2", "a1", **{"motif.run_id": "r"}),
+        span_record("agent.run", "a1", None, **{"tystio.run_id": "r", "tystio.unit": "run"}),
+        span_record(f"agent.operation {evil}", "a2", "a1", **{"tystio.run_id": "r"}),
     )
     assert main(["trace", "--spans", str(path), "--run", "r", "--format", "tree"]) == 0
     out = capsys.readouterr().out
@@ -270,8 +270,8 @@ def test_a_span_whose_links_or_events_are_not_lists_is_an_invalid_line(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], damage: dict[str, Any]
 ) -> None:
     path = tmp_path / "s.jsonl"
-    run = span_record("run", "s1", None, **{"motif.run_id": "r1", "motif.unit": "run"})
-    other = span_record("run", "s2", None, **{"motif.run_id": "other", "motif.unit": "run"})
+    run = span_record("run", "s1", None, **{"tystio.run_id": "r1", "tystio.unit": "run"})
+    other = span_record("run", "s2", None, **{"tystio.run_id": "other", "tystio.unit": "run"})
     write_lines(path, run, {**other, **damage})
     assert main(["trace", "--spans", str(path), "--run", "r1", "--format", "tree"]) == 0
     captured = capsys.readouterr()
@@ -283,7 +283,7 @@ def test_a_span_whose_links_or_events_are_not_lists_is_an_invalid_line(
 
 def test_a_span_without_links_or_events_is_still_read(tmp_path: Path) -> None:
     path = tmp_path / "s.jsonl"
-    record = span_record("run", "s1", None, **{"motif.run_id": "r1", "motif.unit": "run"})
+    record = span_record("run", "s1", None, **{"tystio.run_id": "r1", "tystio.unit": "run"})
     write_lines(path, {**record, "links": None, "events": None})
     del record["links"], record["events"]
     write_lines(tmp_path / "bare.jsonl", record)
@@ -298,7 +298,7 @@ def test_a_release_event_with_malformed_attributes_is_shown_without_them(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], output: str
 ) -> None:
     path = tmp_path / "s.jsonl"
-    record = span_record("run", "s1", None, **{"motif.run_id": "r1", "motif.unit": "run"})
+    record = span_record("run", "s1", None, **{"tystio.run_id": "r1", "tystio.unit": "run"})
     record["events"] = [{"name": "release.decided", "attributes": [1]}]
     write_lines(path, record)
     assert main(["trace", "--spans", str(path), "--run", "r1", "--format", output]) == 0
@@ -307,7 +307,7 @@ def test_a_release_event_with_malformed_attributes_is_shown_without_them(
 
 def test_a_span_file_over_the_size_limit_is_unavailable(tmp_path: Path) -> None:
     path = tmp_path / "s.jsonl"
-    record = span_record("run", "s1", None, **{"motif.run_id": "r1", "motif.unit": "run"})
+    record = span_record("run", "s1", None, **{"tystio.run_id": "r1", "tystio.unit": "run"})
     write_lines(path, record)
     size = path.stat().st_size
     assert len(read_spans(path, max_bytes=size).spans) == 1
@@ -319,9 +319,9 @@ def test_a_span_tree_deeper_than_the_recursion_limit_renders(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     depth = sys.getrecursionlimit() + 100
-    root = span_record("run", "s0", None, **{"motif.run_id": "r1", "motif.unit": "run"})
+    root = span_record("run", "s0", None, **{"tystio.run_id": "r1", "tystio.unit": "run"})
     chain = [
-        span_record(f"step{index}", f"s{index}", f"s{index - 1}", **{"motif.run_id": "r1"})
+        span_record(f"step{index}", f"s{index}", f"s{index - 1}", **{"tystio.run_id": "r1"})
         for index in range(1, depth)
     ]
     path = tmp_path / "deep.jsonl"

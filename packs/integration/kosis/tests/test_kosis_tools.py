@@ -1,4 +1,4 @@
-from motif.packs import kosis
+from tystio.packs import kosis
 
 
 def test_the_pack_declares_its_name_group_and_codes() -> None:

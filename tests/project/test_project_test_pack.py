@@ -64,10 +64,10 @@ def test_the_guard_refuses_a_pack_outside_the_allowed_ones(monkeypatch: pytest.M
     try:
         assert any(isinstance(finder, guard) for finder in sys.meta_path)
         finder = guard()
-        assert finder.find_spec("motif.packs.ko.number") is None
-        assert finder.find_spec("motif.agent") is None
-        with pytest.raises(ImportError, match="does not list kr in \\[tool.motif\\] packs"):
-            finder.find_spec("motif.packs.kr")
+        assert finder.find_spec("tystio.packs.ko.number") is None
+        assert finder.find_spec("tystio.agent") is None
+        with pytest.raises(ImportError, match="does not list kr in \\[tool.tystio\\] packs"):
+            finder.find_spec("tystio.packs.kr")
     finally:
         sys.meta_path[:] = [item for item in sys.meta_path if not isinstance(item, guard)]
 
@@ -131,7 +131,7 @@ def test_the_licenses_follow_the_requirements_of_the_pack_extra() -> None:
             [sys.executable, "-c", script, "pdf"], check=True, capture_output=True, text=True
         ).stdout
     )
-    assert {"motif-agent", "pypdf", "cryptography"} <= set(pdf)
+    assert {"tystio-agent", "pypdf", "cryptography"} <= set(pdf)
     assert "httpx2" not in pdf
-    assert "motif-viewer" not in pdf
+    assert "tystio-viewer" not in pdf
     assert test_pack.license_problems(pdf) == []

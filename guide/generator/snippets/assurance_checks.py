@@ -1,7 +1,7 @@
 import asyncio
 
-from motif.agent.blocks.assurance import ComplianceVerifier, InjectionVerifier
-from motif.agent.sdk import OutputGate
+from tystio.agent.blocks.assurance import ComplianceVerifier, InjectionVerifier
+from tystio.agent.sdk import OutputGate
 
 compliance = ComplianceVerifier(
     "answer.compliant",

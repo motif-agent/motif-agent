@@ -7,16 +7,16 @@ from typing import Any
 import pytest
 
 from block_fakes import running, verified
-from motif.agent.blocks import json_value
-from motif.agent.blocks.calculate import CalculationVerifier, calculate
-from motif.agent.blocks.classify import AllowedLabelVerifier, Choice, Classification
-from motif.agent.blocks.date import DateVerifier, ResolvedDate
-from motif.agent.blocks.entity import Linked, MasterCodeVerifier
-from motif.agent.blocks.guardrail import GuardrailDecision, GuardrailFinding, GuardrailResult
-from motif.agent.blocks.repository.master import MasterProvider, MasterQuery, MasterRecord
-from motif.agent.blocks.repository.search import Document
-from motif.agent.blocks.state import DialogueState
-from motif.agent.sdk import Verdict
+from tystio.agent.blocks import json_value
+from tystio.agent.blocks.calculate import CalculationVerifier, calculate
+from tystio.agent.blocks.classify import AllowedLabelVerifier, Choice, Classification
+from tystio.agent.blocks.date import DateVerifier, ResolvedDate
+from tystio.agent.blocks.entity import Linked, MasterCodeVerifier
+from tystio.agent.blocks.guardrail import GuardrailDecision, GuardrailFinding, GuardrailResult
+from tystio.agent.blocks.repository.master import MasterProvider, MasterQuery, MasterRecord
+from tystio.agent.blocks.repository.search import Document
+from tystio.agent.blocks.state import DialogueState
+from tystio.agent.sdk import Verdict
 
 
 def test_json_value_turns_block_results_into_plain_json() -> None:

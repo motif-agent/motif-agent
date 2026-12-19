@@ -4,11 +4,20 @@ from typing import Any
 import pytest
 
 from block_fakes import EventLog, running, verified
-from motif.agent.blocks import date, normalize, pii
-from motif.agent.kernel.audit import AuditEventType
-from motif.agent.sdk import Context, OutputGate, Profile, Runtime, SdkError, Setting, Verdict, block
-from motif.agent.sdk.execution.assembly import profiled_verifiers
-from motif.agent.sdk.execution.runtime import services_of
+from tystio.agent.blocks import date, normalize, pii
+from tystio.agent.kernel.audit import AuditEventType
+from tystio.agent.sdk import (
+    Context,
+    OutputGate,
+    Profile,
+    Runtime,
+    SdkError,
+    Setting,
+    Verdict,
+    block,
+)
+from tystio.agent.sdk.execution.assembly import profiled_verifiers
+from tystio.agent.sdk.execution.runtime import services_of
 
 greeting: Setting[str] = Setting("greet.word", check=lambda value: _require_text(value))
 

@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-from motif.packs.kr import glossary
+from tystio.packs.kr import glossary
 
 SOURCE = Path(glossary.__file__).parent
 

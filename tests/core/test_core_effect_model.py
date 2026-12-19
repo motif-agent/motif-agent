@@ -11,12 +11,12 @@ from hypothesis.stateful import RuleBasedStateMachine, invariant, precondition, 
 
 from hypothesis_support import run_machine
 from journal_contract import SETTLE_STATES, Behaviour, Remote, rig
-from motif.agent.adapters.journal.memory import InMemoryJournal
-from motif.agent.ext.storage.journal import FileEffectJournal
-from motif.agent.kernel.effects.errors import EffectRecordExists, JournalUnavailable, RetryNotSafe
-from motif.agent.kernel.effects.outcome import EffectOutcome
-from motif.agent.kernel.effects.state import LEGAL_TRANSITIONS, EffectState, RecoveryMode
-from motif.agent.ports.journal import EffectJournal
+from tystio.agent.adapters.journal.memory import InMemoryJournal
+from tystio.agent.ext.storage.journal import FileEffectJournal
+from tystio.agent.kernel.effects.errors import EffectRecordExists, JournalUnavailable, RetryNotSafe
+from tystio.agent.kernel.effects.outcome import EffectOutcome
+from tystio.agent.kernel.effects.state import LEGAL_TRANSITIONS, EffectState, RecoveryMode
+from tystio.agent.ports.journal import EffectJournal
 
 S = EffectState
 BASES = ("e1", "e2")

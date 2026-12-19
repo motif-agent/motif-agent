@@ -1,6 +1,6 @@
 import pytest
 
-from motif.packs.ko import hangul
+from tystio.packs.ko import hangul
 
 EVERY_SYLLABLE = "".join(chr(code) for code in range(0xAC00, 0xD7A4))
 

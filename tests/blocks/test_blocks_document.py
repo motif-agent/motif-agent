@@ -9,8 +9,8 @@ from typing import Any, cast
 import pytest
 
 from block_fakes import plain, running, scripted
-from motif.agent.blocks import document
-from motif.agent.blocks.document import (
+from tystio.agent.blocks import document
+from tystio.agent.blocks.document import (
     PARSE_PROMPT,
     ParsedDocument,
     ParsedPage,
@@ -18,9 +18,9 @@ from motif.agent.blocks.document import (
     ParseResponseInvalid,
     ParserProvider,
 )
-from motif.agent.blocks.document.service import MAX_BYTES, MAX_PAGE_CHARS, MAX_PAGES
-from motif.agent.blocks.repository.model import ModelRequest
-from motif.agent.kernel.operation import MediationDenied
+from tystio.agent.blocks.document.service import MAX_BYTES, MAX_PAGE_CHARS, MAX_PAGES
+from tystio.agent.blocks.repository.model import ModelRequest
+from tystio.agent.kernel.operation import MediationDenied
 
 PDF = b"%PDF-1.7 fake document bytes"
 DIGEST = hashlib.sha256(PDF).hexdigest()
@@ -235,7 +235,7 @@ async def test_pymupdf_provider_needs_a_pdf_and_names_the_missing_extra(
     fake_modules(monkeypatch, {"pymupdf": ModuleNotFoundError("gone", name="pymupdf")})
     with ThreadPoolExecutor(max_workers=1) as threads:
         provider = ParserProvider.pymupdf(executor=cast(ProcessPoolExecutor, threads))
-        with pytest.raises(ImportError, match=r"pip install 'motif-agent\[pymupdf\]'"):
+        with pytest.raises(ImportError, match=r"pip install 'tystio-agent\[pymupdf\]'"):
             await provider.parse(ParseRequest(PDF, "application/pdf"))
 
 
@@ -302,7 +302,7 @@ async def test_docling_provider_refuses_bad_page_counts_and_non_pdfs(
 async def test_docling_provider_names_the_missing_extra(monkeypatch: pytest.MonkeyPatch) -> None:
     missing = ModuleNotFoundError("No module named 'docling'", name="docling")
     fake_modules(monkeypatch, {"docling.datamodel.base_models": missing})
-    with pytest.raises(ImportError, match=r"pip install 'motif-agent\[docling\]'"):
+    with pytest.raises(ImportError, match=r"pip install 'tystio-agent\[docling\]'"):
         await ParserProvider.docling().parse(ParseRequest(PDF, "application/pdf"))
 
 

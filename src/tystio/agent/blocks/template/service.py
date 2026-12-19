@@ -1,0 +1,28 @@
+from collections.abc import Mapping
+from string import Template
+
+from tystio.agent.blocks.common import BlockInvalid
+
+MODULE = "blocks/template/service.py"
+
+
+class TemplateInvalid(BlockInvalid): ...
+
+
+def parsed(template: str) -> Template:
+    parsed_template = Template(template)
+    if not parsed_template.is_valid():
+        raise TemplateInvalid(
+            f"{MODULE}: template: has a malformed placeholder; "
+            "write ${name} with an ASCII identifier and $$ for a dollar sign"
+        )
+    return parsed_template
+
+
+def rendered(template: str, values: Mapping[str, object]) -> str:
+    parsed_template = parsed(template)
+    names = parsed_template.get_identifiers()
+    missing = [name for name in names if values.get(name) is None]
+    if missing:
+        raise TemplateInvalid(f"{MODULE}: values: missing a value for: {', '.join(missing)}")
+    return parsed_template.substitute({name: str(values[name]) for name in names})

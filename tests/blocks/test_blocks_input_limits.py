@@ -4,17 +4,17 @@ from typing import Any
 import pytest
 
 from block_fakes import running, scripted
-from motif.agent.blocks.answer import answer
-from motif.agent.blocks.batch import classify
-from motif.agent.blocks.chunk import chunk
-from motif.agent.blocks.chunk.service import MAX_CHUNKS, MAX_DOCUMENT_CHARS
-from motif.agent.blocks.common import MAX_ITEMS, MAX_TEXT_CHARS
-from motif.agent.blocks.date import resolve
-from motif.agent.blocks.entity import link
-from motif.agent.blocks.generate import generate
-from motif.agent.blocks.repository.master import MasterProvider
-from motif.agent.blocks.repository.search import Document, SearchProvider
-from motif.agent.blocks.retrieve import retrieve
+from tystio.agent.blocks.answer import answer
+from tystio.agent.blocks.batch import classify
+from tystio.agent.blocks.chunk import chunk
+from tystio.agent.blocks.chunk.service import MAX_CHUNKS, MAX_DOCUMENT_CHARS
+from tystio.agent.blocks.common import MAX_ITEMS, MAX_TEXT_CHARS
+from tystio.agent.blocks.date import resolve
+from tystio.agent.blocks.entity import link
+from tystio.agent.blocks.generate import generate
+from tystio.agent.blocks.repository.master import MasterProvider
+from tystio.agent.blocks.repository.search import Document, SearchProvider
+from tystio.agent.blocks.retrieve import retrieve
 
 OVER_TEXT = "x" * (MAX_TEXT_CHARS + 1)
 

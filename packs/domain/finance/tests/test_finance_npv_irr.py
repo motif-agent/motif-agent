@@ -2,8 +2,8 @@ from decimal import Decimal
 
 import pytest
 
-from motif.packs.finance import _common
-from motif.packs.finance.valuation import irr, npv
+from tystio.packs.finance import _common
+from tystio.packs.finance.valuation import irr, npv
 
 NPV = "valuation/npv.py"
 IRR = "valuation/irr.py"

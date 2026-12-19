@@ -1,7 +1,7 @@
 import pytest
 
-from motif.agent.sdk import json_value
-from motif.packs.us import identifier
+from tystio.agent.sdk import json_value
+from tystio.packs.us import identifier
 
 EMPLOYER_PREFIXES = {
     *range(1, 7),

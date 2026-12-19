@@ -11,24 +11,24 @@ from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel
 
 from block_fakes import running
-from motif.agent.ext.integrations.langchain import (
+from tystio.agent.ext.integrations.langchain import (
     LangChainModel,
     LangChainTool,
     MediatedChatModel,
     chat_model_adapter,
     tool_adapter,
 )
-from motif.agent.kernel.digest import UnverifiableValue
-from motif.agent.kernel.effects.errors import DefinitelyNotExecuted
-from motif.agent.kernel.effects.ids import EffectIds
-from motif.agent.kernel.effects.outcome import EffectOutcome
-from motif.agent.kernel.effects.state import EffectState
-from motif.agent.kernel.operation import MODEL_ACTION, Operation, OperationKind
-from motif.agent.kernel.principal import PrincipalContext, PrincipalRef
-from motif.agent.recipes.tool_execution import run_tool
-from motif.agent.sdk import Context as SdkContext
-from motif.agent.sdk import block
-from motif.agent.sdk.errors import ToolOutcomeUnconfirmed
+from tystio.agent.kernel.digest import UnverifiableValue
+from tystio.agent.kernel.effects.errors import DefinitelyNotExecuted
+from tystio.agent.kernel.effects.ids import EffectIds
+from tystio.agent.kernel.effects.outcome import EffectOutcome
+from tystio.agent.kernel.effects.state import EffectState
+from tystio.agent.kernel.operation import MODEL_ACTION, Operation, OperationKind
+from tystio.agent.kernel.principal import PrincipalContext, PrincipalRef
+from tystio.agent.recipes.tool_execution import run_tool
+from tystio.agent.sdk import Context as SdkContext
+from tystio.agent.sdk import block
+from tystio.agent.sdk.errors import ToolOutcomeUnconfirmed
 
 ME = PrincipalRef("user", "u")
 OPERATION = Operation(

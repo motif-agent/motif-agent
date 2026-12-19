@@ -4,8 +4,8 @@ from typing import Any
 
 import pytest
 
-from motif.agent.kernel.audit import AuditEvent, AuditEventType
-from motif.agent.sdk import (
+from tystio.agent.kernel.audit import AuditEvent, AuditEventType
+from tystio.agent.sdk import (
     MODEL_ACTION,
     Context,
     OperationKind,

@@ -6,13 +6,13 @@ import pytest
 
 from block_fakes import EventLog, running
 from locale_fakes import resolve_day_words
-from motif.agent.blocks import date as dates
-from motif.agent.blocks.clarify import Slot
-from motif.agent.blocks.extract import EntityType
-from motif.agent.blocks.repository.model import ModelProvider, ModelRequest
-from motif.agent.blocks.state import DialogueState
-from motif.agent.recipes.slot_filling import SlotTurn, fill_slots
-from motif.agent.sdk import Context
+from tystio.agent.blocks import date as dates
+from tystio.agent.blocks.clarify import Slot
+from tystio.agent.blocks.extract import EntityType
+from tystio.agent.blocks.repository.model import ModelProvider, ModelRequest
+from tystio.agent.blocks.state import DialogueState
+from tystio.agent.recipes.slot_filling import SlotTurn, fill_slots
+from tystio.agent.sdk import Context
 
 TODAY = date(2026, 11, 30)
 PHONE = EntityType("phone", "mobile number", patterns=(r"01\d-\d{3,4}-\d{4}",))

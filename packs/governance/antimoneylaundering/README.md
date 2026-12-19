@@ -1,15 +1,15 @@
-# motif.packs.antimoneylaundering
+# tystio.packs.antimoneylaundering
 
-Anti-money laundering governance pack for [motif-agent](https://github.com/motif-agent/motif-agent): currency transaction, suspicious transaction and customer due diligence duties.
+Anti-money laundering governance pack for [tystio-agent](https://github.com/motif-agent/motif-agent): currency transaction, suspicious transaction and customer due diligence duties.
 
 ```bash
-pip install "motif-agent[antimoneylaundering]"
+pip install "tystio-agent[antimoneylaundering]"
 ```
 
 ```python
-from motif.packs import antimoneylaundering
+from tystio.packs import antimoneylaundering
 ```
 
-The pack ships in `motif-packs`; the `antimoneylaundering` extra installs it and its third-party packages.
+The pack ships in `tystio-packs`; the `antimoneylaundering` extra installs it and its third-party packages.
 
 The pack is a decision aid, not legal advice: verify its results against the law in force.

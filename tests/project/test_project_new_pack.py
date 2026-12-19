@@ -37,7 +37,7 @@ def test_a_new_pack_is_scaffolded_and_built_into_the_core(
     before = tomllib.loads((copy / "packs" / "pyproject.toml").read_text(encoding="utf-8"))
     assert new_pack.main(["acme", "--group", "domain", "--root", str(copy), "--no-lock"]) == 0
     project = copy / "packs" / "domain" / "acme"
-    source = project / "src" / "motif" / "packs" / "acme"
+    source = project / "src" / "tystio" / "packs" / "acme"
     assert (project / "README.md").is_file() and (source / "py.typed").is_file()
     assert not (project / "LICENSE").exists()
     root = tomllib.loads((copy / "pyproject.toml").read_text(encoding="utf-8"))
@@ -46,19 +46,19 @@ def test_a_new_pack_is_scaffolded_and_built_into_the_core(
     assert set(settings) == {"tool"} and set(settings["tool"]) == {"pytest"}
     version = root["project"]["version"]
     core_extras = root["project"]["optional-dependencies"]
-    assert core_extras["acme"] == [f"motif-packs[acme]=={version}"]
+    assert core_extras["acme"] == [f"tystio-packs[acme]=={version}"]
     assert list(core_extras)[-2:] == ["acme", "all"]
     meta = packs["project"]
     extras = meta["optional-dependencies"]
     assert extras["acme"] == [] and list(extras)[-2:] == ["acme", "all"]
     assert extras["all"] == before["project"]["optional-dependencies"]["all"]
-    assert list(meta["entry-points"]["motif.packs"].items())[-1] == (
+    assert list(meta["entry-points"]["tystio.packs"].items())[-1] == (
         "acme",
-        "motif.packs.acme:pack",
+        "tystio.packs.acme:pack",
     )
     assert "entry-points" not in root["project"]
     wheel = packs["tool"]["hatch"]["build"]["targets"]["wheel"]
-    assert wheel["packages"][-1] == "domain/acme/src/motif"
+    assert wheel["packages"][-1] == "domain/acme/src/tystio"
     assert wheel["dev-mode-dirs"][-1] == "domain/acme/src"
     sdist = packs["tool"]["hatch"]["build"]["targets"]["sdist"]
     assert sdist["only-include"][-1] == "domain/acme"
@@ -66,16 +66,16 @@ def test_a_new_pack_is_scaffolded_and_built_into_the_core(
     assert set_version.version_problems(copy) == []
     monkeypatch.syspath_prepend(str(project / "src"))
     readme = (project / "README.md").read_text(encoding="utf-8")
-    assert readme.startswith("# motif.packs.acme\n")
-    assert "acme domain pack for [motif-agent](https://github.com" in readme
-    assert "ships in `motif-packs`; the `acme` extra" in readme
+    assert readme.startswith("# tystio.packs.acme\n")
+    assert "acme domain pack for [tystio-agent](https://github.com" in readme
+    assert "ships in `tystio-packs`; the `acme` extra" in readme
     test = (project / "tests" / "test_acme_tools.py").read_text(encoding="utf-8")
     namespace: dict[str, Any] = {}
     try:
         exec(compile(test, "test_acme_tools.py", "exec"), namespace)
         namespace["test_the_pack_declares_its_name_group_and_codes"]()
     finally:
-        sys.modules.pop("motif.packs.acme", None)
+        sys.modules.pop("tystio.packs.acme", None)
     assert namespace["acme"].pack.group == "domain"
     glossary = (project / "tests" / "test_acme_glossary.py").read_text(encoding="utf-8")
     assert (source / "glossary.py").is_file() and "glossary.AVOID" in glossary
@@ -98,7 +98,7 @@ def test_language_and_locale_packs_declare_their_codes(
 ) -> None:
     name, _, group = arguments[:3]
     assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 0
-    source = copy / "packs" / group / name / "src" / "motif" / "packs" / name
+    source = copy / "packs" / group / name / "src" / "tystio" / "packs" / name
     assert declared in (source / "__init__.py").read_text(encoding="utf-8")
     assert (source / "glossary.py").exists() is glossary
 
@@ -129,7 +129,7 @@ def test_a_title_and_summary_describe_the_pack(copy: Path) -> None:
     arguments = ["acme", "--group", "domain", "--title", "Acme", "--summary", "Acme invoices"]
     assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 0
     readme = (copy / "packs" / "domain" / "acme" / "README.md").read_text(encoding="utf-8")
-    assert "Acme domain pack for [motif-agent](" in readme
+    assert "Acme domain pack for [tystio-agent](" in readme
     assert "): Acme invoices." in readme
 
 
@@ -140,7 +140,7 @@ def test_a_pyproject_without_pack_entries_is_refused() -> None:
         new_pack.registered_in_packs(
             "\n[project.optional-dependencies]\nsql = []\n", "acme", "domain"
         )
-    text = '\n[project.optional-dependencies]\nall = []\n\n[project.entry-points."motif.packs"]\n'
+    text = '\n[project.optional-dependencies]\nall = []\n\n[project.entry-points."tystio.packs"]\n'
     with pytest.raises(ValueError, match="cannot find packages under"):
         new_pack.registered_in_packs(
             text + "\n[tool.hatch.build.targets.wheel]\n", "acme", "domain"
@@ -159,7 +159,7 @@ def test_quotes_in_a_title_or_summary_reach_the_readme_as_written(copy: Path) ->
     arguments = ["sw", "--group", "language", "--title", 'The "sw"', "--summary", summary]
     assert new_pack.main([*arguments, "--root", str(copy), "--no-lock"]) == 0
     readme = (copy / "packs" / "language" / "sw" / "README.md").read_text(encoding="utf-8")
-    assert 'The "sw" language pack for [motif-agent](' in readme
+    assert 'The "sw" language pack for [tystio-agent](' in readme
     assert f"): {summary}." in readme
     assert set_version.version_problems(copy) == []
 
@@ -185,10 +185,10 @@ def test_a_shared_pack_sets_the_flag_and_links_the_shared_code(
     assert new_pack.main(arguments) == 0
     project = copy / "packs" / "language" / "sw"
     settings = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
-    assert settings["tool"]["motif"] == {"shared": True}
+    assert settings["tool"]["tystio"] == {"shared": True}
     assert settings["tool"]["pytest"]["ini_options"]["pythonpath"] == ["tests/shared"]
     shared = copy / "packs" / "_shared"
-    assert not (project / "src" / "motif" / "packs" / "sw" / "_shared").exists()
+    assert not (project / "src" / "tystio" / "packs" / "sw" / "_shared").exists()
     links = {project / "tests" / "shared": shared / "tests"}
     for link, target in links.items():
         assert link.is_symlink() and link.resolve() == target.resolve()
@@ -201,6 +201,6 @@ def test_a_pack_without_shared_has_no_flag_and_no_links(copy: Path) -> None:
     assert new_pack.main(["sw", "--group", "language", "--root", str(copy), "--no-lock"]) == 0
     project = copy / "packs" / "language" / "sw"
     settings = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
-    assert "motif" not in settings.get("tool", {})
+    assert "tystio" not in settings.get("tool", {})
     assert "pythonpath" not in settings["tool"]["pytest"]["ini_options"]
     assert not (project / "tests" / "shared").is_symlink()

@@ -5,9 +5,9 @@ import httpx2
 import pytest
 
 from bridge_fakes import API, Inspections, Upstream, running, seam_for
-from motif.agent.bridge.contract import RequestRefused
-from motif.agent.bridge.transport import CredentialTransport, MediatedHttp, ResponseTooLarge
-from motif.agent.bridge.transport_httpx import HttpxBridge
+from tystio.agent.bridge.contract import RequestRefused
+from tystio.agent.bridge.transport import CredentialTransport, MediatedHttp, ResponseTooLarge
+from tystio.agent.bridge.transport_httpx import HttpxBridge
 
 
 @pytest.mark.parametrize(

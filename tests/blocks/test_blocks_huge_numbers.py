@@ -2,10 +2,10 @@ import json
 
 import pytest
 
-from motif.agent.blocks.repository.master import MasterResponseInvalid, score_of
-from motif.agent.blocks.repository.model import ModelResponseInvalid, embedded_vector
-from motif.agent.blocks.repository.search import Document, SearchResponseInvalid, document_from
-from motif.agent.blocks.rerank.service import RerankResponseInvalid, ranked_documents
+from tystio.agent.blocks.repository.master import MasterResponseInvalid, score_of
+from tystio.agent.blocks.repository.model import ModelResponseInvalid, embedded_vector
+from tystio.agent.blocks.repository.search import Document, SearchResponseInvalid, document_from
+from tystio.agent.blocks.rerank.service import RerankResponseInvalid, ranked_documents
 
 HUGE = json.loads("1" + "0" * 400)
 

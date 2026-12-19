@@ -121,13 +121,13 @@ async def test_the_viewer_run_panel_runs_each_agent(
 @pytest.mark.parametrize("name", sorted(build_browser_examples.APP_MODULES))
 def test_a_built_page_bundles_this_release_and_every_file_it_fetches(name: str) -> None:
     files = build_browser_examples.built_files(name)
-    bundled = json.loads(files["motif_src.json"])
-    source = (ROOT / "src" / "motif" / "agent" / "sdk" / "__init__.py").read_text(encoding="utf-8")
-    assert bundled["motif/agent/sdk/__init__.py"] == source
-    assert "motif/viewer/__init__.py" in bundled
+    bundled = json.loads(files["tystio_src.json"])
+    source = (ROOT / "src" / "tystio" / "agent" / "sdk" / "__init__.py").read_text(encoding="utf-8")
+    assert bundled["tystio/agent/sdk/__init__.py"] == source
+    assert "tystio/viewer/__init__.py" in bundled
     fetched = set(FETCHED.findall(files["index.html"] + files["devtools.js"]))
     served = {*files, "pyodide/pyodide.js", "pyodide/stdlib_zip.js", "pyodide/python_stdlib.json"}
-    assert "motif_src.json" in fetched
+    assert "tystio_src.json" in fetched
     assert fetched <= served
 
 

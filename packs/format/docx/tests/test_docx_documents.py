@@ -15,16 +15,16 @@ from docx_support import (
     table,
     tablerow,
 )
-from motif.agent.blocks import document as blocks
-from motif.agent.blocks.document import MAX_PAGE_CHARS, MAX_PAGES
-from motif.agent.sdk import Runtime
-from motif.packs import docx
-from motif.packs.docx import DocxParser, _walk, body, text
-from motif.packs.docx import parser as docx_parser
-from motif.packs.docx import table as tables
-from motif.packs.docx.body import ListItem, Paragraph
-from motif.packs.docx.parser import MEDIA_TYPES
 from package_support import content_types
+from tystio.agent.blocks import document as blocks
+from tystio.agent.blocks.document import MAX_PAGE_CHARS, MAX_PAGES
+from tystio.agent.sdk import Runtime
+from tystio.packs import docx
+from tystio.packs.docx import DocxParser, _walk, body, text
+from tystio.packs.docx import parser as docx_parser
+from tystio.packs.docx import table as tables
+from tystio.packs.docx.body import ListItem, Paragraph
+from tystio.packs.docx.parser import MEDIA_TYPES
 
 SIMPLE = document(para("Title"), para("First ", "paragraph"), para("Second"))
 

@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import motif.agent
+import tystio.agent
 from workspace import ROOT, Rule, rule_table
 
 OWN_FOLDERS = ("tests", "scripts", "packs")
@@ -13,7 +13,7 @@ OWN_FOLDERS = ("tests", "scripts", "packs")
 
 def code_paths(root: Path = ROOT) -> list[str]:
     """The core's source here, or else the installed core, so names the core uses count as used."""
-    core = "src" if (root / "src").is_dir() else str(Path(motif.agent.__file__).parent)
+    core = "src" if (root / "src").is_dir() else str(Path(tystio.agent.__file__).parent)
     return [core, *(folder for folder in OWN_FOLDERS if (root / folder).is_dir())]
 
 

@@ -1,4 +1,4 @@
-<p class="lead">제어할 동작에 맞춰 Motif를 적용할 범위를 선택하세요.</p>
+<p class="lead">제어할 동작에 맞춰 Tystio를 적용할 범위를 선택하세요.</p>
 <h2 id="choose">API 고르기</h2>
 <p><code>App</code>으로 시작하세요. 가이드의 예제는 <code>App</code>을 쓰며, 모델, 도구, 검사, 에이전트를 한곳에서 등록합니다. 코드가 이미 만든 결과만 검사하려면 <code>OutputGate</code>를 쓰세요. 요청 수명 주기를 이미 관리하는 프레임워크 안처럼 실행을 직접 열어야 할 때만 <code>Runtime</code>을 직접 쓰세요(<a href="https://github.com/motif-agent/motif-agent/blob/main/examples/06_runtime_without_app.py"><code>06_runtime_without_app.py</code></a>). 앱에서는 <code>app.runtime</code>으로 같은 객체를 얻을 수 있습니다.</p>
 <table><thead><tr><th scope="col">API</th><th scope="col">선택 기준</th><th scope="col">결과</th></tr></thead><tbody>
@@ -16,11 +16,11 @@ block failed:answer.present</code></pre>
 <p><code>app.runtime</code>에 처음 접근하기 전에 등록을 마칩니다. 관련 선언은 <code>Module</code>로 묶어 <code>app.include</code>로 추가할 수 있습니다. 런타임과 앱이 소유한 연결을 정리하려면 <code>await app.aclose()</code>를 호출합니다.</p>
 
 <h2 id="fastapi">HTTP로 송출 결정 전달하기</h2>
-<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[fastapi]==0.4.0&quot; uvicorn</code></pre>
+<pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;tystio-agent[fastapi]==0.4.0&quot; uvicorn</code></pre>
 <p><code>fastapi</code> 추가 의존성을 설치합니다. 아래 로컬 엔드포인트는 요청마다 실행을 하나 열고 송출 결정을 HTTP 응답으로 변환합니다.</p>
 <div class="snip"><div class="snip-head"><span>service.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%SERVICE_CODE%%</code></pre></div>
 <p><code>service.py</code>로 저장하고 로컬에서 Uvicorn을 시작할 때 개발 환경임을 명시하세요. SECURE 런타임에서는 인증된 요청에서 주체를 만드는 함수를 <code>install(api, app, principal=...)</code>에 전달합니다.</p>
-<pre class="code" data-language="bash" tabindex="0"><code>MOTIF_ENV=development uvicorn service:api</code></pre>
+<pre class="code" data-language="bash" tabindex="0"><code>TYSTIO_ENV=development uvicorn service:api</code></pre>
 <pre class="code" data-language="bash" tabindex="0"><code>curl -i http://127.0.0.1:8000/greeting</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>HTTP/1.1 200 OK
 
@@ -31,14 +31,14 @@ block failed:answer.present</code></pre>
 %%DIAGRAM:bridges%%
 <p>업스트림 서비스마다 provider를 등록하고, 에이전트 안에서 현재 <code>ctx</code>로 공급사 클라이언트를 만듭니다. 그 클라이언트를 거친 요청만 중재됩니다. Claude와 OpenAI의 완성된 예제는 <a href="#connect-model">실제 모델 연결하기</a>에 있습니다.</p>
 <h3 id="bridge-http">HTTP, Anthropic, OpenAI</h3>
-<p><code>app.provider(name, origins=[...], kind="model")</code>로 provider를 등록합니다. 모델이 아닌 서비스는 <code>kind="service"</code>로 등록하며, 감사 기록에는 각각 <code>model_call</code>, <code>service_call</code>로 남습니다. 실행 안에서 <code>http.client(ctx, name)</code>(<code>from motif.agent.bridge import http</code>)은 관리 전송 계층을 쓰는 HTTP 클라이언트를, <code>anthropic_client(ctx)</code>(<code>motif.agent.bridge.anthropic</code>)는 <code>AsyncAnthropic</code> 클라이언트를 돌려줍니다. 앱에 필요한 출처만 허용하세요.</p>
-<p>provider가 보낼 수 있는 요청을 제한하려면 <code>app.provider</code>나 <code>MediatedHttp</code>의 <code>inspect=</code>에 규칙 집합을 넘깁니다. <code>Ruleset.check</code>(<code>motif.agent.bridge.ruleset</code>)는 메서드, 경로, 본문 키, 쿼리 키, beta, 도구 중 목록에 없는 것이 있는 요청을 거부합니다. <code>ruleset_from_json</code>과 <code>ruleset_to_json</code>(<code>motif.agent.bridge.ruleset_json</code>)은 규칙 집합을 JSON 문자열로 바꾸고 다시 읽습니다.</p>
+<p><code>app.provider(name, origins=[...], kind="model")</code>로 provider를 등록합니다. 모델이 아닌 서비스는 <code>kind="service"</code>로 등록하며, 감사 기록에는 각각 <code>model_call</code>, <code>service_call</code>로 남습니다. 실행 안에서 <code>http.client(ctx, name)</code>(<code>from tystio.agent.bridge import http</code>)은 관리 전송 계층을 쓰는 HTTP 클라이언트를, <code>anthropic_client(ctx)</code>(<code>tystio.agent.bridge.anthropic</code>)는 <code>AsyncAnthropic</code> 클라이언트를 돌려줍니다. 앱에 필요한 출처만 허용하세요.</p>
+<p>provider가 보낼 수 있는 요청을 제한하려면 <code>app.provider</code>나 <code>MediatedHttp</code>의 <code>inspect=</code>에 규칙 집합을 넘깁니다. <code>Ruleset.check</code>(<code>tystio.agent.bridge.ruleset</code>)는 메서드, 경로, 본문 키, 쿼리 키, beta, 도구 중 목록에 없는 것이 있는 요청을 거부합니다. <code>ruleset_from_json</code>과 <code>ruleset_to_json</code>(<code>tystio.agent.bridge.ruleset_json</code>)은 규칙 집합을 JSON 문자열로 바꾸고 다시 읽습니다.</p>
 <h3 id="bridge-sdks">Gemini, Mistral, Cohere, Ollama</h3>
 <p>각 도우미는 같은 이름의 extra가 필요하고, <code>provider=</code>를 주지 않으면 같은 이름의 provider를 씁니다. Vertex AI는 <code>gemini_client</code>에 <code>vertexai=True, project=…, location=…</code>을 넘기고 <code>https://&lt;location&gt;-aiplatform.googleapis.com</code>을 허용합니다. Mistral의 동기 메서드는 중재가 볼 수 없으므로 거부됩니다.</p>
-<pre class="code" data-language="python" tabindex="0"><code>from motif.agent.bridge.gemini import gemini_client
-from motif.agent.bridge.mistral import mistral_client
-from motif.agent.bridge.cohere import cohere_client
-from motif.agent.bridge.ollama import ollama_client
+<pre class="code" data-language="python" tabindex="0"><code>from tystio.agent.bridge.gemini import gemini_client
+from tystio.agent.bridge.mistral import mistral_client
+from tystio.agent.bridge.cohere import cohere_client
+from tystio.agent.bridge.ollama import ollama_client
 
 app.provider(&quot;gemini&quot;, origins=[&quot;https://generativelanguage.googleapis.com&quot;], kind=&quot;model&quot;)
 app.provider(&quot;mistral&quot;, origins=[&quot;https://api.mistral.ai&quot;], kind=&quot;model&quot;)
@@ -53,8 +53,8 @@ ollama = ollama_client(ctx, host=&quot;http://127.0.0.1:11434&quot;)</code></pre
 <h3 id="bridge-compatible">Azure OpenAI, vLLM, Groq</h3>
 <p><code>AsyncOpenAI</code>나 <code>AsyncAzureOpenAI</code>에 <code>http_client=http.client(ctx, name)</code>을 넘기고 <code>base_url</code>의 출처를 허용합니다. Azure 키를 실행 밖에 두려면 provider가 <code>CredentialTransport</code>로 키를 붙이게 합니다.</p>
 <pre class="code" data-language="python" tabindex="0"><code>from openai import AsyncAzureOpenAI
-from motif.agent.bridge import http
-from motif.agent.bridge.transport import CredentialTransport
+from tystio.agent.bridge import http
+from tystio.agent.bridge.transport import CredentialTransport
 
 app.provider(
     &quot;azure&quot;,
@@ -66,25 +66,25 @@ app.provider(
 # inside an agent
 client = AsyncAzureOpenAI(http_client=http.client(ctx, &quot;azure&quot;), ...)</code></pre>
 <h3 id="bridge-openai-agents">OpenAI Agents SDK</h3>
-<p><code>openai-agents</code> extra를 설치하면 <code>motif.agent.bridge.openai_agents</code>의 <code>function_tools</code>, <code>agents_model</code>, <code>run_config</code>를 쓸 수 있습니다. <code>run_config(ctx, model)</code>은 모든 에이전트의 모델 호출을 등록된 <code>openai</code> provider로 보내고, 전송 계층 밖으로 데이터를 보내는 SDK 추적을 끕니다. <code>function_tools</code>의 도구는 <code>ctx.call</code>로 실행됩니다.</p>
+<p><code>openai-agents</code> extra를 설치하면 <code>tystio.agent.bridge.openai_agents</code>의 <code>function_tools</code>, <code>agents_model</code>, <code>run_config</code>를 쓸 수 있습니다. <code>run_config(ctx, model)</code>은 모든 에이전트의 모델 호출을 등록된 <code>openai</code> provider로 보내고, 전송 계층 밖으로 데이터를 보내는 SDK 추적을 끕니다. <code>function_tools</code>의 도구는 <code>ctx.call</code>로 실행됩니다.</p>
 <pre class="code" data-language="python" tabindex="0"><code>from agents import Agent, Runner
-from motif.agent.bridge.openai_agents import run_config
+from tystio.agent.bridge.openai_agents import run_config
 
-# inside a Motif agent
+# inside a Tystio agent
 result = await Runner.run(agent, question, run_config=run_config(ctx, &quot;gpt-4.1-mini&quot;))</code></pre>
 <h3 id="bridge-pydantic-ai">pydantic-ai</h3>
-<p><code>pydantic-ai</code> extra를 설치하면 <code>motif.agent.bridge.pydantic_ai</code>의 <code>pydantic_tools</code>와 <code>openai_provider</code>를 쓸 수 있습니다. 다른 pydantic-ai provider에는 <code>http_client=http.client(ctx, name)</code>을 넘깁니다. 등록한 도구는 <code>ctx.call</code>로 실행됩니다.</p>
+<p><code>pydantic-ai</code> extra를 설치하면 <code>tystio.agent.bridge.pydantic_ai</code>의 <code>pydantic_tools</code>와 <code>openai_provider</code>를 쓸 수 있습니다. 다른 pydantic-ai provider에는 <code>http_client=http.client(ctx, name)</code>을 넘깁니다. 등록한 도구는 <code>ctx.call</code>로 실행됩니다.</p>
 <pre class="code" data-language="python" tabindex="0"><code>from pydantic_ai import Agent
 from pydantic_ai.models.openai import OpenAIChatModel
-from motif.agent.bridge.pydantic_ai import openai_provider
+from tystio.agent.bridge.pydantic_ai import openai_provider
 
-# inside a Motif agent
+# inside a Tystio agent
 model = OpenAIChatModel(&quot;gpt-4.1-mini&quot;, provider=openai_provider(ctx))
 result = await Agent(model).run(question)</code></pre>
 <h3 id="bridge-frameworks">LangChain</h3>
-<p><code>langchain</code> extra는 <code>motif.agent.ext.integrations.langchain</code>의 <code>chat_model_adapter</code>와 <code>MediatedChatModel</code>을 제공합니다. 대응하는 모델 경로를 등록하고 중재 모델의 <code>ainvoke</code>를 쓰세요. MCP 서버는 <a href="#integration/bridge-mcp">다음 절</a>에서 다룹니다.</p>
+<p><code>langchain</code> extra는 <code>tystio.agent.ext.integrations.langchain</code>의 <code>chat_model_adapter</code>와 <code>MediatedChatModel</code>을 제공합니다. 대응하는 모델 경로를 등록하고 중재 모델의 <code>ainvoke</code>를 쓰세요. MCP 서버는 <a href="#integration/bridge-mcp">다음 절</a>에서 다룹니다.</p>
 <h3 id="bridge-mcp">MCP 서버</h3>
-<p><code>mcp</code> extra는 <code>motif.agent.ext.integrations.mcp</code>에 <code>mcp_toolset(session, resource, allow)</code>를 제공합니다. 서버의 도구 목록을 받아 <code>allow</code>에 적은 도구만 남기며, 도구마다 입력 검사를 붙일 수 있습니다. 남긴 도구는 <code>app.tool</code>로 등록하세요. 그러면 다른 도구처럼 <code>ctx.call</code>, 정책, 효과 저널을 거칩니다. 부수 효과가 있는 도구에는 그에 맞는 <code>recovery</code> 방식이나 키를 주세요.</p>
+<p><code>mcp</code> extra는 <code>tystio.agent.ext.integrations.mcp</code>에 <code>mcp_toolset(session, resource, allow)</code>를 제공합니다. 서버의 도구 목록을 받아 <code>allow</code>에 적은 도구만 남기며, 도구마다 입력 검사를 붙일 수 있습니다. 남긴 도구는 <code>app.tool</code>로 등록하세요. 그러면 다른 도구처럼 <code>ctx.call</code>, 정책, 효과 저널을 거칩니다. 부수 효과가 있는 도구에는 그에 맞는 <code>recovery</code> 방식이나 키를 주세요.</p>
 <div class="snip"><div class="snip-head"><span>mcp_tools.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%MCP_TOOLS_CODE%%</code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code>python mcp_tools.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>tools [&#x27;add&#x27;]
@@ -94,7 +94,7 @@ result = await Agent(model).run(question)</code></pre>
 <p>인자는 도구의 <code>inputSchema</code>(JSON Schema 2020-12)로 먼저 검사하고, 그다음 입력 검사를 거칩니다. 둘 중 하나라도 통과하지 못하면 <code>DefinitelyNotExecuted</code>가 나므로 서버에는 아무것도 가지 않고 효과는 <code>failed</code>로 끝납니다. 스키마 밖의 문서를 참조하는 스키마는 거부합니다. 서버가 제공하지 않는 이름을 <code>allow</code>에 적으면 불러올 때 <code>ValueError</code>가 납니다. 서버가 오류로 표시한 결과나 <code>max_result_bytes</code>(1 MiB)를 넘는 결과는 <code>McpToolFailed</code>를 일으킵니다.</p>
 <p>서비스에서는 세션으로 <code>McpConnection(open_session)</code>을 넘기세요. <code>open_session</code>은 연결된 <code>mcp</code> 클라이언트 세션을 내주는 비동기 컨텍스트 관리자를 돌려줍니다. 연결은 <code>connect_timeout_seconds</code>(10초) 안에 세션을 열고, 세션을 잃으면 새로 엽니다. 그 시간 안에 열린 세션을 찾지 못한 호출은 <code>DefinitelyNotExecuted</code>를 일으킵니다. <code>follow_tool_changes(toolset, connection)</code>을 백그라운드 작업으로 돌리면 서버의 도구 목록 변경 알림을 받고 <code>poll_seconds</code>(60초)마다 목록을 다시 받습니다. 스키마가 바뀐 도구는 <code>toolset.stale</code>에 오르고, 프로세스를 다시 시작해 새로 등록할 때까지 거부됩니다.</p>
 <h3 id="bridge-tools">직접 돌리는 모델 루프</h3>
-<p>모델의 도구 루프를 직접 돌릴 때는 <code>motif.agent.bridge.tools</code>의 <code>described_tools(ctx, tools)</code>가 등록된 도구를 모델이 쓸 형태로 바꿔 줍니다. <code>name</code>, <code>description</code>(독스트링), 인자의 JSON Schema, 그리고 <code>ctx.call</code>로 도구를 불러 텍스트를 돌려주는 비동기 <code>run</code>이 들어 있습니다. <code>names="route"</code>를 주면 함수 이름 대신 경로 이름을 씁니다. 모델 제공사가 실행하는 도구처럼 Motif 밖에서 도는 도구에는 <code>ExternalTools(resource, checks)</code>로 이름마다 입력 검사를 붙입니다. <code>providers</code>마다 <code>route.adapter</code>를 등록하고, 도구를 실행하기 전에 <code>await tools.authorize(ctx, name, arguments)</code>를 부르세요. 검사가 예외를 던지면 거부되고, 호출은 <code>invoke</code>로 중재되고 감사됩니다.</p>
+<p>모델의 도구 루프를 직접 돌릴 때는 <code>tystio.agent.bridge.tools</code>의 <code>described_tools(ctx, tools)</code>가 등록된 도구를 모델이 쓸 형태로 바꿔 줍니다. <code>name</code>, <code>description</code>(독스트링), 인자의 JSON Schema, 그리고 <code>ctx.call</code>로 도구를 불러 텍스트를 돌려주는 비동기 <code>run</code>이 들어 있습니다. <code>names="route"</code>를 주면 함수 이름 대신 경로 이름을 씁니다. 모델 제공사가 실행하는 도구처럼 Tystio 밖에서 도는 도구에는 <code>ExternalTools(resource, checks)</code>로 이름마다 입력 검사를 붙입니다. <code>providers</code>마다 <code>route.adapter</code>를 등록하고, 도구를 실행하기 전에 <code>await tools.authorize(ctx, name, arguments)</code>를 부르세요. 검사가 예외를 던지면 거부되고, 호출은 <code>invoke</code>로 중재되고 감사됩니다.</p>
 <div class="snip"><div class="snip-head"><span>tool_bridge.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%TOOL_BRIDGE_CODE%%</code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code>python tool_bridge.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>offered lookup [&#x27;city&#x27;]
@@ -102,33 +102,33 @@ ran {&quot;city&quot;: &quot;Seoul&quot;, &quot;forecast&quot;: &quot;sunny&quot
 authorized read_file notes.txt
 refused read_file: absolute paths are not allowed</code></pre>
 <h3 id="bridge-proxy">하위 프로세스의 모델 트래픽</h3>
-<p>Claude Agent SDK는 별도 프로세스를 띄우고, 그 프로세스가 직접 모델에 연결합니다. <code>motif.agent.bridge.proxy</code>의 <code>model_proxy(seam, ctx, *, api_key)</code>(extra <code>claude-agent-sdk</code>)는 실행마다 루프백 HTTP 서버를 띄워 요청을 등록된 공급자로 넘기므로, 그 요청도 중재되고 감사됩니다. <code>endpoint.environment</code>를 하위 프로세스의 환경으로 넘기세요. 예를 들면 <code>ClaudeAgentOptions(env=endpoint.environment)</code>입니다. 여기에는 <code>ANTHROPIC_BASE_URL</code>과 프록시 전용 토큰인 <code>ANTHROPIC_API_KEY</code>가 들어 있습니다. 실제 키는 프록시에만 있고, 토큰 없는 요청은 <code>401</code>을 받습니다.</p>
+<p>Claude Agent SDK는 별도 프로세스를 띄우고, 그 프로세스가 직접 모델에 연결합니다. <code>tystio.agent.bridge.proxy</code>의 <code>model_proxy(seam, ctx, *, api_key)</code>(extra <code>claude-agent-sdk</code>)는 실행마다 루프백 HTTP 서버를 띄워 요청을 등록된 공급자로 넘기므로, 그 요청도 중재되고 감사됩니다. <code>endpoint.environment</code>를 하위 프로세스의 환경으로 넘기세요. 예를 들면 <code>ClaudeAgentOptions(env=endpoint.environment)</code>입니다. 여기에는 <code>ANTHROPIC_BASE_URL</code>과 프록시 전용 토큰인 <code>ANTHROPIC_API_KEY</code>가 들어 있습니다. 실제 키는 프록시에만 있고, 토큰 없는 요청은 <code>401</code>을 받습니다.</p>
 <div class="snip"><div class="snip-head"><span>model_proxy.py</span><button class="copy" type="button">복사</button></div><pre class="code" data-language="python" tabindex="0"><code>%%MODEL_PROXY_CODE%%</code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code>python model_proxy.py</code></pre>
 <pre class="code" data-language="txt" tabindex="0"><code>statuses [200, 401]
 upstream saw [&#x27;sk-real-key&#x27;]</code></pre>
 <p>상위 서버는 기본이 <code>https://api.anthropic.com</code>이며 공급자의 origin 가운데 하나여야 합니다. 요청 하나는 전체 <code>timeout</code>(600초), 도착까지 <code>read_timeout</code>(30초) 안에 끝나야 하고, 프록시는 연결을 최대 <code>max_connections</code>(64)개까지 받습니다. <code>async with</code> 블록이 끝나면 서버도 멈춥니다.</p>
-<p>직접 작성한 어댑터에서는 입력과 출력의 계약을 모두 검사하세요. 모델과 도구 값은 Motif의 JSON 스냅샷으로 표현할 수 있어야 합니다. 부동소수점으로 반올림될 수 있는 정확한 소수 값은 문자열로 전달합니다.</p>
+<p>직접 작성한 어댑터에서는 입력과 출력의 계약을 모두 검사하세요. 모델과 도구 값은 Tystio의 JSON 스냅샷으로 표현할 수 있어야 합니다. 부동소수점으로 반올림될 수 있는 정확한 소수 값은 문자열로 전달합니다.</p>
 
 <h2 id="frameworks">지원하는 프레임워크</h2>
-<p>연동은 모두 선택입니다. 그 extra를 설치해야 하고, Motif의 다른 부분은 그 프레임워크를 import하지 않습니다. 버전 범위는 <code>pyproject.toml</code>에 적은 extra의 요구 사항이고, CI는 잠금 파일이 그 범위 안에서 고른 최신 버전으로 테스트합니다. 표의 진입점을 거친 요청과 도구 호출만 중재하고, 코드가 그 밖으로 보내는 것은 중재하지 않습니다.</p>
+<p>연동은 모두 선택입니다. 그 extra를 설치해야 하고, Tystio의 다른 부분은 그 프레임워크를 import하지 않습니다. 버전 범위는 <code>pyproject.toml</code>에 적은 extra의 요구 사항이고, CI는 잠금 파일이 그 범위 안에서 고른 최신 버전으로 테스트합니다. 표의 진입점을 거친 요청과 도구 호출만 중재하고, 코드가 그 밖으로 보내는 것은 중재하지 않습니다.</p>
 <table><thead><tr><th scope="col">프레임워크</th><th scope="col">Extra (버전 범위)</th><th scope="col">진입점</th><th scope="col">중재하는 것</th><th scope="col">중재하지 않는 것</th></tr></thead><tbody>
-<tr><th scope="row">일반 Python</th><td>없음</td><td><code>motif.agent.app</code>·<code>motif.agent.sdk</code>의 <code>App</code>, <code>Runtime</code>, <code>OutputGate</code></td><td><code>app.model</code>로 등록한 모델 함수, <code>@app.tool</code> 도구, <code>ctx.release</code>나 <code>OutputGate</code>에 넘긴 결과</td><td>코드가 직접 부르는 함수</td></tr>
-<tr><th scope="row">OpenAI SDK</th><td><code>openai</code> (<code>openai&gt;=3.0</code>)</td><td><code>motif.agent.ext.integrations.providers.openai</code>의 <code>openai_client</code>, 또는 <code>AsyncOpenAI(http_client=http.client(ctx, name))</code></td><td>관리 transport로 등록된 provider의 출처에 보내는 요청</td><td>관리 <code>http_client</code> 없이 만든 클라이언트</td></tr>
-<tr><th scope="row">OpenAI Agents SDK</th><td><code>openai-agents</code> (<code>openai-agents&gt;=0.26</code>)</td><td><code>motif.agent.bridge.openai_agents</code>의 <code>run_config</code>, <code>agents_model</code>, <code>function_tools</code></td><td>모든 에이전트의 모델 호출(<code>openai</code> provider 경유), <code>function_tools</code>의 도구는 <code>ctx.call</code>로 실행, SDK 자체 추적은 끔</td><td>에이전트에 직접 붙인 도구</td></tr>
-<tr><th scope="row">Anthropic SDK</th><td><code>anthropic</code> (<code>anthropic&gt;=1.0</code>)</td><td><code>motif.agent.bridge.anthropic</code>의 <code>anthropic_client(ctx)</code></td><td>그 <code>AsyncAnthropic</code> 클라이언트의 요청</td><td>실행 밖에서 만든 클라이언트</td></tr>
-<tr><th scope="row">Claude Agent SDK</th><td><code>claude-agent-sdk</code> (<code>claude-agent-sdk&gt;=0.2.189</code>)</td><td><code>motif.agent.bridge.claude_agent</code>의 <code>tool_gate</code>, <code>claude_tools</code></td><td>게이트가 허용하거나 거부하는 도구 사용</td><td><code>model_proxy</code>를 거치지 않는 SDK 자체의 모델 연결</td></tr>
-<tr><th scope="row">Pydantic AI</th><td><code>pydantic-ai</code> (<code>pydantic-ai-slim[openai]&gt;=2.80</code>)</td><td><code>motif.agent.bridge.pydantic_ai</code>의 <code>openai_provider</code>, <code>pydantic_tools</code></td><td>provider를 거친 모델 요청, 등록한 도구는 <code>ctx.call</code>로</td><td><code>http_client=http.client(ctx, name)</code>를 주지 않은 다른 provider</td></tr>
-<tr><th scope="row">Gemini, Mistral, Cohere, Ollama</th><td><code>gemini</code>, <code>mistral</code>, <code>cohere</code>, <code>ollama</code></td><td><code>motif.agent.bridge.*</code>의 <code>gemini_client</code>, <code>mistral_client</code>, <code>cohere_client</code>, <code>ollama_client</code></td><td>그 클라이언트의 요청. Mistral의 동기 메서드는 거부</td><td>실행 밖에서 만든 클라이언트</td></tr>
-<tr><th scope="row">Amazon Bedrock</th><td><code>bedrock</code> (<code>boto3&gt;=1.35</code>)</td><td><code>motif.agent.bridge.bedrock_boto</code>의 <code>MediatedBoto</code></td><td>허용한 출처로 가는 <code>bedrock-runtime</code> 요청</td><td>다른 AWS 서비스</td></tr>
-<tr><th scope="row">LangChain</th><td><code>langchain</code> (<code>langchain-core&gt;=1.0</code>)</td><td><code>motif.agent.ext.integrations.langchain</code>의 <code>MediatedChatModel</code>, <code>chat_model_adapter</code>, <code>mediated_tool</code></td><td>중재 채팅 모델의 <code>ainvoke</code>, <code>mediated_tool</code>로 감싼 도구</td><td>감싸지 않은 채팅 모델과 도구</td></tr>
+<tr><th scope="row">일반 Python</th><td>없음</td><td><code>tystio.agent.app</code>·<code>tystio.agent.sdk</code>의 <code>App</code>, <code>Runtime</code>, <code>OutputGate</code></td><td><code>app.model</code>로 등록한 모델 함수, <code>@app.tool</code> 도구, <code>ctx.release</code>나 <code>OutputGate</code>에 넘긴 결과</td><td>코드가 직접 부르는 함수</td></tr>
+<tr><th scope="row">OpenAI SDK</th><td><code>openai</code> (<code>openai&gt;=3.0</code>)</td><td><code>tystio.agent.ext.integrations.providers.openai</code>의 <code>openai_client</code>, 또는 <code>AsyncOpenAI(http_client=http.client(ctx, name))</code></td><td>관리 transport로 등록된 provider의 출처에 보내는 요청</td><td>관리 <code>http_client</code> 없이 만든 클라이언트</td></tr>
+<tr><th scope="row">OpenAI Agents SDK</th><td><code>openai-agents</code> (<code>openai-agents&gt;=0.26</code>)</td><td><code>tystio.agent.bridge.openai_agents</code>의 <code>run_config</code>, <code>agents_model</code>, <code>function_tools</code></td><td>모든 에이전트의 모델 호출(<code>openai</code> provider 경유), <code>function_tools</code>의 도구는 <code>ctx.call</code>로 실행, SDK 자체 추적은 끔</td><td>에이전트에 직접 붙인 도구</td></tr>
+<tr><th scope="row">Anthropic SDK</th><td><code>anthropic</code> (<code>anthropic&gt;=1.0</code>)</td><td><code>tystio.agent.bridge.anthropic</code>의 <code>anthropic_client(ctx)</code></td><td>그 <code>AsyncAnthropic</code> 클라이언트의 요청</td><td>실행 밖에서 만든 클라이언트</td></tr>
+<tr><th scope="row">Claude Agent SDK</th><td><code>claude-agent-sdk</code> (<code>claude-agent-sdk&gt;=0.2.189</code>)</td><td><code>tystio.agent.bridge.claude_agent</code>의 <code>tool_gate</code>, <code>claude_tools</code></td><td>게이트가 허용하거나 거부하는 도구 사용</td><td><code>model_proxy</code>를 거치지 않는 SDK 자체의 모델 연결</td></tr>
+<tr><th scope="row">Pydantic AI</th><td><code>pydantic-ai</code> (<code>pydantic-ai-slim[openai]&gt;=2.80</code>)</td><td><code>tystio.agent.bridge.pydantic_ai</code>의 <code>openai_provider</code>, <code>pydantic_tools</code></td><td>provider를 거친 모델 요청, 등록한 도구는 <code>ctx.call</code>로</td><td><code>http_client=http.client(ctx, name)</code>를 주지 않은 다른 provider</td></tr>
+<tr><th scope="row">Gemini, Mistral, Cohere, Ollama</th><td><code>gemini</code>, <code>mistral</code>, <code>cohere</code>, <code>ollama</code></td><td><code>tystio.agent.bridge.*</code>의 <code>gemini_client</code>, <code>mistral_client</code>, <code>cohere_client</code>, <code>ollama_client</code></td><td>그 클라이언트의 요청. Mistral의 동기 메서드는 거부</td><td>실행 밖에서 만든 클라이언트</td></tr>
+<tr><th scope="row">Amazon Bedrock</th><td><code>bedrock</code> (<code>boto3&gt;=1.35</code>)</td><td><code>tystio.agent.bridge.bedrock_boto</code>의 <code>MediatedBoto</code></td><td>허용한 출처로 가는 <code>bedrock-runtime</code> 요청</td><td>다른 AWS 서비스</td></tr>
+<tr><th scope="row">LangChain</th><td><code>langchain</code> (<code>langchain-core&gt;=1.0</code>)</td><td><code>tystio.agent.ext.integrations.langchain</code>의 <code>MediatedChatModel</code>, <code>chat_model_adapter</code>, <code>mediated_tool</code></td><td>중재 채팅 모델의 <code>ainvoke</code>, <code>mediated_tool</code>로 감싼 도구</td><td>감싸지 않은 채팅 모델과 도구</td></tr>
 <tr><th scope="row">LangGraph</th><td><code>langchain</code></td><td>그래프 노드 안에서 쓰는 LangChain 진입점</td><td>LangChain과 같음</td><td>그래프 상태와 라우팅. 전용 LangGraph 어댑터와 예제는 아직 없음</td></tr>
-<tr><th scope="row">MCP</th><td><code>mcp</code> (<code>mcp&gt;=2.3,&lt;3</code>)</td><td><code>motif.agent.ext.integrations.mcp</code>의 <code>mcp_toolset</code>, <code>McpConnection</code></td><td>관리 경로로 등록하고 복구 방식을 정한 각 MCP 도구</td><td>툴셋 밖에서 부르는 서버</td></tr>
-<tr><th scope="row">FastAPI</th><td><code>fastapi</code> (<code>fastapi&gt;=0.110</code>)</td><td><code>motif.agent.ext.integrations.fastapi</code>의 <code>install</code>, <code>motif_context</code>, <code>release_response</code></td><td>요청마다 실행 하나, 응답은 공개 판단으로 만듦</td><td><code>motif_context</code>를 쓰지 않는 라우트</td></tr>
-<tr><th scope="row">OpenTelemetry</th><td><code>otel</code>, <code>otel-file</code> (<code>opentelemetry-api&gt;=1.27</code>)</td><td><code>motif.agent.ext.integrations.otel</code></td><td>실행, 연산, 공개 판단의 span을 내보냄. 인자와 본문 수집은 기본으로 꺼짐</td><td>관측만 하고 중재하지 않음</td></tr>
+<tr><th scope="row">MCP</th><td><code>mcp</code> (<code>mcp&gt;=2.3,&lt;3</code>)</td><td><code>tystio.agent.ext.integrations.mcp</code>의 <code>mcp_toolset</code>, <code>McpConnection</code></td><td>관리 경로로 등록하고 복구 방식을 정한 각 MCP 도구</td><td>툴셋 밖에서 부르는 서버</td></tr>
+<tr><th scope="row">FastAPI</th><td><code>fastapi</code> (<code>fastapi&gt;=0.110</code>)</td><td><code>tystio.agent.ext.integrations.fastapi</code>의 <code>install</code>, <code>tystio_context</code>, <code>release_response</code></td><td>요청마다 실행 하나, 응답은 공개 판단으로 만듦</td><td><code>tystio_context</code>를 쓰지 않는 라우트</td></tr>
+<tr><th scope="row">OpenTelemetry</th><td><code>otel</code>, <code>otel-file</code> (<code>opentelemetry-api&gt;=1.27</code>)</td><td><code>tystio.agent.ext.integrations.otel</code></td><td>실행, 연산, 공개 판단의 span을 내보냄. 인자와 본문 수집은 기본으로 꺼짐</td><td>관측만 하고 중재하지 않음</td></tr>
 </tbody></table>
 <p>중재되는 호출은 비동기입니다. 실행 중인 이벤트 루프가 없는 코드를 위한 동기 진입점은 <code>App.run</code>과 <code>OutputGate.check</code>입니다.</p>
 <h2 id="unsupported">아직 지원하지 않는 것</h2>
 <p>LiteLLM, CrewAI, Temporal 연동은 없습니다. LiteLLM 프록시는 HTTP provider(<code>app.provider</code>에 그 출처를 주고 <code>http.client</code> 사용)로 부를 수 있고, 이 경우 요청은 중재하지만 LiteLLM의 라우팅은 알지 못합니다.</p>
 <h2 id="testing">호출과 송출 결정 테스트하기</h2>
-<p><code>motif.agent.sdk.testing.Scripted</code>로 모델을 바꾸고, 허용된 호출, 어댑터 실행 전에 거부되는 호출, 유효하지 않은 후보를 보류하는 송출을 각각 테스트하세요. 완성된 pytest 예제와 CI용 <code>motif-agent run --fail-on-block</code> 명령은 <a href="#testing">에이전트 테스트와 CI</a>에 있습니다.</p>
+<p><code>tystio.agent.sdk.testing.Scripted</code>로 모델을 바꾸고, 허용된 호출, 어댑터 실행 전에 거부되는 호출, 유효하지 않은 후보를 보류하는 송출을 각각 테스트하세요. 완성된 pytest 예제와 CI용 <code>tystio-agent run --fail-on-block</code> 명령은 <a href="#testing">에이전트 테스트와 CI</a>에 있습니다.</p>

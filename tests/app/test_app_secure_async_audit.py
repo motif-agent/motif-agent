@@ -8,18 +8,18 @@ from typing import Any
 import pytest
 
 from app_support import MODEL_PERMISSION, TEST_PRINCIPAL, secure_kwargs
-from motif.agent import App
-from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink, ThreadedAuditSink
-from motif.agent.ext.audit.jsonl import JsonlAuditSink
-from motif.agent.kernel.audit import AuditEvent
-from motif.agent.kernel.permission_value import Permission
-from motif.agent.sdk import Context, ReleaseDecision, ReleaseResult, ToolOutcomeUnconfirmed
-from motif.agent.sdk.audit.emitter import (
+from tystio.agent import App
+from tystio.agent.ext.audit.asynchronous import AsyncJsonlAuditSink, ThreadedAuditSink
+from tystio.agent.ext.audit.jsonl import JsonlAuditSink
+from tystio.agent.kernel.audit import AuditEvent
+from tystio.agent.kernel.permission_value import Permission
+from tystio.agent.sdk import Context, ReleaseDecision, ReleaseResult, ToolOutcomeUnconfirmed
+from tystio.agent.sdk.audit.emitter import (
     AUDIT_UNAVAILABLE,
     RUN_IDENTITY_ATTRIBUTE,
     AuditWriteFailed,
 )
-from motif.agent.sdk.execution.runtime import services_of
+from tystio.agent.sdk.execution.runtime import services_of
 
 STALL_LIMIT_SECONDS = 5.0
 STALLED_WRITE_TIMEOUT_SECONDS = 0.5
@@ -191,7 +191,7 @@ async def test_an_unrecorded_run_end_suspends_the_run(tmp_path: Path) -> None:
 
 
 async def test_reusing_a_suspended_run_id_is_refused_as_an_active_id(tmp_path: Path) -> None:
-    from motif.agent.sdk import RunIdActive
+    from tystio.agent.sdk import RunIdActive
 
     harness, log, sink = faulty(tmp_path)
     log.before = failing_on("run.completed")

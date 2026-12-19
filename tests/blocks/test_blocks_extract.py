@@ -3,8 +3,8 @@ from typing import Any
 import pytest
 
 from block_fakes import codes, plain, running, scripted, verified
-from motif.agent.blocks.common import MAX_TEXT_CHARS
-from motif.agent.blocks.extract import (
+from tystio.agent.blocks.common import MAX_TEXT_CHARS
+from tystio.agent.blocks.extract import (
     Entity,
     EntityType,
     Extraction,
@@ -12,9 +12,9 @@ from motif.agent.blocks.extract import (
     SpanInSourceVerifier,
     extract,
 )
-from motif.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
-from motif.agent.kernel.operation import MediationDenied
-from motif.agent.sdk import Verdict
+from tystio.agent.blocks.repository.model import ModelRequest, ModelResponseInvalid
+from tystio.agent.kernel.operation import MediationDenied
+from tystio.agent.sdk import Verdict
 
 TEXT = "Call 010-1234-5678 or mail kim@example.com, then 010-9999-0000."
 TYPES = (EntityType("phone", "mobile number"), EntityType("email"))

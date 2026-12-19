@@ -2,9 +2,9 @@ import asyncio
 
 import httpx2
 
-from motif.agent.app import App
-from motif.agent.bridge.proxy import model_proxy
-from motif.agent.sdk import Context
+from tystio.agent.app import App
+from tystio.agent.bridge.proxy import model_proxy
+from tystio.agent.sdk import Context
 
 seen_keys: list[str] = []
 

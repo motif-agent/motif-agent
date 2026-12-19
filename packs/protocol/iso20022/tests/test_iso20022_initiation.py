@@ -5,9 +5,9 @@ from typing import Any
 
 import pytest
 
-from motif.agent.contracts import Money
-from motif.packs.iso20022.message import _xml_write, initiation
-from motif.packs.iso20022.message.party import Account, Agent, Party, Remittance
+from tystio.agent.contracts import Money
+from tystio.packs.iso20022.message import _xml_write, initiation
+from tystio.packs.iso20022.message.party import Account, Agent, Party, Remittance
 
 CURRENT = """<?xml version="1.0" encoding="UTF-8"?>
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.09"

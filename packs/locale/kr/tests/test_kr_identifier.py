@@ -2,8 +2,8 @@ import random
 
 import pytest
 
-from motif.agent.sdk import json_value
-from motif.packs.kr import identifier
+from tystio.agent.sdk import json_value
+from tystio.packs.kr import identifier
 
 BUSINESS_WEIGHTS = (1, 3, 7, 1, 3, 7, 1, 3, 5)
 

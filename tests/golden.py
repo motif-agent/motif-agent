@@ -2,11 +2,11 @@ import os
 from pathlib import Path
 
 GOLDEN = Path(__file__).resolve().parent / "golden"
-UPDATE = "MOTIF_UPDATE_GOLDEN"
+UPDATE = "TYSTIO_UPDATE_GOLDEN"
 
 
 def assert_golden(name: str, text: str) -> None:
-    """``text`` equals tests/golden/<name>; ``MOTIF_UPDATE_GOLDEN=1`` rewrites the file instead."""
+    """``text`` equals tests/golden/<name>; ``TYSTIO_UPDATE_GOLDEN=1`` rewrites the file instead."""
     path = GOLDEN / name
     if os.environ.get(UPDATE) == "1":
         path.parent.mkdir(exist_ok=True)

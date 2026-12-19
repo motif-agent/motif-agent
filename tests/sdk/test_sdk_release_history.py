@@ -1,5 +1,7 @@
+import asyncio
+import itertools
 import warnings
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, cast
 
 import pytest
@@ -27,6 +29,7 @@ from motif.agent.sdk.execution.scopes import (
     ReleaseHistoryFull,
     ReleaseLedger,
 )
+from motif.agent.sdk.testing import GROWTH, LINEAR_LIMIT, size_growth
 from multi_agent_support import counting
 
 PAST_THE_OLD_LIMIT = 1025
@@ -123,6 +126,22 @@ async def test_an_agent_may_return_its_first_release_after_many_others(scope: st
         result = await calls_releases_many(ctx)
     assert result.decision is ReleaseDecision.RELEASE
     assert result.value == {"n": 0}
+
+
+def test_releasing_many_results_takes_time_in_proportion_to_their_number() -> None:
+    each = 400 // GROWTH
+
+    def prepare(times: int) -> Callable[[], object]:
+        runtime = runtime_of([releases_many])
+        run_ids = itertools.count()
+
+        async def release_all() -> None:
+            async with runtime.run(f"run-{next(run_ids)}") as ctx:
+                await releases_many(ctx, each * times)
+
+        return lambda: asyncio.run(release_all())
+
+    assert size_growth(prepare) < LINEAR_LIMIT
 
 
 @pytest.mark.parametrize("scope", ["agent", "union"])

@@ -156,15 +156,17 @@ class ReceiptAuthority:
         return held.tag != newer.tag and self._supersession_refusal(held, newer) is None
 
     def _supersession_refusal(self, held: Receipt, newer: Receipt) -> str | None:
-        if self.standing_of(held) not in _GENUINE_STANDINGS:
-            return "held_not_genuine"
-        if self.standing_of(newer) is not ReceiptState.VALID:
-            return "newer_not_genuine"
         same_check = (
             held.subject_digest == newer.subject_digest
             and held.verifier_identity == newer.verifier_identity
         )
-        if not same_check or newer.issued_at < held.issued_at:
+        if not same_check:
+            return "not_a_newer_check"
+        if self.standing_of(held) not in _GENUINE_STANDINGS:
+            return "held_not_genuine"
+        if self.standing_of(newer) is not ReceiptState.VALID:
+            return "newer_not_genuine"
+        if newer.issued_at < held.issued_at:
             return "not_a_newer_check"
         replaceable = (
             held.verdict is Verdict.UNKNOWN

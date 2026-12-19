@@ -6,8 +6,8 @@
 
 ### 호환되지 않는 변경
 
-- 효과 저널의 선택 속성(`blocking`, `process_local`, `owner_pid`, `write_many`와 `max_batch`, `max_dispatch_seconds`, `dispatch_settled`, `discard_settled_calls`, `close`)은 `journal_traits(journal)` 한 곳에서 읽고, 선언했는데 형식이 틀리면 기본값으로 넘어가지 않고 런타임을 만들 때 `SecurityConfigurationError`(`JournalContractError`를 감쌈)입니다. 전에는 `blocking = "yes"`나 `max_batch = 0`을 조용히 무시했습니다. 각 속성은 `motif.agent.core.effects.journal`의 Protocol(`BlockingJournal`, `ProcessLocalJournal`, `OwnedJournal`, `BatchingJournal`, `DispatchDeadlineJournal`, `SettlementTrackingJournal`, `SettledCallsDiscarding`, `ClosableJournal`)이 정합니다. 따로 읽던 함수 `is_blocking`·`is_volatile`·`declares_durability`·`is_process_local`·`declares_process_locality`·`declares_dispatch_limit`·`owner_pid_of`·`batch_writer`·`dispatch_limit_of`·`settlement_check`·`discard_settled_calls`는 없앴습니다.
-- 검증기·서명 검증기·주체 디렉터리·상태 로그·감사 싱크의 선택 멤버(`method`, `independent_of_generator`, `uses_evidence`, `symmetric`, `key_state`, `tenant_scoped`, `permissions_for`, `anchored`, `add_execution_guard`)도 선언했는데 형식이 틀리면 `DeclarationError`(`motif.agent.core.checks`, `TypeError`이자 `ValueError`)입니다. 전에는 `symmetric = 0`이나 `method = "deterministic"`을 조용히 기본값으로 읽었습니다. `None`은 선언하지 않은 것으로 봅니다.
+- 효과 저널의 선택 속성(`blocking`, `process_local`, `owner_pid`, `write_many`와 `max_batch`, `max_dispatch_seconds`, `dispatch_settled`, `discard_settled_calls`, `close`)은 `journal_traits(journal)` 한 곳에서 읽고, 선언했는데 형식이 틀리면 기본값으로 넘어가지 않고 런타임을 만들 때 `SecurityConfigurationError`(`JournalContractError`를 감쌈)입니다. 전에는 `blocking = "yes"`나 `max_batch = 0`을 조용히 무시했습니다. 각 속성은 `motif.agent.ports.journal`의 Protocol(`BlockingJournal`, `ProcessLocalJournal`, `OwnedJournal`, `BatchingJournal`, `DispatchDeadlineJournal`, `SettlementTrackingJournal`, `SettledCallsDiscarding`, `ClosableJournal`)이 정합니다. 따로 읽던 함수 `is_blocking`·`is_volatile`·`declares_durability`·`is_process_local`·`declares_process_locality`·`declares_dispatch_limit`·`owner_pid_of`·`batch_writer`·`dispatch_limit_of`·`settlement_check`·`discard_settled_calls`는 없앴습니다.
+- 검증기·서명 검증기·주체 디렉터리·상태 로그·감사 싱크의 선택 멤버(`method`, `independent_of_generator`, `uses_evidence`, `symmetric`, `key_state`, `tenant_scoped`, `permissions_for`, `anchored`, `add_execution_guard`)도 선언했는데 형식이 틀리면 `DeclarationError`(`motif.agent.kernel.checks`, `TypeError`이자 `ValueError`)입니다. 전에는 `symmetric = 0`이나 `method = "deterministic"`을 조용히 기본값으로 읽었습니다. `None`은 선언하지 않은 것으로 봅니다.
 - `VerificationCalls`에 `principal`이 필수 멤버로 들어갔습니다. 검증기에 넘기는 호출 객체는 실행 주체를 가집니다. `HumanReviewVerifier`는 이 값으로 요청자를 대조하고, 없을 때 내던 `human_review_principal_missing`은 없앴습니다.
 - `motif.agent.sdk.errors`의 확실성은 `EffectCertainty` 값입니다. `EffectError.certainty`와 `EffectIdConflict(certainty=)`는 `EffectCertainty`를 쓰고, 문자열 상수 `CONFIRMED`·`NOT_EXECUTED`·`IN_PROGRESS`·`FAILED`·`UNKNOWN`과 `certainty_of_error`를 없앴습니다. 상태에서 확실성을 읽는 함수는 `recorded_certainty`입니다. `EffectCertainty`는 `StrEnum`이라 `"confirmed"`와의 비교는 그대로 맞습니다.
 - 직접 만든 효과 저널은 `durable = True` 또는 `False`를 선언해야 합니다. 선언하지 않은 저널은 런타임을 만들 때 `SecurityConfigurationError`(`effect_journal: ... must declare durable`)입니다. 전에는 선언이 없으면 재시작해도 남는 저널로 보았습니다. 
@@ -98,7 +98,7 @@
 - `generate`의 `maximum_length`는 bool·소수·문자열을 `maximum_length: must be at least 1`로 거부합니다. 전에는 `True`를 1로 받고 `2.0`을 스키마에 그대로 넣었습니다.
 - 녹화의 `occurrence` 검사는 새 녹화와 저장된 녹화에서 같은 메시지(`occurrence: must be at least 0`)를 냅니다.
 - `Runtime.local`(그리고 `development`, `OutputGate`, 앱)은 프로필을 검사기마다 한 번만 적용합니다. 전에는 런타임이 쓰는 검사기에 프로필이 두 번 적용되어 `runtime.components`·영수증 권한이 가진 검사기와 달랐습니다.
-- 저널은 이미 기록이 있는 효과 id의 `begin`을 `EffectAlreadyRecorded`(`IllegalTransition`의 하위 클래스, `motif.agent.core.effects`)로 거부합니다. 직접 만든 저널도 이 예외를 내야 합니다. 등록된 도구는 이 예외와 `EffectRecordExists`만 `EffectIdConflict`로 바꾸며, 메시지에 "already has a record"가 든 다른 `IllegalTransition`은 그대로 올라갑니다. `ManagedEffect`도 의도 기록 중 이 예외만 같은 id의 다음 세대로 넘기는 근거로 봅니다.
+- 저널은 이미 기록이 있는 효과 id의 `begin`을 `EffectAlreadyRecorded`(`IllegalTransition`의 하위 클래스, `motif.agent.kernel.effects.errors`)로 거부합니다. 직접 만든 저널도 이 예외를 내야 합니다. 등록된 도구는 이 예외와 `EffectRecordExists`만 `EffectIdConflict`로 바꾸며, 메시지에 "already has a record"가 든 다른 `IllegalTransition`은 그대로 올라갑니다. `ManagedEffect`도 의도 기록 중 이 예외만 같은 id의 다음 세대로 넘기는 근거로 봅니다.
 - `ToolOutcomeUnconfirmed`는 `motif.agent.sdk.errors`(그리고 `motif.agent.sdk`)의 클래스 하나뿐이며 `EffectError`입니다. `core.effects.errors`·`core.effects`와 `sdk.agents.decorators`에서는 사라졌고, 만들 때 `module=`이 필요합니다. LangChain 도구가 내는 확인되지 않은 결과를 `tool_execution.run_tool`이 이제 `unconfirmed`로 보고합니다(전에는 예외가 빠져나갔습니다).
 - `sdk.agents.tool_keys.UNKEYED_SCOPES`와 `app.registry.KEYED_SCOPES`를 `tool_keys.KEYLESS_SCOPES` 하나로 합쳤습니다.
 - `FileEffectJournal(max_batch=)`와 아웃박스의 `max_pending_bytes`·`batch_size`·`rotate_bytes`·`max_read_bytes`는 bool·소수를 거부합니다. `FileEffectJournal`의 메시지는 `max_batch: must be at least 1`입니다.
@@ -109,7 +109,7 @@
 - `output.generate`는 파서가 거부한 응답만 다시 시도합니다. 모델 호출 자체가 낸 `KeyError`·`ValueError`·`TypeError`는 첫 시도에서 그대로 올라갑니다. 전에는 `attempts`만큼 다시 부른 뒤 `StructuredOutputInvalid`("rejected by the parser")로 바꿨습니다. 블록이 함께 쓰는 재시도 도우미도 거부 예외를 응답을 읽는 단계에서만 잡습니다.
 - `hybrid_search`는 어떤 소스에 묻기 전에 인자를 모두 검사합니다(`minimum_score`, `weights`의 값, `candidates`의 타입, `reranker`의 타입, 재순위 모델이 있으면 질의 길이). 전에는 `minimum_score="0.5"`가 모든 소스의 `TypeError`가 되어 `SearchFailed`로 나왔습니다. 재순위 모델이 받을 수 없는 후보(본문 32,768자 초과, 식별자 256자 초과)는 재순위 모델 실패로 남기지 않고 부르기 전에 `ValueError`를 냅니다.
 - `chunk`는 문자 클러스터 안에서 자르지 않습니다. 결합 문자, ZWJ 이모지 묶음, 이체 선택자, 피부색 수식자, 국기 한 쌍, 풀어 쓴 한글의 중성·종성, 태국어 모음을 앞 글자와 함께 두고, 클러스터 하나가 `size`보다 길 때만 자릅니다. `。`·`！`·`？`·`．`는 뒤에 공백이 없어도 문장 끝입니다.
-- `motif-agent`에 필수 의존성이 없습니다. `motif-viewer`는 새 extra `viewer`로 옮겼습니다(`pip install 'motif-agent[viewer]'`, `all`에는 들지 않음). 런타임과 `motif.agent.app` import는 viewer를 불러오지 않고, `manifest`·`run --json`·`dev`·`check --static`과 정적 분석(`ext.analysis`)처럼 viewer가 필요한 곳은 설치할 extra를 알려 주는 오류를 냅니다.
+- `motif-agent`에 필수 의존성이 없습니다. `motif-viewer`는 새 extra `viewer`로 옮겼습니다(`pip install 'motif-agent[viewer]'`, `all`에는 들지 않음). 런타임과 `motif.agent.app` import는 viewer를 불러오지 않고, `--app`을 받는 명령(`run`·`check`·`manifest`·`dev`)과 정적 분석(`ext.analysis`)처럼 viewer가 필요한 곳은 설치할 extra를 알려 주는 오류를 냅니다.
 - `motif/agent/_surface.py`가 공개 계층을 정합니다. Public(애플리케이션이 import하는 모듈)과 Extension(바깥 저널·싱크·디렉터리·검증기·전송이 구현하는 프로토콜)이 아닌 모듈은 Internal입니다. 공개 API 스냅샷(`tests/project/public_surface.json`)은 Public·Extension 모듈만 고정합니다(186개 중 104개). 팩은 `contracts`·`sdk`·`blocks`·`bridge`를 Public·Extension 모듈로만 import하므로 `from motif.agent.sdk.execution.runtime import Runtime` 같은 import는 `check_boundary`에서 실패합니다.
 - `JournaledBackend`는 Public입니다. `ExperimentalWarning`과 `allow_experimental`을 없앴고 `MOTIF_ENV=production`에서도 그대로 시작합니다. 실행 기록을 파일에 두는 `FileRunStore`(`motif.agent.app`, `motif.agent.ext.storage.runs`)를 더했습니다. 실행 하나가 소유자 전용 JSON 파일 하나이고, 저장할 때마다 내용 다이제스트와 함께 통째로 바꾼 뒤 fsync하며, 고쳐진 파일이나 다른 실행의 파일은 `RecordCorrupt`입니다. `RunRecord`에 `to_dict`·`from_dict`가 생겼습니다. `FileRunStore.running()`은 믿을 수 없는 기록을 하나에서 멈추지 않고 모두 모아 `RecordCorrupt` 하나로 알립니다. API 안정성 문서의 Experimental 등급도 없앴습니다.
 - 보안 태세(SECURE) 앱의 실행 요약은 공개한 값을 출력하지 않고 결정과 값의 타입만 적습니다.
@@ -169,7 +169,7 @@
 | `core.runs.forking`, `loops`, `offload`, `ids` / 나머지 `core.runs.*`, `core.policy.rules` | `platform.*` / `_internal.runtime.runs.*`, `_internal.runtime.policy.rules` |
 | `core.state_log`의 `StateLog`, `StateMode`, `StatePurpose` / 나머지 | `ports.state_log` / `platform.state_log` |
 
-큰 모듈을 관심사별로 나눴습니다. 옛 경로는 남기지 않았으므로 아래 표의 이름은 새 경로에서 import합니다. `motif.agent.app`, `motif.agent.sdk` 같은 상위 진입점의 이름은 그대로입니다. 패키지로 나눈 `core.effects`와 `ext.integrations.otel`은 패키지에서 공개 이름을 내보내므로 `from motif.agent.core.effects import InMemoryJournal`, `from motif.agent.ext.integrations.otel import OtelBridge, observe, span_file_provider`는 전처럼 됩니다.
+큰 모듈을 관심사별로 나눴습니다. 옛 경로는 남기지 않았으므로 아래 표의 이름은 새 경로에서 import합니다. `motif.agent.app`, `motif.agent.sdk` 같은 상위 진입점의 이름은 그대로입니다. 패키지로 나눈 `ext.integrations.otel`은 패키지에서 공개 이름을 내보내므로 `from motif.agent.ext.integrations.otel import OtelBridge, observe, span_file_provider`는 전처럼 됩니다. `core.effects`는 위 표대로 나뉘었으며 `InMemoryJournal`은 `motif.agent.adapters.journal.memory`에서 가져옵니다.
 
 | 옛 경로 | 새 경로 |
 |---|---|
@@ -209,7 +209,7 @@
 - `hwpx`는 ZIP 중앙 디렉터리의 항목 수를 열기 전에 확인합니다.
 - CI: Pages 배포 action을 커밋 SHA로, uv·twine·hatchling·pip-audit과 Postgres 이미지를 정확한 버전으로 고정했고, 릴리스는 태그된 커밋이 `main`에 있을 때만 빌드합니다.
 - `permissions_for`가 있어도 `tenant_scoped = True`를 선언하지 않은 디렉터리는 테넌트를 격리한다고 보지 않고, 보안 보고서도 그렇게 적습니다. 전에는 선언 없이도 격리한다고 보고했습니다.
-- `PrincipalContext`, `SignedDelegation`, `ServicePurpose`, `StaticDirectory.permissions_for`, `ApprovalLedger.request`는 문자열이 아닌 테넌트를 바로 `ValueError`로 거부합니다. 내부에서는 테넌트를 `TenantId`(`core.mediation.principal`)로 다룹니다.
+- `PrincipalContext`, `SignedDelegation`, `ServicePurpose`, `StaticDirectory.permissions_for`, `ApprovalLedger.request`는 문자열이 아닌 테넌트를 바로 `ValueError`로 거부합니다. 내부에서는 테넌트를 `TenantId`(`kernel.principal`)로 다룹니다.
 - `SecurityConfig.audit_principal_key`(32바이트 이상)를 주면 감사 기록의 `principal_id`를 키 지문(`hmac:v1:...`)으로 남깁니다. 보안 보고서의 감사 항목이 요청자 id를 지문으로 남기는지 그대로 남기는지 알립니다(`ProtectionFacts.audit_principals_fingerprinted`).
 - 설정만으로 판단할 수 있는 보안 검사(면제, 위임, 재생 방지, 상태 내구성, 감사 키 길이)를 `validate_settings`로 나눠 `App.secure`가 앱을 만들 때 돌립니다. 금지된 옵션이 첫 실행이 아니라 앱을 만들 때 실패합니다. 런타임은 여전히 모든 검사를 돌립니다.
 - CI 의존성 감사의 orjson 예외(PYSEC-2026-4403~4406, #26)를 없앴습니다. `langsmith` 0.17.0이 orjson 대신 Trail of Bits의 `meteorjson` 포크를 쓰므로 잠금 파일에 orjson이 없습니다.
@@ -286,7 +286,7 @@
 - `make bench`의 `mixed-load` 두 시나리오는 함께 돌아 메모리를 따로 잴 수 없으므로 `mem=n/a`(`--json`은 `null`)로 적습니다. 전에는 재지 않은 `0.0KB`를 적었습니다.
 - `reconcile`은 문자열로 온 조회 결과(`"not_applied"`)도 dispatch가 끝났는지 확인합니다. 전에는 이 확인을 건너뛰어, 진행 중일 수 있는 효과를 `retry`가 다시 실행할 수 있었습니다. `LookupResult`가 아닌 답은 UNKNOWN입니다.
 - 저널의 `max_dispatch_seconds`는 NaN과 무한대를 거부합니다.
-- 다른 프로세스와 공유하는(또는 `max_dispatch_seconds`를 밝힌) 저널에 `dispatch_settled`가 없으면, 그 검사에 기대는 첫 순간에 `JournalCapabilityWarning`(`core.effects`)을 냅니다. 그런 저널에서는 진행 중인 dispatch를 끝난 것으로 보아 한 번만 실행한다는 보장이 약해집니다. 다음 메이저에서 오류로 바꿀 예정입니다.
+- 다른 프로세스와 공유하는(또는 `max_dispatch_seconds`를 밝힌) 저널에 `dispatch_settled`가 없으면, 그 검사에 기대는 첫 순간에 `JournalCapabilityWarning`(`_internal.runtime.effects.managed`, Internal)을 냅니다. 그런 저널에서는 진행 중인 dispatch를 끝난 것으로 보아 한 번만 실행한다는 보장이 약해집니다. 다음 메이저에서 오류로 바꿀 예정입니다.
 
 - 첫 실행 전 저널 복구(`FirstRecovery`, `sdk/execution/recovery.py`)는 한 번만 돌고, 여러 이벤트 루프에서 동시에 들어온 실행이 모두 그 복구가 끝날 때까지 기다립니다. 복구가 실패하면 기다리던 실행과 이후 실행이 모두 `JournalRecoveryFailed`(`SdkError`, 원인 예외를 `__cause__`로 가짐)이고, `runtime.recover_effects()`(또는 `JournaledBackend.arecover_interrupted()`)가 성공해야 실행이 다시 열립니다. 기다리던 실행이 취소돼도 복구는 계속되고, 복구 작업이 취소되면 다음 실행이 다시 시작합니다. 런타임을 닫을 때는 진행 중인 복구를 기다린 뒤 저널을 닫습니다. 전에는 완료 표시를 복구 전에 해서, 복구가 실패하거나 늦어지면 다른 실행이 복구 없이 진행했습니다.
 - `max_verifications_in_flight`는 런타임 전체의 상한입니다. 여러 이벤트 루프(스레드마다 `asyncio.run` 등)에서 실행해도 동시에 도는 검증 수가 이 값을 넘지 않습니다(`SharedSemaphore`, `platform/loops.py`). 전에는 루프마다 세마포어를 따로 두어 루프 세 개면 상한 1이 3이 되었습니다. `ThreadedAuditSink`의 `max_pending`도 루프를 합쳐 셉니다.
@@ -316,6 +316,7 @@
 
 ### 브리지와 CLI
 
+- `motif-agent check --static`은 앱 팩토리 함수 안에서 정의한 에이전트도 찾습니다. 전에는 모듈 최상위 함수만 찾아 명령줄 가이드의 `support.py`에서 `agent function 'answer' not found`로 실패했습니다.
 - 팩이 하나도 설치되지 않았을 때 `motif-agent pack list`는 코어 extra로 팩을 설치하라고 안내합니다(`pip install 'motif-agent[ko,pdf]'`).
 - `model_proxy`는 요청을 직접 짠 파서 대신 h11로 읽습니다. `anthropic`·`claude-agent-sdk` extra에 `h11`이 들어갑니다(httpx2가 이미 설치하던 배포본). h11이 받아 주지만 프록시는 거부하는 요청은 그대로 거부합니다: `Transfer-Encoding`과 `Content-Length`가 함께 온 요청, 접힌 헤더 줄, 64 KiB를 넘는 머리(한 번에 와도), HTTP/1.1 밖의 버전, origin-form 밖의 대상. 이제 `Host`가 없는 요청과 `HTTP/2` 요청줄은 400이며(전에는 `Host` 없이 받고, `HTTP/2`는 505), 잘못된 요청줄과 헤더의 오류 메시지는 `request head is not valid HTTP/1.1`입니다.
 - ASCII 밖의 헤더 바이트가 중재 클라이언트와 프록시를 그대로 지납니다. 전에는 업스트림 호출 뒤 `UnicodeEncodeError`가 났습니다.

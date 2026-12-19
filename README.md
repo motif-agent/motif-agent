@@ -93,7 +93,7 @@ Same draft, different evidence. Motif withholds the quote when the source doesn�
 
 Start with `OutputGate` for existing outputs. Use the run context or a configured SDK bridge for calls you want Motif to authorize. Your app owns delivery and direct SDK calls. [Integration](https://motif-agent.github.io/motif-doc/#integration) · [Runtime boundaries](https://motif-agent.github.io/motif-doc/#architecture) · [Production setup](https://motif-agent.github.io/motif-doc/#production)
 
-Five runnable examples need no API key or service: a first run, checking an existing service's answers, withholding an answer its sources do not support, limiting which tools an agent may call, and recovering a payment whose outcome is unknown. Supported frameworks and what each one mediates: [Supported frameworks](https://motif-agent.github.io/motif-doc/#integration/frameworks). See [examples/](https://github.com/motif-agent/motif-agent/blob/main/examples/README.md).
+Six runnable examples need no API key or service: a first run, checking an existing agent's answers, withholding an answer its sources do not support, limiting which tools an agent may call, recovering a payment whose outcome is unknown, and mediating calls with `Runtime` inside a request handler you already have, without `App`. Supported frameworks and what each one mediates: [Supported frameworks](https://motif-agent.github.io/motif-doc/#integration/frameworks). See [examples/](https://github.com/motif-agent/motif-agent/blob/main/examples/README.md).
 
 ## Documentation
 

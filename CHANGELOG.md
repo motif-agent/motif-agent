@@ -2,7 +2,7 @@
 
 ## 0.4.0 - 배포 전
 
-코드 검토에서 찾은 결함을 고치고, 큰 모듈을 관심사별로 나누고, 표준 블록의 인자 모양을 통일했습니다. 호환되지 않는 변경이 많아 다음 릴리스는 0.4입니다. 옮긴 import 경로는 [모듈 경로 이동](#모듈-경로-이동) 표를 보세요. 동작이 달라지는 곳을 영역별로 적습니다.
+코드 검토에서 찾은 결함을 고치고, 큰 모듈을 관심사별로 나누고, 표준 블록의 인자 모양을 통일했습니다. 호환되지 않는 변경이 많아 다음 릴리스는 0.4입니다. PyPI에 올린 바로 앞 버전은 0.2.0입니다. 0.3.0은 배포하지 않았으므로 PyPI에서 설치한 사용자는 아래 0.3.0 절의 변경도 함께 적용합니다. 옮긴 import 경로는 [모듈 경로 이동](#모듈-경로-이동) 표를 보세요. 동작이 달라지는 곳을 영역별로 적습니다.
 
 ### 호환되지 않는 변경
 
@@ -29,7 +29,7 @@
 - `Runtime`의 생성자는 내부용입니다. `Runtime.local`이 조립한 `RuntimeParts` 하나를 위치 전용 인자 `_parts`로 받습니다. 전에는 kernel, tracker, issuer 같은 내부 부품 25개를 키워드 인자로 받았습니다. 런타임은 `Runtime.local`이나 `Runtime.development`(또는 `App`)로 만듭니다.
 - `PermissionRule`의 `delegation_proofs`, `ReceiptIssuer`의 `ttl`·`policy_version`·`qualified`, `TraceExchange.record_exchange`의 `failure`는 키워드 전용입니다. 코어 함수 전체가 위치 인자 4개 이하, bool 위치 인자 없음 규칙을 지키고, 이를 위해 내부 함수(블록 서비스, 분석기, 감사 span, 백엔드)의 뒤쪽 인자도 키워드 전용이 되었습니다.
 - 내부 함수 `require_part`의 `what`, `run_parallel`의 `limit`, `Runtime.release_state`의 `agent_node_id`, `Runtime.issue_receipt`의 `run_id`는 키워드 전용입니다.
-- 팩마다 내던 `motif-pack-*` 배포본은 없어졌습니다. 모든 팩은 코어와 같은 버전으로 함께 내는 배포본 `motif-packs` 하나에 들어 있고, `motif-packs`는 같은 버전의 `motif-agent`를 요구합니다(ADR 0009). `motif-agent[ko]`, `motif-agent[pdf]`, `motif-agent[all]` 같은 extra는 그대로이며, `motif-packs`와 그 팩에 필요한 서드파티 의존성을 설치합니다(`pdf`는 `pypdf[crypto]`, `integration` 팩은 `httpx2`, 나머지는 없음). 코어만 설치하면 팩은 없습니다. `motif-packs`가 설치되면 모든 팩이 `motif-agent pack list`에 나오고, `pypdf` 없이 `motif.packs.pdf`를 import하면 `pip install 'motif-agent[pdf]'`를, `httpx2` 없이 `dart`·`ecos`·`kosis`·`business` 팩의 도구를 불러오면 그 팩의 extra를 안내하는 `ModuleNotFoundError`가 납니다.
+- 0.3 개발 중 팩마다 나눴던 `motif-pack-*` 배포본은 없어졌습니다(PyPI에는 올린 적이 없습니다). 모든 팩은 코어와 같은 버전으로 함께 내는 배포본 `motif-packs` 하나에 들어 있고, `motif-packs`는 같은 버전의 `motif-agent`를 요구합니다(ADR 0009). `motif-agent[ko]`, `motif-agent[pdf]`, `motif-agent[all]` 같은 extra는 그대로이며, `motif-packs`와 그 팩에 필요한 서드파티 의존성을 설치합니다(`pdf`는 `pypdf[crypto]`, `integration` 팩은 `httpx2`, 나머지는 없음). 코어만 설치하면 팩은 없습니다. `motif-packs`가 설치되면 모든 팩이 `motif-agent pack list`에 나오고, `pypdf` 없이 `motif.packs.pdf`를 import하면 `pip install 'motif-agent[pdf]'`를, `httpx2` 없이 `dart`·`ecos`·`kosis`·`business` 팩의 도구를 불러오면 그 팩의 extra를 안내하는 `ModuleNotFoundError`가 납니다.
 - `zh`·`en`의 `period.parse`는 어림 표현(`约一年`, `about 3 days`)을 `ValueError`로 거부합니다. 전에는 정확한 기간으로 돌려줬습니다(`ko`는 이미 거부).
 - `ko.date.resolve`는 여러 단위가 이어진 상대 날짜(`1년 2개월 후`), `다음 다음 주`, `전후`에 `None`을 돌려줍니다. 전에는 마지막 부분만 읽어 틀린 날짜를 냈습니다.
 - `ko`·`zh` 숫자 읽기에서 큰 단위 앞의 0은 0입니다(`0만` → 0, `0억 5천만` → 50,000,000). 전에는 1로 읽었습니다. `zh`는 큰 단위 뒤에 수 없이 오는 작은 단위(`一亿万`)를 거부합니다.
@@ -412,7 +412,9 @@
 - `check_shape`의 `MOT103`은 함수 본문의 모든 숫자(0, 1, 2, 10, 100 밖) 대신, 이름이 정책을 뜻하는 매개변수 기본값과 키워드 인자(`retries=3`, `timeout=30`)의 숫자만 막습니다. `MOT102`는 팩 공개 함수가 종류가 다른 값 3개 이상을 튜플로 돌려줄 때만 막고, 같은 모듈의 타입 별칭을 풀어서 봅니다(`tuple[int, int, int]`은 통과, 별칭으로 감싼 `tuple[str, int, bool]`은 실패). 안쪽 함수의 위반을 바깥 함수에서 한 번 더 보고하던 문제를 고쳤습니다.
 - 코어의 `PLR0917`·`FBT001` 파일별 기준선을 없앴습니다. 코어의 모든 파일이 두 규칙을 바로 지키고, 기준선 기록(`ruff_baseline.json`)과 그 시험도 지웠습니다.
 
-## 0.3.0 - 2026-12-09
+## 0.3.0 - 배포하지 않음
+
+0.3.0은 태그를 달거나 PyPI에 올리지 않았고, 이 절의 변경은 0.4.0과 함께 배포됩니다. 2026-12-09에 개발을 마친 버전입니다.
 
 호환되지 않는 변경이 있어 마이너 버전을 올렸습니다(0.x에서는 마이너 버전이 호환을 깨는 변경을 담습니다). 옮길 곳은 아래 "호환되지 않는 변경" 표에 모았고, 공개 이름과 시그니처는 `tests/project/public_surface.json`이 고정합니다.
 

@@ -40,7 +40,7 @@ make quality
 | core code under `src/motif/agent` | `make quality` |
 | a pack under `packs/` | `make quality` and `make test-pack PACK=<pack>` |
 | `pyproject.toml`, the extras or the build | `make dist-check` |
-| a public name (anything in a Public or Extension module's `__all__`, see [API stability](https://motif-agent.github.io/motif-doc/#stability)) | `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`, then review the diff of `tests/project/public_surface.json` |
+| a public name (anything in a Public or Extension module's `__all__`, see [API stability](https://motif-agent.github.io/motif-agent/#stability)) | `MOTIF_UPDATE_PUBLIC_SURFACE=1 uv run pytest tests/project/test_project_public_surface.py`, then review the diff of `tests/project/public_surface.json` |
 | the developer guide under `guide/` | `python3 guide/generator/build.py`, then `make test-docs` (see [guide/README.md](guide/README.md)) |
 | `README.md` or `README.ko.md` | change both; the Quick Start in each is run by the tests |
 

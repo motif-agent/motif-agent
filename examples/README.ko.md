@@ -21,13 +21,15 @@ block failed:answer.present None
 
 ## [02_verify_existing_answer.py](02_verify_existing_answer.py): Verify an existing answer
 
-이미 있는 서비스가 만든 답 앞에 `OutputGate`를 둡니다. 서비스 코드는 바꾸지 않습니다.
+이미 있는 에이전트의 전달 경계에 `OutputGate`를 둡니다. 에이전트 코드는 바꾸지 않습니다. 에이전트가 찾아온 출처를 증거로 넘기면, 출처를 인용한 답은 공개하고, 출처와 다른 답은 막고, 출처가 없는 답은 판단할 수 없어 보류합니다.
 
-보호 범위: 공개 판단만 보호합니다. 기존 서비스가 직접 하는 호출은 중재하지 않습니다.
+보호 범위: 공개 판단만 보호합니다. 답 작성이나 티켓 메모 기록처럼 전달 전에 에이전트가 하는 일은 중재하지 않으며 게이트의 판단과 상관없이 일어납니다. 게이트를 빼려면 `answer`를 다시 바로 전달하면 됩니다.
 
 ```text
 refunds released: Refunds are available for 30 days.
-warranty withheld: block failed:answer.present
+shipping withheld: block failed:answer.quoted
+warranty withheld: abstain unknown:answer.quoted
+ticket notes written before the gate: ['refunds', 'shipping', 'warranty']
 ```
 
 ## [03_grounded_answer.py](03_grounded_answer.py): Grounded answer
@@ -64,6 +66,20 @@ first attempt: charge unknown
 second attempt: refused: this payment is already recorded
 provider charges: [('P-7', 1200)]
 operator resolution: confirmed
+```
+
+## [06_runtime_without_app.py](06_runtime_without_app.py): Runtime without an app
+
+이미 있는 요청 처리 코드가 수명 주기를 그대로 가진 채, `App` 없이 요청마다 `Runtime` 실행을 엽니다. 실행 안에서 에이전트의 모델 호출은 중재되고, 선언하지 않은 티켓 삭제는 도구가 실행되기 전에 거부됩니다. 런타임을 닫으면 새 실행을 거부합니다.
+
+보호 범위: `runtime.run` 안에서 `ctx`로 한 호출만 보호합니다. 요청 처리 코드가 `lookup_customer`를 바로 부르는 호출은 중재하지 않습니다.
+
+```text
+req-1: acme: ticket T-1 is waiting on the customer
+req-2 denied: node_scope
+tickets deleted by the tool: []
+customer lookups outside Motif: ['T-1', 'T-2']
+req-3 after close: refused
 ```
 
 ## 브라우저 예제

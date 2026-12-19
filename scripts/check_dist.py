@@ -76,6 +76,14 @@ for path, prefix in trees:
 print(json.dumps({"count": count, "failures": failures}))
 """
 
+IMPORT_TIMING_RUNS = 3
+TIME_SDK_IMPORT = """
+import time
+started = time.perf_counter()
+import motif.agent.sdk
+print(time.perf_counter() - started)
+"""
+
 PROBE_PACKS = """
 import json
 from motif.agent.app.pack import find_packs, load_pack
@@ -361,10 +369,27 @@ def quick_start(language: str = "python") -> str:
     return section[start : section.index("```", start)]
 
 
+def installed_distributions(interpreter: Path) -> list[str]:
+    listing = run(["uv", "pip", "list", "--python", str(interpreter), "--format", "json"]).stdout
+    return sorted(entry["name"] for entry in json.loads(listing))
+
+
+def sdk_import_milliseconds(interpreter: Path, workdir: str) -> int:
+    timings = [
+        float(run([str(interpreter), "-I", "-c", TIME_SDK_IMPORT], cwd=workdir).stdout)
+        for _ in range(IMPORT_TIMING_RUNS)
+    ]
+    return round(min(timings) * 1000)
+
+
 def check_base_install(wheel: Path, python: str) -> str:
     with tempfile.TemporaryDirectory() as workdir:
         interpreter = fresh_environment(Path(workdir), python, str(wheel))
+        installed = installed_distributions(interpreter)
+        if installed != [CORE_NAME]:
+            fail(f"the core alone must install {CORE_NAME} and nothing else, found {installed}")
         modules = import_every_module(interpreter, allow_missing_extras=True)
+        milliseconds = sdk_import_milliseconds(interpreter, workdir)
         report = probe(interpreter, workdir)
         if report["packs"] or report["listed"]:
             fail(f"the core alone must install no pack, found {report['packs']}")
@@ -377,7 +402,12 @@ def check_base_install(wheel: Path, python: str) -> str:
         expected = quick_start("text")
         if printed != expected:
             fail(f"README quick start printed {printed!r}, expected {expected!r}")
-    return f"core alone: {modules} modules and no pack, CLI and README quick start ok"
+    kibibytes = round(wheel.stat().st_size / 1024)
+    return (
+        f"core alone: {CORE_NAME} and no other distribution ({kibibytes} KiB wheel), "
+        f"{modules} modules, no pack, import motif.agent.sdk in {milliseconds} ms, "
+        "CLI and README quick start ok"
+    )
 
 
 def check_extras_install(wheel: Path, packs: Path, python: str, meta: dict[str, Any]) -> str:
@@ -551,8 +581,9 @@ RULES = (
     Rule(
         "DST110",
         "`motif-agent` wheel만 설치한 새 가상 환경",
-        "`motif.agent.*` import가 `pip install 'motif-agent[`를 안내하는 `ImportError` 밖의 "
-        "이유로 실패하거나, 팩이 하나라도 보이거나, `motif-agent --help`가 `usage: motif-agent`로 "
+        "`motif-agent` 밖의 배포본이 설치되거나, `motif.agent.*` import가 "
+        "`pip install 'motif-agent[`를 안내하는 `ImportError` 밖의 이유로 실패하거나, "
+        "팩이 하나라도 보이거나, `motif-agent --help`가 `usage: motif-agent`로 "
         "시작하지 않거나, `python -m motif.agent.cli --help`가 실패하거나, README Quick Start "
         "출력이 다름",
     ),

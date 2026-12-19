@@ -10,6 +10,7 @@ from motif.agent.sdk.profile import Profile
 
 if TYPE_CHECKING:
     from motif.agent._internal.runtime.policy.holder import PolicyHolder as PolicyHolder
+    from motif.agent.devtools.app import AgentApp as AgentApp
     from motif.agent.ext.audit.asynchronous import AsyncJsonlAuditSink as AsyncJsonlAuditSink
     from motif.agent.ext.audit.jsonl import JsonlAuditSink as JsonlAuditSink
     from motif.agent.ext.storage.journal import FileEffectJournal as FileEffectJournal
@@ -36,6 +37,7 @@ if TYPE_CHECKING:
 
 PRODUCTION_NAMES = MappingProxyType(
     {
+        "AgentApp": "motif.agent.devtools.app",
         "AsyncJsonlAuditSink": "motif.agent.ext.audit.asynchronous",
         "Ed25519Signer": "motif.agent.ext.trust.asymmetric",
         "Ed25519Verifier": "motif.agent.ext.trust.asymmetric",

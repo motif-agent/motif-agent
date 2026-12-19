@@ -9,6 +9,10 @@ DIMENSION_PATTERN = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 class RegistryError(Exception): ...
 
 
+def is_dimension_id(value: object) -> bool:
+    return isinstance(value, str) and DIMENSION_PATTERN.fullmatch(value) is not None
+
+
 def require_known_dimensions(known: Collection[str], dimension_ids: Iterable[str]) -> None:
     unknown = sorted(set(dimension_ids) - set(known))
     if unknown:
@@ -23,7 +27,7 @@ class AssuranceRegistry:
     def register(
         self, dimension_id: str, *, owner: str, allows_not_applicable: bool = False
     ) -> None:
-        if not DIMENSION_PATTERN.fullmatch(dimension_id):
+        if not is_dimension_id(dimension_id):
             raise RegistryError(
                 f"{MODULE}: dimension: '{dimension_id}' must be '<namespace>.<name>'"
             )
@@ -46,4 +50,4 @@ class AssuranceRegistry:
         return self._dimensions[dimension_id]
 
 
-__all__ = ["AssuranceRegistry", "RegistryError", "require_known_dimensions"]
+__all__ = ["AssuranceRegistry", "RegistryError", "is_dimension_id", "require_known_dimensions"]

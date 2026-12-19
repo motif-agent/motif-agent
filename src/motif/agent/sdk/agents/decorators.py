@@ -4,6 +4,7 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import Any, overload
 
 from motif.agent.kernel.audit import AuditEventType
+from motif.agent.kernel.dimensions import is_dimension_id
 from motif.agent.kernel.operation import OperationKind, Route
 from motif.agent.kernel.receipts import Verdict
 from motif.agent.platform.ids import new_id
@@ -168,6 +169,12 @@ def agent[**P, R](
     delegates_to: Iterable[AgentRef] | None = None,
 ) -> ContextFunction[P, R] | Callable[[ContextFunction[P, R]], ContextFunction[P, R]]:
     required = tuple(dict.fromkeys(requires))
+    malformed = [dimension for dimension in required if not is_dimension_id(dimension)]
+    if malformed:
+        raise SdkError(
+            f"{MODULE}: agent: requires: {malformed} must be '<namespace>.<name>' in "
+            "lowercase, such as 'answer.present'"
+        )
     scope = _call_scope(calls)
     callable_agents = declared_agents(calls_agents, "calls_agents")
     delegable_agents = declared_agents(delegates_to, "delegates_to")

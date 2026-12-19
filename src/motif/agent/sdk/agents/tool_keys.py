@@ -155,8 +155,8 @@ def tool_effect_id(  # noqa: MOT104 -- KeyScope is a public Literal that mypy ch
 def unkeyed_message(prefix: str, labels: Iterable[str]) -> str:
     return (
         f"{prefix}: {', '.join(labels)} declare no key and no key_scope but the effect "
-        "journal is durable; declare register(..., key=..., key_scope='global' or 'run') to "
-        "prevent duplicates, "
+        "journal is durable; declare @app.tool or register with key=... and "
+        "key_scope='global' or 'run' to prevent duplicates, "
         "key_scope='explicit' and pass effect_id=, or key_scope='call' for a side-effect-free "
         "lookup where every call is a separate effect with no duplicate protection"
     )

@@ -1261,3 +1261,32 @@ def test_replay_answers_the_calls_of_an_http_provider(
         "run_id: p2",
         f"replay: recording {recordings}, hits 2, misses 0",
     ]
+
+
+def test_version_names_the_installed_distribution(capsys: pytest.CaptureFixture[str]) -> None:
+    from importlib.metadata import version
+
+    assert main(["--version"]) == 0
+    assert capsys.readouterr().out == f"motif-agent {version('motif-agent')}\n"
+
+
+def test_pack_list_fails_when_two_distributions_declare_one_pack_name(
+    modules: ModuleWriter, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from importlib.metadata import EntryPoint
+
+    from motif.agent.app import pack as pack_module
+
+    name = modules.write(PACK_MODULE, "pack")
+    points = (
+        EntryPoint("ko", f"{name}:pack", "motif.packs"),
+        EntryPoint("ko", f"{name}:other", "motif.packs"),
+        EntryPoint("ja", f"{name}:pack", "motif.packs"),
+    )
+    monkeypatch.setattr(pack_module, "entry_points", lambda group: points)
+
+    assert main(["pack", "list", "--format", "json"]) == 1
+    ja, *shared = json.loads(capsys.readouterr().out)
+    assert "error" not in ja
+    assert [record["name"] for record in shared] == ["ko", "ko"]
+    assert all("2 installed distributions declare the pack 'ko'" in r["error"] for r in shared)

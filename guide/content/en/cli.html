@@ -11,6 +11,7 @@
 </tbody></table>
 <p>Every command that takes <code>--app</code> loads the app through <code>motif-viewer</code>. Without it the command exits with 2 and names the extra to install.</p>
 <pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[viewer]==0.4.0&quot;</code></pre>
+<p>Run <code>motif-agent --version</code> to print the installed version. Import <code>AgentApp</code> from <code>motif.agent.app</code> to annotate the factory.</p>
 
 <h2 id="app">Point a command at an app</h2>
 <p><code>--app</code> takes <code>module:function</code>. The module is imported from the current directory, and the function is called with no arguments. It must return an <code>AgentApp</code>, which <code>App.agent_app()</code> builds. Save this as <code>support.py</code>; the examples below use it.</p>
@@ -89,7 +90,7 @@ motif-agent dev --app support:agent_app --port 8000</code></pre>
 
 <h2 id="pack">motif-agent pack list</h2>
 <pre class="code" data-language="bash" tabindex="0"><code>motif-agent pack list --load</code></pre>
-<p>Without <code>--load</code> the command reads entry points and imports nothing. With <code>--load</code> it imports each pack and checks that the entry point names a <code>Pack</code> of that name. A pack whose extra is not installed is listed with <code>NEEDS EXTRA</code>; a pack that fails to load is listed with <code>FAIL</code> and makes the command exit with 1. <code>--format json</code> writes the same records as JSON.</p>
+<p>Without <code>--load</code> the command reads entry points and imports nothing. With <code>--load</code> it imports each pack and checks that the entry point names a <code>Pack</code> of that name. A pack whose extra is not installed is listed with <code>NEEDS EXTRA</code>; a pack that fails to load is listed with <code>FAIL</code> and makes the command exit with 1. <code>--format json</code> writes the same records as JSON. Two installed distributions that declare the same pack name are both listed with <code>FAIL</code> and the command exits with 1, with or without <code>--load</code>, because tool ids, policies and audit records name a pack only by its name.</p>
 
 <h2 id="exit">Exit codes</h2>
 <table><thead><tr><th scope="col">Code</th><th scope="col">Meaning</th><th scope="col">What to do</th></tr></thead><tbody>

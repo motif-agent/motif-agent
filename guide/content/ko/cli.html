@@ -11,6 +11,7 @@
 </tbody></table>
 <p><code>--app</code>을 받는 명령은 모두 <code>motif-viewer</code>로 앱을 불러옵니다. 설치되어 있지 않으면 종료 코드 2로 끝나고 설치할 extra를 알려 줍니다.</p>
 <pre class="code" data-language="bash" tabindex="0"><code>python -m pip install &quot;motif-agent[viewer]==0.4.0&quot;</code></pre>
+<p><code>motif-agent --version</code>은 설치된 버전을 출력합니다. 팩토리 함수의 반환 타입은 <code>motif.agent.app</code>의 <code>AgentApp</code>으로 적습니다.</p>
 
 <h2 id="app">명령에 앱 지정하기</h2>
 <p><code>--app</code>은 <code>module:function</code> 형식입니다. 모듈은 현재 디렉터리에서 import하고, 함수는 인자 없이 호출합니다. 함수는 <code>AgentApp</code>을 돌려줘야 하며 <code>App.agent_app()</code>이 이를 만듭니다. 아래 코드를 <code>support.py</code>로 저장하세요. 이 페이지의 예시가 이 파일을 씁니다.</p>
@@ -89,7 +90,7 @@ motif-agent dev --app support:agent_app --port 8000</code></pre>
 
 <h2 id="pack">motif-agent pack list</h2>
 <pre class="code" data-language="bash" tabindex="0"><code>motif-agent pack list --load</code></pre>
-<p><code>--load</code>가 없으면 entry point만 읽고 아무것도 import하지 않습니다. <code>--load</code>를 주면 팩마다 import해서 entry point가 같은 이름의 <code>Pack</code>을 가리키는지 확인합니다. extra가 설치되지 않은 팩은 <code>NEEDS EXTRA</code>로, 불러오지 못한 팩은 <code>FAIL</code>로 적고 후자가 있으면 종료 코드 1입니다. <code>--format json</code>은 같은 기록을 JSON으로 씁니다.</p>
+<p><code>--load</code>가 없으면 entry point만 읽고 아무것도 import하지 않습니다. <code>--load</code>를 주면 팩마다 import해서 entry point가 같은 이름의 <code>Pack</code>을 가리키는지 확인합니다. extra가 설치되지 않은 팩은 <code>NEEDS EXTRA</code>로, 불러오지 못한 팩은 <code>FAIL</code>로 적고 후자가 있으면 종료 코드 1입니다. <code>--format json</code>은 같은 기록을 JSON으로 씁니다. 설치된 배포본 두 개가 같은 팩 이름을 선언하면 <code>--load</code>와 관계없이 둘 다 <code>FAIL</code>로 적고 종료 코드 1입니다. 도구 id, 정책, 감사 기록이 팩을 이름으로만 가리키기 때문입니다.</p>
 
 <h2 id="exit">종료 코드</h2>
 <table><thead><tr><th scope="col">코드</th><th scope="col">의미</th><th scope="col">할 일</th></tr></thead><tbody>

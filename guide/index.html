@@ -4724,7 +4724,7 @@ again denied: approval_consumed</code></pre>
 
 <h2 id="v-production-environment">경로에 검증된 실행 환경 요구하기</h2>
 <p>경로마다 플랫폼이 보증한 환경에서 프로세스가 돌고 있을 것을 요구할 수 있습니다. 플랫폼은 <code>motif.agent.ext.trust.authoring</code>의 <code>PlatformAttestor(issuer_id, signer, clock, ttl).attest(environment_id, capabilities)</code>로 <code>EnvironmentEvidence</code>를 서명합니다. 런타임은 그 경로를 호출할 때마다 <code>EnvironmentVerifier({issuer_id: verifier}, clock)</code>로 확인합니다.</p>
-<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">EnvironmentProfile</span>, <span class="syntax-symbol">EnvironmentVerifier</span></span>
+<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">EnvironmentProfile</span>, <span class="syntax-symbol">EnvironmentVerifier</span>, wall_clock</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0">app <span class="syntax-option">=</span> <span class="syntax-symbol">App</span>.secure(</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>...,</span>
@@ -5148,7 +5148,7 @@ again denied: approval_consumed</code></pre>
 
 <h2 id="v-production-environment">Require a verified environment for a route</h2>
 <p>A route can require that the process runs in an environment your platform has vouched for. The platform signs an <code>EnvironmentEvidence</code> with <code>PlatformAttestor(issuer_id, signer, clock, ttl).attest(environment_id, capabilities)</code> from <code>motif.agent.ext.trust.authoring</code>. The runtime checks it with <code>EnvironmentVerifier({issuer_id: verifier}, clock)</code> before each call on the route.</p>
-<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">EnvironmentProfile</span>, <span class="syntax-symbol">EnvironmentVerifier</span></span>
+<pre class="code" data-language="python" tabindex="0"><code><span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">from</span> motif.agent.sdk <span class="syntax-keyword">import</span> <span class="syntax-symbol">EnvironmentProfile</span>, <span class="syntax-symbol">EnvironmentVerifier</span>, wall_clock</span>
 <span class="syntax-line" style="--syntax-indent:0"></span>
 <span class="syntax-line" style="--syntax-indent:0">app <span class="syntax-option">=</span> <span class="syntax-symbol">App</span>.secure(</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>...,</span>

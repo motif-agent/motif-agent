@@ -21,13 +21,15 @@ block failed:answer.present None
 
 ## [02_verify_existing_answer.py](02_verify_existing_answer.py): Verify an existing answer
 
-Put `OutputGate` in front of answers an existing service already produces, without changing that service.
+Put `OutputGate` at the delivery boundary of an existing agent, without changing the agent. The agent passes the sources it retrieved as evidence: a quoted answer is released, an answer the sources contradict is blocked, and an answer without sources is withheld as unknown.
 
-Protected: Only the release decision. The existing service's own calls are not mediated.
+Protected: Only the release decision. Everything the agent does before delivery, such as drafting the answer and writing ticket notes, is not mediated and happens whatever the gate decides. Removing the gate means delivering `answer` directly again.
 
 ```text
 refunds released: Refunds are available for 30 days.
-warranty withheld: block failed:answer.present
+shipping withheld: block failed:answer.quoted
+warranty withheld: abstain unknown:answer.quoted
+ticket notes written before the gate: ['refunds', 'shipping', 'warranty']
 ```
 
 ## [03_grounded_answer.py](03_grounded_answer.py): Grounded answer
@@ -64,6 +66,20 @@ first attempt: charge unknown
 second attempt: refused: this payment is already recorded
 provider charges: [('P-7', 1200)]
 operator resolution: confirmed
+```
+
+## [06_runtime_without_app.py](06_runtime_without_app.py): Runtime without an app
+
+An existing request handler keeps its own lifecycle and opens a `Runtime` run per request, without `App`. Inside the run, the agent's model call is mediated and its undeclared ticket delete is denied before the tool runs. Closing the runtime refuses new runs.
+
+Protected: Calls made through `ctx` inside `runtime.run`. The handler's direct `lookup_customer` call is not mediated.
+
+```text
+req-1: acme: ticket T-1 is waiting on the customer
+req-2 denied: node_scope
+tickets deleted by the tool: []
+customer lookups outside Motif: ['T-1', 'T-2']
+req-3 after close: refused
 ```
 
 ## Browser examples

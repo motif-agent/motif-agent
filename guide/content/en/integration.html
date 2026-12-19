@@ -1,6 +1,6 @@
 <p class="lead">Choose the smallest boundary that covers the behavior you want to control.</p>
 <h2 id="choose">Choose an API</h2>
-<p>Start with <code>App</code>: the guide’s examples use it, and it registers models, tools, checks and agents in one place. Use <code>OutputGate</code> when you only want to check results your code already produces. Use <code>Runtime</code> directly only when you need to open runs yourself, for example inside a framework that already owns the request lifecycle; <code>app.runtime</code> gives you the same object from an app.</p>
+<p>Start with <code>App</code>: the guide’s examples use it, and it registers models, tools, checks and agents in one place. Use <code>OutputGate</code> when you only want to check results your code already produces. Use <code>Runtime</code> directly only when you need to open runs yourself, for example inside a framework that already owns the request lifecycle (<a href="https://github.com/motif-agent/motif-agent/blob/main/examples/06_runtime_without_app.py"><code>06_runtime_without_app.py</code></a>); <code>app.runtime</code> gives you the same object from an app.</p>
 <table><thead><tr><th scope="col">API</th><th scope="col">Choose when</th><th scope="col">Result</th></tr></thead><tbody>
 <tr><th scope="row"><code>OutputGate.check / acheck</code></th><td>Existing code already returns a candidate.</td><td><code>GateResult</code></td></tr>
 <tr><th scope="row"><code>App.run / arun</code></th><td>Register agents, routes and checks together.</td><td>Agent return value</td></tr>

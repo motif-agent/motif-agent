@@ -1,5 +1,18 @@
 {
  "motif.agent.app": {
+  "AgentApp": [
+   "runtime:positional_or_keyword",
+   "agents:positional_or_keyword",
+   "candidates:positional_or_keyword=",
+   "version:positional_or_keyword=",
+   "audit_path:positional_or_keyword=",
+   "catalog:positional_or_keyword=",
+   "span_path:positional_or_keyword=",
+   ".audit_path:NoneType",
+   ".catalog:tuple",
+   ".span_path:NoneType",
+   ".version:NoneType"
+  ],
   "App": [
    "policy:keyword_only=",
    "principals:keyword_only=",
@@ -1991,6 +2004,12 @@
    ".load:method(self:positional_or_keyword)",
    ".record:method(self:positional_or_keyword,sequence:positional_or_keyword,head_hash:positional_or_keyword)",
    ".record_is_authentic:method(self:positional_or_keyword,sequence:positional_or_keyword,previous_auth:positional_or_keyword,record_hash:positional_or_keyword,tag:positional_or_keyword)"
+  ],
+  "HeadAnchor": [
+   "args:var_positional",
+   "kwargs:var_keyword",
+   ".load:method(self:positional_or_keyword)",
+   ".record:method(self:positional_or_keyword,sequence:positional_or_keyword,head_hash:positional_or_keyword)"
   ],
   "MonotonicCounter": [
    "args:var_positional",

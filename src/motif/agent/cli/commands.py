@@ -1,6 +1,7 @@
 import argparse
 import sys
 from collections.abc import Callable, Sequence
+from importlib.metadata import PackageNotFoundError, version
 
 from motif.agent.cli.common import FAILURE, USAGE_ERROR, CliUsageError, failure_message
 from motif.agent.cli.dev import dev_command
@@ -19,8 +20,18 @@ MODULE = "cli/commands.py"
 DEFAULT_RUN_TIMEOUT_SECONDS = 300.0
 
 
+def _installed_version() -> str:
+    try:
+        return version("motif-agent")
+    except PackageNotFoundError:
+        return "unknown (not installed as a distribution)"
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="motif-agent", description="agent development tools")
+    parser.add_argument(
+        "--version", action="version", version=f"motif-agent {_installed_version()}"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     manifest = commands.add_parser("manifest", help="write the manifest JSON")
     manifest.add_argument("--app", required=True, help="module:function that returns an AgentApp")

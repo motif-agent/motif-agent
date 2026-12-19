@@ -3868,7 +3868,7 @@ central [&#x27;request-2&#x27;]</code></pre>
 <p><code>await app.aclose(drain_seconds=30)</code>은 새 실행을 거부하고 주어진 시간까지 진행 중인 실행을 기다린 뒤 자원을 닫습니다. 인자가 없으면 즉시 닫습니다. 외부에서 주입한 공급자 전송 객체는 만든 쪽에서 별도로 닫습니다.</p>
 
 <h2 id="v-production-updates">활성 정책 교체하기</h2>
-<p>새로 서명한 번들을 홀더에 제출합니다. 홀더는 유효성과 버전 및 롤백 규칙을 검사합니다. 연결된 런타임에 필요한 검증기가 없는 차원을 번들이 요구하면 거부합니다. 업데이트가 거부되면 기존 번들이 유지되며, 이미 활성인 번들을 다시 제출해도 상태는 그대로입니다.</p>
+<p>새로 서명한 번들을 홀더에 제출합니다. 홀더는 유효성과 버전 및 롤백 규칙을 검사합니다. 연결된 런타임에 필요한 검증기가 없는 차원을 번들이 요구하면 거부합니다. 업데이트가 거부되면 기존 번들이 유지되며, 이미 활성인 번들을 다시 제출해도 상태는 그대로입니다. 받아들인 번들은 이미 진행 중인 실행에도 다음 권한 판단이나 공개 판정부터 적용되므로, 폐기나 더 엄격한 규칙이 그 실행이 끝날 때까지 미뤄지지 않습니다. 감사 기록마다 그 기록을 판단한 정책 버전이 남으므로, 한 실행의 앞 기록에는 이전 버전이, 뒤 기록에는 새 버전이 보일 수 있습니다.</p>
 <p><code>MOTIF_ENV=production</code>에서는 개발 런타임을 만들 수 없습니다. 개발용 보고 모드는 충족하지 못한 검증 조건을 관찰하는 데 쓰입니다. 운영에서 송출 정책을 적용하려면 SECURE 모드를 사용하세요.</p>
 </template><template data-language="en"><h1>Configure a production runtime</h1><p class="lead">Build a SECURE app from a signed policy, authenticated identity, receipt keys, audit and an effect journal.</p>
 <h2 id="v-production-configure">Assemble a SECURE app</h2>
@@ -4012,7 +4012,7 @@ central [&#x27;request-2&#x27;]</code></pre>
 <p><code>await app.aclose(drain_seconds=30)</code> refuses new runs, waits for in-flight runs up to the budget and closes resources. With the argument omitted it closes immediately. Close injected provider transports separately because they belong to their caller.</p>
 
 <h2 id="v-production-updates">Update active policy</h2>
-<p>Offer a newly signed bundle to the holder. The holder checks validity and version or rollback rules. A bound runtime also rejects a bundle that requires an unavailable verifier dimension. A rejected update leaves the active bundle in place, and offering the already active bundle is a no-op.</p>
+<p>Offer a newly signed bundle to the holder. The holder checks validity and version or rollback rules. A bound runtime also rejects a bundle that requires an unavailable verifier dimension. A rejected update leaves the active bundle in place, and offering the already active bundle is a no-op. An accepted bundle applies to runs already in progress from their next authorization or release decision on, so a revocation or a stricter rule is not delayed until those runs end. Each audit record names the policy version that decided it, so one run can show the old version on its earlier records and the new one on its later records.</p>
 <p><code>MOTIF_ENV=production</code> rejects development runtime construction. Development report mode is for observing verification shortfalls. Use SECURE posture for enforced release in production.</p>
 </template></section>
 <section class="view" id="v-troubleshooting" data-nav="troubleshooting"><article class="doc notranslate"></article><template data-language="ko"><h1>실행 문제 해결하기</h1><p class="lead">먼저 예외 타입이나 송출 사유를 확인하세요. 권한 거부, 응답 보류, 효과 결과 불명은 각각 대응 방법이 다릅니다.</p>
@@ -5038,7 +5038,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <p>모듈의 <code>__all__</code>에 있는 이름만 그 등급에 속합니다. 패키지 최상위 import(<code>from motif.agent.sdk import Runtime</code>)가 안정된 경로이고, 같은 객체의 더 깊은 경로는 옮겨질 수 있습니다.</p>
 <h2 id="v-stability-versions">버전</h2>
 <p>Motif는 <a href="https://semver.org/lang/ko/">유의적 버전</a>의 0.x 규칙을 따릅니다.</p>
-<ul><li><strong>패치</strong>(0.4.0 → 0.4.1): 수정만 합니다. 보안 문제를 막는 경우가 아니면 Public·Extension의 이름, 매개변수, 기본값을 바꾸지 않습니다.</li><li><strong>마이너</strong>(0.4 → 0.5): Public·Extension API를 깨뜨릴 수 있습니다. 깨지는 변경은 모두 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">CHANGELOG.md</a>의 "호환되지 않는 변경"에 대신 쓸 것과 함께 적습니다.</li><li>저장 형식(감사 로그, 효과 저널 레코드, 정책 상태 로그, 녹화)은 다음 마이너 릴리스가 읽거나, 그 릴리스가 옮기는 방법을 알립니다.</li></ul>
+<ul><li><strong>패치</strong>(0.4.0 → 0.4.1): 수정만 합니다. 보안 문제를 막는 경우가 아니면 Public·Extension의 이름, 매개변수, 기본값을 바꾸지 않습니다.</li><li><strong>마이너</strong>(0.4 → 0.5): Public·Extension API를 깨뜨릴 수 있습니다. 깨지는 변경은 모두 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">CHANGELOG.md</a>의 "호환되지 않는 변경"에 대신 쓸 것과 함께 적습니다.</li><li>저장 형식(감사 로그, 효과 저널 레코드, 정책 상태 로그, 녹화)은 다음 마이너 릴리스가 읽거나, 그 릴리스가 옮기는 방법을 알립니다. 감사 이벤트 타입이나 필드를 더하는 것은 깨지는 변경이 아닙니다. 이전 리더는 그런 기록을 건너뛰고 읽지 못한 줄로 알립니다. 리더가 모르는 필드가 있는 정책 번들은 형식 오류로 거부하므로, 이전 릴리스가 새 정책의 일부만 적용하는 일은 없습니다.</li></ul>
 <h2 id="v-stability-deprecation">지원 중단</h2>
 <ol><li>옛 이름은 계속 동작하면서 대체 이름과 제거될 버전을 담은 <code>DeprecationWarning</code>을 냅니다.</li><li>지원 중단을 시작한 릴리스의 CHANGELOG.md에 적습니다.</li><li>빨라도 다음 마이너 릴리스에서 제거하고, 제거도 다시 적습니다.</li></ol>
 <p>보안 수정처럼 옛 동작을 유지할 수 없는 변경은 경고 없이 바꾸고 CHANGELOG.md에 그 이유를 적습니다.</p>
@@ -5056,7 +5056,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <p>Only names in a module's <code>__all__</code> are part of its tier. A package's top-level import (<code>from motif.agent.sdk import Runtime</code>) is the stable path; a deeper path to the same object can move.</p>
 <h2 id="v-stability-versions">Versions</h2>
 <p>Motif follows <a href="https://semver.org">semantic versioning</a> with the 0.x rules:</p>
-<ul><li><strong>Patch</strong> (0.4.0 → 0.4.1): fixes only. No Public or Extension name, parameter or default changes, except to close a security issue.</li><li><strong>Minor</strong> (0.4 → 0.5): may break Public and Extension APIs. Every break is listed under "호환되지 않는 변경" (breaking changes) in <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">CHANGELOG.md</a>, with the replacement.</li><li>Stored formats (the audit log, effect journal records, policy state logs, recordings) are read by the next minor release, or the release says how to migrate them.</li></ul>
+<ul><li><strong>Patch</strong> (0.4.0 → 0.4.1): fixes only. No Public or Extension name, parameter or default changes, except to close a security issue.</li><li><strong>Minor</strong> (0.4 → 0.5): may break Public and Extension APIs. Every break is listed under "호환되지 않는 변경" (breaking changes) in <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">CHANGELOG.md</a>, with the replacement.</li><li>Stored formats (the audit log, effect journal records, policy state logs, recordings) are read by the next minor release, or the release says how to migrate them. A new audit event type or field is not a breaking change: an older reader skips such a record and reports it as unreadable. A policy bundle with a field the reader does not know is refused as malformed, so an older release never applies part of a newer policy.</li></ul>
 <h2 id="v-stability-deprecation">Deprecation</h2>
 <ol><li>The old name keeps working and emits <code>DeprecationWarning</code> with the replacement and the version that removes it.</li><li>CHANGELOG.md lists the deprecation in the release that adds it.</li><li>The name is removed no earlier than the next minor release, and the removal is listed again.</li></ol>
 <p>A change that cannot keep the old behavior, such as a security fix, skips the warning and says so in CHANGELOG.md.</p>
@@ -6074,6 +6074,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 </tbody></table>
 <p><code>--app</code>을 받는 명령은 모두 <code>motif-viewer</code>로 앱을 불러옵니다. 설치되어 있지 않으면 종료 코드 2로 끝나고 설치할 extra를 알려 줍니다.</p>
 <pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> <span class="syntax-option">-m</span> pip install <span class="syntax-string">&quot;motif-agent[viewer]==0.4.0&quot;</span></code></pre>
+<p><code>motif-agent --version</code>은 설치된 버전을 출력합니다. 팩토리 함수의 반환 타입은 <code>motif.agent.app</code>의 <code>AgentApp</code>으로 적습니다.</p>
 
 <h2 id="v-cli-app">명령에 앱 지정하기</h2>
 <p><code>--app</code>은 <code>module:function</code> 형식입니다. 모듈은 현재 디렉터리에서 import하고, 함수는 인자 없이 호출합니다. 함수는 <code>AgentApp</code>을 돌려줘야 하며 <code>App.agent_app()</code>이 이를 만듭니다. 아래 코드를 <code>support.py</code>로 저장하세요. 이 페이지의 예시가 이 파일을 씁니다.</p>
@@ -6152,7 +6153,7 @@ cli/run.py: run: answer (run r2): the release decision is block</code></pre>
 
 <h2 id="v-cli-pack">motif-agent pack list</h2>
 <pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">motif-agent</span> pack list <span class="syntax-option">--load</span></code></pre>
-<p><code>--load</code>가 없으면 entry point만 읽고 아무것도 import하지 않습니다. <code>--load</code>를 주면 팩마다 import해서 entry point가 같은 이름의 <code>Pack</code>을 가리키는지 확인합니다. extra가 설치되지 않은 팩은 <code>NEEDS EXTRA</code>로, 불러오지 못한 팩은 <code>FAIL</code>로 적고 후자가 있으면 종료 코드 1입니다. <code>--format json</code>은 같은 기록을 JSON으로 씁니다.</p>
+<p><code>--load</code>가 없으면 entry point만 읽고 아무것도 import하지 않습니다. <code>--load</code>를 주면 팩마다 import해서 entry point가 같은 이름의 <code>Pack</code>을 가리키는지 확인합니다. extra가 설치되지 않은 팩은 <code>NEEDS EXTRA</code>로, 불러오지 못한 팩은 <code>FAIL</code>로 적고 후자가 있으면 종료 코드 1입니다. <code>--format json</code>은 같은 기록을 JSON으로 씁니다. 설치된 배포본 두 개가 같은 팩 이름을 선언하면 <code>--load</code>와 관계없이 둘 다 <code>FAIL</code>로 적고 종료 코드 1입니다. 도구 id, 정책, 감사 기록이 팩을 이름으로만 가리키기 때문입니다.</p>
 
 <h2 id="v-cli-exit">종료 코드</h2>
 <table><thead><tr><th scope="col">코드</th><th scope="col">의미</th><th scope="col">할 일</th></tr></thead><tbody>
@@ -6176,6 +6177,7 @@ cli/run.py: run: answer (run r2): the release decision is block</code></pre>
 </tbody></table>
 <p>Every command that takes <code>--app</code> loads the app through <code>motif-viewer</code>. Without it the command exits with 2 and names the extra to install.</p>
 <pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> <span class="syntax-option">-m</span> pip install <span class="syntax-string">&quot;motif-agent[viewer]==0.4.0&quot;</span></code></pre>
+<p>Run <code>motif-agent --version</code> to print the installed version. Import <code>AgentApp</code> from <code>motif.agent.app</code> to annotate the factory.</p>
 
 <h2 id="v-cli-app">Point a command at an app</h2>
 <p><code>--app</code> takes <code>module:function</code>. The module is imported from the current directory, and the function is called with no arguments. It must return an <code>AgentApp</code>, which <code>App.agent_app()</code> builds. Save this as <code>support.py</code>; the examples below use it.</p>
@@ -6254,7 +6256,7 @@ cli/run.py: run: answer (run r2): the release decision is block</code></pre>
 
 <h2 id="v-cli-pack">motif-agent pack list</h2>
 <pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">motif-agent</span> pack list <span class="syntax-option">--load</span></code></pre>
-<p>Without <code>--load</code> the command reads entry points and imports nothing. With <code>--load</code> it imports each pack and checks that the entry point names a <code>Pack</code> of that name. A pack whose extra is not installed is listed with <code>NEEDS EXTRA</code>; a pack that fails to load is listed with <code>FAIL</code> and makes the command exit with 1. <code>--format json</code> writes the same records as JSON.</p>
+<p>Without <code>--load</code> the command reads entry points and imports nothing. With <code>--load</code> it imports each pack and checks that the entry point names a <code>Pack</code> of that name. A pack whose extra is not installed is listed with <code>NEEDS EXTRA</code>; a pack that fails to load is listed with <code>FAIL</code> and makes the command exit with 1. <code>--format json</code> writes the same records as JSON. Two installed distributions that declare the same pack name are both listed with <code>FAIL</code> and the command exits with 1, with or without <code>--load</code>, because tool ids, policies and audit records name a pack only by its name.</p>
 
 <h2 id="v-cli-exit">Exit codes</h2>
 <table><thead><tr><th scope="col">Code</th><th scope="col">Meaning</th><th scope="col">What to do</th></tr></thead><tbody>

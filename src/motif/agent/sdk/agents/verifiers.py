@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any, cast
 
 from motif.agent.kernel.digest import Snapshot
+from motif.agent.kernel.dimensions import is_dimension_id
 from motif.agent.kernel.receipts import Diagnostic, Verdict, VerificationResult
 from motif.agent.ports.verification import VerificationCalls
 from motif.agent.sdk.agents.nodes import NodeKind, NodeSpec, location_of, mark_node, node_id_of
@@ -38,6 +39,11 @@ class FunctionVerifier:
         needs_evidence: bool = False,
         uses_evidence: bool = True,
     ) -> None:
+        if not is_dimension_id(dimension):
+            raise SdkError(
+                f"{MODULE}: verifier: '{verifier_id}': dimension {dimension!r} must be "
+                "'<namespace>.<name>' in lowercase, such as 'answer.present'"
+            )
         if needs_evidence and not uses_evidence:
             raise SdkError(
                 f"{MODULE}: verifier: '{verifier_id}' cannot need evidence and "

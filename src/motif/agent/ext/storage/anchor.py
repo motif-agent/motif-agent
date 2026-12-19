@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Protocol
 
 from motif.agent.ext.fileio import NotOwnFile, read_owned, replace_file
-from motif.agent.ext.storage.chainlog import GENESIS_HASH, HASH_PATTERN, Anchor
+from motif.agent.ext.storage.chainlog import GENESIS_HASH, HASH_PATTERN, Anchor, HeadAnchor
 from motif.agent.ext.storage.errors import AnchorCorrupt, AnchorRegression
 from motif.agent.kernel.checks import require_nonempty_text
 from motif.agent.kernel.digest import canonical_bytes, canonical_json, strict_json
@@ -159,4 +159,4 @@ class FileHeadAnchor:
         self._last_seen = stored
 
 
-__all__ = ["FileHeadAnchor", "MonotonicCounter", "StoredAnchor"]
+__all__ = ["FileHeadAnchor", "HeadAnchor", "MonotonicCounter", "StoredAnchor"]

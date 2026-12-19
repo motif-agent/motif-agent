@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 import json
 import sys
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -71,8 +72,20 @@ def _pack_record(found: Any, *, load: bool) -> dict[str, Any]:
     return record
 
 
+def _mark_shared_names(records: list[dict[str, Any]]) -> None:
+    counts = Counter(record["name"] for record in records)
+    for record in records:
+        if counts[record["name"]] > 1:
+            record["error"] = (
+                f"{counts[record['name']]} installed distributions declare the pack "
+                f"'{record['name']}'; uninstall all but one, because tool ids, policies and "
+                "audit records name a pack only by its name"
+            )
+
+
 def pack_list_command(arguments: argparse.Namespace) -> int:
     records = [_pack_record(found, load=arguments.load) for found in find_packs()]
+    _mark_shared_names(records)
     failed = any("error" in record for record in records)
     if arguments.format == "json":
         print(json.dumps(records, ensure_ascii=False, indent=2))

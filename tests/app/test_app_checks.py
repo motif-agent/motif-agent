@@ -152,3 +152,20 @@ async def test_needs_evidence_makes_a_missing_source_unknown() -> None:
 
     assert (await app.arun(chat, sources=[])).decision is ReleaseDecision.ABSTAIN
     assert (await app.arun(chat, sources=["a"])).decision is ReleaseDecision.RELEASE
+
+
+@pytest.mark.parametrize("dimension", ["boom", "Answer.Present", "answer.present.extra", ""])
+def test_a_malformed_dimension_is_refused_where_the_check_is_declared(dimension: str) -> None:
+    app = App.development(audit=None, banner=False, summary=False)
+    with pytest.raises(SdkError, match="must be '<namespace>.<name>'"):
+        app.check(dimension)(sync_bool)
+
+
+def test_a_malformed_required_dimension_is_refused_where_the_agent_is_declared() -> None:
+    app = App.development(audit=None, banner=False, summary=False)
+
+    async def chat(ctx: Context) -> None:
+        return None
+
+    with pytest.raises(SdkError, match=r"requires: \['boom'\] must be"):
+        app.agent(requires=["boom"])(chat)

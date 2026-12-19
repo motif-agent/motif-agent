@@ -25,6 +25,45 @@ BUNDLE_KIND = "policy_bundle"
 RELAXATION_KIND = "relaxation_approval"
 MAX_REQUIREMENT_DEPTH = 8
 MICROSECOND = timedelta(microseconds=1)
+BUNDLE_FIELDS = frozenset(
+    {
+        "kind",
+        "bundle_id",
+        "version",
+        "issued_at",
+        "soft_expires_at",
+        "hard_expires_at",
+        "layers",
+        "route_risks",
+        "default_risk",
+        "tag",
+    }
+)
+LAYER_FIELDS = frozenset(
+    {
+        "name",
+        "required_dimensions",
+        "allowed_permissions",
+        "forbidden_permissions",
+        "requirements",
+        "revisable_dimensions",
+        "human_review_dimensions",
+    }
+)
+REQUIREMENT_FIELDS = frozenset(
+    {"kind", "dimension", "methods", "require_independent", "max_age_microseconds"}
+)
+REQUIREMENT_GROUP_FIELDS = frozenset({"kind", "items"})
+ROUTE_RISK_FIELDS = frozenset({"kind", "resource", "action", "tier"})
+
+
+def _require_only(value: Mapping[str, Any], allowed: frozenset[str], what: str) -> None:
+    unknown = sorted(str(name) for name in set(value) - allowed)
+    if unknown:
+        raise ValueError(
+            f"{MODULE}: {what}: unknown fields {unknown}; the bundle was written by a newer "
+            "Motif or changed after signing"
+        )
 
 
 def _requirement_to_json(node: RequirementNode) -> dict[str, Any]:
@@ -98,6 +137,7 @@ def _requirement_from_json(value: object, *, depth: int = 0) -> RequirementNode:
     except ValueError:
         raise ValueError(f"{MODULE}: requirement: unknown node kind") from None
     if kind is RequirementKind.REQUIREMENT:
+        _require_only(value, REQUIREMENT_FIELDS, "requirement")
         return Requirement(
             require_text(MODULE, "dimension", value["dimension"]),
             frozenset(
@@ -107,6 +147,7 @@ def _requirement_from_json(value: object, *, depth: int = 0) -> RequirementNode:
             require_flag(MODULE, "require_independent", value["require_independent"]),
             _max_age_from_json(value["max_age_microseconds"]),
         )
+    _require_only(value, REQUIREMENT_GROUP_FIELDS, "requirement")
     items = tuple(_requirement_from_json(item, depth=depth + 1) for item in _items(value["items"]))
     if kind is RequirementKind.ALL_OF:
         return AllOf(items)
@@ -116,6 +157,7 @@ def _requirement_from_json(value: object, *, depth: int = 0) -> RequirementNode:
 
 
 def layer_from_json(value: Mapping[str, Any]) -> PolicyLayer:
+    _require_only(value, LAYER_FIELDS, "layer")
     allowed = value["allowed_permissions"]
     revisable = value["revisable_dimensions"]
     return PolicyLayer(
@@ -155,6 +197,7 @@ def _route_risk_to_json(entry: RouteRisk) -> dict[str, str]:
 
 
 def _route_risk_from_json(value: Mapping[str, Any]) -> RouteRisk:
+    _require_only(value, ROUTE_RISK_FIELDS, "route_risk")
     route = (
         OperationKind(value["kind"]),
         require_text(MODULE, "resource", value["resource"]),
@@ -190,6 +233,7 @@ def decode_bundle(raw: bytes) -> PolicyBundle:
         fields = strict_json(raw)
         if not isinstance(fields, dict) or fields.get("kind") != BUNDLE_KIND:
             raise ValueError(f"{MODULE}: decode_bundle: not a policy bundle")
+        _require_only(fields, BUNDLE_FIELDS, "decode_bundle")
         version = fields["version"]
         if not is_count(version):
             raise ValueError(f"{MODULE}: decode_bundle: version must be an integer")

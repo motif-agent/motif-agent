@@ -8,7 +8,7 @@
 <p>모듈의 <code>__all__</code>에 있는 이름만 그 등급에 속합니다. 패키지 최상위 import(<code>from motif.agent.sdk import Runtime</code>)가 안정된 경로이고, 같은 객체의 더 깊은 경로는 옮겨질 수 있습니다.</p>
 <h2 id="versions">버전</h2>
 <p>Motif는 <a href="https://semver.org/lang/ko/">유의적 버전</a>의 0.x 규칙을 따릅니다.</p>
-<ul><li><strong>패치</strong>(0.4.0 → 0.4.1): 수정만 합니다. 보안 문제를 막는 경우가 아니면 Public·Extension의 이름, 매개변수, 기본값을 바꾸지 않습니다.</li><li><strong>마이너</strong>(0.4 → 0.5): Public·Extension API를 깨뜨릴 수 있습니다. 깨지는 변경은 모두 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">CHANGELOG.md</a>의 "호환되지 않는 변경"에 대신 쓸 것과 함께 적습니다.</li><li>저장 형식(감사 로그, 효과 저널 레코드, 정책 상태 로그, 녹화)은 다음 마이너 릴리스가 읽거나, 그 릴리스가 옮기는 방법을 알립니다.</li></ul>
+<ul><li><strong>패치</strong>(0.4.0 → 0.4.1): 수정만 합니다. 보안 문제를 막는 경우가 아니면 Public·Extension의 이름, 매개변수, 기본값을 바꾸지 않습니다.</li><li><strong>마이너</strong>(0.4 → 0.5): Public·Extension API를 깨뜨릴 수 있습니다. 깨지는 변경은 모두 <a href="https://github.com/motif-agent/motif-agent/blob/main/CHANGELOG.md">CHANGELOG.md</a>의 "호환되지 않는 변경"에 대신 쓸 것과 함께 적습니다.</li><li>저장 형식(감사 로그, 효과 저널 레코드, 정책 상태 로그, 녹화)은 다음 마이너 릴리스가 읽거나, 그 릴리스가 옮기는 방법을 알립니다. 감사 이벤트 타입이나 필드를 더하는 것은 깨지는 변경이 아닙니다. 이전 리더는 그런 기록을 건너뛰고 읽지 못한 줄로 알립니다. 리더가 모르는 필드가 있는 정책 번들은 형식 오류로 거부하므로, 이전 릴리스가 새 정책의 일부만 적용하는 일은 없습니다.</li></ul>
 <h2 id="deprecation">지원 중단</h2>
 <ol><li>옛 이름은 계속 동작하면서 대체 이름과 제거될 버전을 담은 <code>DeprecationWarning</code>을 냅니다.</li><li>지원 중단을 시작한 릴리스의 CHANGELOG.md에 적습니다.</li><li>빨라도 다음 마이너 릴리스에서 제거하고, 제거도 다시 적습니다.</li></ol>
 <p>보안 수정처럼 옛 동작을 유지할 수 없는 변경은 경고 없이 바꾸고 CHANGELOG.md에 그 이유를 적습니다.</p>

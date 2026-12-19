@@ -132,8 +132,8 @@ class Kernel:
             raise MediationDenied(
                 RefusalReason.UNREGISTERED_OPERATION,
                 f"{MODULE}: route: {kind.value} '{resource}.{action}' has no registered "
-                "adapter; pass its provider to the runtime, for example "
-                "Runtime.development(providers=[...])",
+                "adapter; register it with app.model, app.provider or @app.tool, or pass "
+                "its provider to Runtime.development(providers=[...])",
             )
         for rule in self._rules:
             reason = rule(operation)

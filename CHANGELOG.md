@@ -6,6 +6,8 @@
 
 ### 호환되지 않는 변경
 
+- 검사 차원 이름이 `<namespace>.<name>`(소문자) 형식이 아니면 `@app.check`, `@verifier`, `@agent(requires=...)`, `@app.agent(requires=...)`를 선언할 때 `SdkError`입니다. 전에는 첫 실행 때 `RegistryError`가 나서 그 앱의 모든 에이전트가 실패했습니다.
+- `decode_bundle`은 번들·레이어·요구 조건·경로 위험도에 이 릴리스가 모르는 필드가 있으면 `BundleRejected(malformed)`로 거부하고, 원인에 `unknown fields [...]`를 남깁니다. 전에는 서명에 들지 않는 필드를 말없이 버렸으므로, 다음 릴리스가 더한 제한을 0.4가 모른 채 적용할 수 있었습니다. 0.2.0과 0.3.0이 쓴 번들은 그대로 읽습니다.
 - 효과 저널의 선택 속성(`blocking`, `process_local`, `owner_pid`, `write_many`와 `max_batch`, `max_dispatch_seconds`, `dispatch_settled`, `discard_settled_calls`, `close`)은 `journal_traits(journal)` 한 곳에서 읽고, 선언했는데 형식이 틀리면 기본값으로 넘어가지 않고 런타임을 만들 때 `SecurityConfigurationError`(`JournalContractError`를 감쌈)입니다. 전에는 `blocking = "yes"`나 `max_batch = 0`을 조용히 무시했습니다. 각 속성은 `motif.agent.ports.journal`의 Protocol(`BlockingJournal`, `ProcessLocalJournal`, `OwnedJournal`, `BatchingJournal`, `DispatchDeadlineJournal`, `SettlementTrackingJournal`, `SettledCallsDiscarding`, `ClosableJournal`)이 정합니다. 따로 읽던 함수 `is_blocking`·`is_volatile`·`declares_durability`·`is_process_local`·`declares_process_locality`·`declares_dispatch_limit`·`owner_pid_of`·`batch_writer`·`dispatch_limit_of`·`settlement_check`·`discard_settled_calls`는 없앴습니다.
 - 검증기·서명 검증기·주체 디렉터리·상태 로그·감사 싱크의 선택 멤버(`method`, `independent_of_generator`, `uses_evidence`, `symmetric`, `key_state`, `tenant_scoped`, `permissions_for`, `anchored`, `add_execution_guard`)도 선언했는데 형식이 틀리면 `DeclarationError`(`motif.agent.kernel.checks`, `TypeError`이자 `ValueError`)입니다. 전에는 `symmetric = 0`이나 `method = "deterministic"`을 조용히 기본값으로 읽었습니다. `None`은 선언하지 않은 것으로 봅니다.
 - `VerificationCalls`에 `principal`이 필수 멤버로 들어갔습니다. 검증기에 넘기는 호출 객체는 실행 주체를 가집니다. `HumanReviewVerifier`는 이 값으로 요청자를 대조하고, 없을 때 내던 `human_review_principal_missing`은 없앴습니다.
@@ -222,6 +224,8 @@
 
 ### 공개와 권한
 
+- `AgentApp`을 `motif.agent.app`에서, 효과 저널 앵커 프로토콜 `HeadAnchor`를 `motif.agent.ext.storage.anchor`에서 공개합니다. 명령줄의 `--app` 함수가 돌려주는 타입과 `FileEffectJournal(anchor=)`가 받는 타입입니다.
+- 실행 중에 홀더가 받아들인 정책 번들은 그 실행의 다음 권한 판단과 공개 판정부터 적용됩니다. 감사 기록마다 판단한 정책 버전이 남으므로 한 실행에 두 버전이 보일 수 있습니다. 시험으로 고정했습니다.
 - 판정하지 못한(`unknown`) 영수증의 진단도 공개 결과에 실립니다. 검증기가 예외를 내면 `abstain`(또는 사람 검토) 결과의 `diagnostics`에 `verifier_error`와 검증기 id, 예외 타입이 남습니다. 전에는 `fail` 영수증의 진단만 실려, 검증기가 죽어 보류된 이유를 로그에서만 볼 수 있었습니다.
 - 이름과 식별자를 받는 공개 생성자는 빈 문자열이나 공백만 있는 값을 거부합니다: `Permission`, `Destination`의 `destination_id`, `Declassifier`의 `declassifier_id`, `Requirement`의 `dimension`, `PrincipalRef`, `PolicyLayer`의 `name`, `Diagnostic`의 `code`, `ExecutionRequest`의 `run_id`·`agent`, `ProxyEndpoint`, `MediatedBoto`·`ExternalTools`·`MediatedHttp`의 `resource`, `register`의 `resource`·`action`. 문자열이 아닌 인자를 함께 받는 생성자도 같습니다: `Operation`의 `resource`·`action`·`payload_digest`, `Permit`, `ServicePurpose`, `SignedDelegation`의 `nonce`·`issuer_id`, `PolicyBundle`·`RelaxationApproval`의 `bundle_id`, `Receipt`·`SealedReceiptSet`의 식별자와 다이제스트(서명 전 `tag`는 빈 값 허용), `AuditEvent`, `EffectOutcome`·`JournalWrite`·`EffectSlot`·`EffectMeta`, `ExecutionResult`·`GateResult`·`ResultObservation`의 `run_id`, `McpTool`·`DescribedTool`·`LangChainModel`·`LangChainTool`의 이름, `FoundPack`, `Recording`·`RecordingEntry`·`Recorder`의 식별자, `StoredAnchor`, `ParsedTag`, 각 발급자·`ReceiptAuthority`의 `issuer_id`·`policy_version`, `HumanReviewVerifier`의 `dimension_id`·`claim`. 블록 호출도 같습니다: `date`의 `expression`, `retrieve`의 `query`, `entity.link`의 `mention`·`kind`, `pii` 패턴의 종류 이름, `PostgresEffectJournal`의 `owner_id`. 전에 `date`·`retrieve`·`entity.link`는 메시지가 `must not be empty`였고 문자열이 아닌 값에 `AttributeError`를 냈으며, `pii` 패턴의 종류 이름과 `owner_id`는 공백만 있는 값을 받았습니다. 빈 테넌트 id는 지정되지 않은 테넌트라서 그대로 받습니다. 거부 메시지는 모두 `<모듈>: <필드>: must be a non-empty string`입니다. 전에는 빈 권한이나 빈 주체가 그대로 만들어져 아무것도 허용하지 않거나 감사 기록에서 구분되지 않았습니다.
 - 감사 기록 실패로 막힌 공개(`audit_unavailable`)를 실행의 마지막 공개 결정으로 남깁니다. 전에는 백엔드가 이 결정을 보지 못해 검증되지 않은 출력으로 실행을 `completed`로 끝냈습니다.
@@ -319,6 +323,9 @@
 
 ### 브리지와 CLI
 
+- `motif-agent pack list`는 설치된 배포본 두 개가 같은 팩 이름을 선언하면 둘 다 오류로 적고 종료 코드 1입니다. 전에는 같은 이름을 두 줄로 보여 주기만 했습니다.
+- `motif-agent --version`이 설치된 배포본의 버전을 출력합니다.
+- 등록되지 않은 경로와 키 없는 도구의 오류가 `app.model`, `app.provider`, `@app.tool`을 안내합니다. 전에는 `Runtime.development(providers=...)`와 `register(...)`만 안내했습니다.
 - `motif-agent manifest`와 `dev`의 그래프는 현재 디렉터리 아래(`site-packages` 밖)의 표시 없는 헬퍼 함수를 따라 들어가, 그 안의 도구·모델·블록 호출을 부른 쪽 노드의 간선으로 그립니다. 조건 안에서 부른 헬퍼의 호출은 `possible`입니다. 전에는 헬퍼를 거친 호출이 그래프에서 빠지고 그 경로에 `route_unreferenced`가 붙었습니다. motif-viewer의 분석 규칙과 같습니다.
 - 매니페스트에서 `@app.check`로 등록한 검증기 노드의 `location.file`은 검사를 정의한 파일입니다. 전에는 감싼 함수의 파일(`motif/agent/app/checks.py`)에 정의한 파일의 줄 번호를 붙여 viewer가 엉뚱한 위치를 보였습니다.
 - `motif-agent check --static`은 앱 팩토리 함수 안에서 정의한 에이전트도 찾습니다. 전에는 모듈 최상위 함수만 찾아 명령줄 가이드의 `support.py`에서 `agent function 'answer' not found`로 실패했습니다.

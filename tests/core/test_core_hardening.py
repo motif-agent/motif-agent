@@ -29,7 +29,13 @@ from motif.agent.kernel.operation import (
     Operation,
     OperationKind,
 )
-from motif.agent.kernel.policy.bundle import BundleRejected, BundleRejection, PolicyBundle, RiskTier
+from motif.agent.kernel.policy.bundle import (
+    BundleRejected,
+    BundleRejection,
+    PolicyBundle,
+    RiskTier,
+    RouteRisk,
+)
 from motif.agent.kernel.policy.codec import decode_bundle, encode_bundle
 from motif.agent.kernel.policy.layers import EffectivePolicy, PolicyLayer
 from motif.agent.kernel.receipts import (
@@ -315,3 +321,31 @@ def test_delegation_issuers_cannot_contain_the_replay_key_separator() -> None:
     with pytest.raises(ValueError, match="contain ':'"):
         DelegationProofVerifier({"org:team": verifier}, clock)
     DelegationProofVerifier({"org-team": verifier}, clock)
+
+
+ROUTE_RISK = RouteRisk((OperationKind.TOOL_CALL, "documents", "search"), RiskTier.LOW)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [(), ("layers", 0), ("layers", 0, "requirements", 0), ("route_risks", 0)],
+    ids=["bundle", "layer", "requirement", "route_risk"],
+)
+def test_a_field_this_release_does_not_know_is_refused(path: tuple[Any, ...]) -> None:
+    requirement = Requirement("core.a")
+    layer = PolicyLayer("org", requirements=frozenset({requirement}))
+    signed = bundle(1, (layer,))
+    raw = json.loads(encode_bundle(replace(signed, route_risks=(ROUTE_RISK,))))
+    node = raw
+    for step in path:
+        node = node[step]
+    node["added_later"] = True
+    with pytest.raises(BundleRejected) as rejected:
+        decode_bundle(json.dumps(raw).encode())
+    assert rejected.value.reason is BundleRejection.MALFORMED
+    assert "unknown fields ['added_later']" in str(rejected.value.__cause__)
+
+
+def test_a_bundle_this_release_wrote_decodes_to_itself() -> None:
+    signed = bundle(1, (PolicyLayer("org", requirements=frozenset({Requirement("core.a")})),))
+    assert decode_bundle(encode_bundle(signed)) == signed

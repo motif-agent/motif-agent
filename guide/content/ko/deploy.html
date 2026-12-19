@@ -1,0 +1,34 @@
+<p class="lead">같은 에이전트 코드를 PostgreSQL, OpenTelemetry Collector, Jaeger, 정적 뷰어 페이지와 함께 컨테이너 묶음으로 실행합니다.</p>
+<h2 id="levels">기록을 둘 곳 정하기</h2>
+<table><thead><tr><th scope="col">단계</th><th scope="col">감사</th><th scope="col">효과 저널</th><th scope="col">스팬</th></tr></thead><tbody>
+<tr><th scope="row">로컬, <code>App.development()</code></th><td><code>.motif/audit.jsonl</code></td><td>메모리</td><td><code>otel-file</code> extra가 있으면 <code>.motif/spans.jsonl</code></td></tr>
+<tr><th scope="row">Docker Compose 데모</th><td>볼륨의 JSON Lines</td><td><code>PostgresEffectJournal</code></td><td>OTLP exporter를 단 <code>TracerProvider</code>로 Collector에 보냄</td></tr>
+</tbody></table>
+<p>두 단계에서 에이전트, 모델, 도구, 검사는 바뀌지 않습니다. 바뀌는 것은 <code>App.development</code>나 <code>App.secure</code>의 인자 <code>audit=</code>, <code>journal=</code>, <code>trace=</code>뿐입니다.</p>
+
+<h2 id="compose">Docker Compose 데모 시작하기</h2>
+<p>데모는 <a href="https://github.com/motif-agent/motif-agent/blob/main/deploy"><code>deploy/docker</code></a>에 있습니다. Compose v2가 있는 Docker만 있으면 되고 모델 API 키는 필요 없습니다. 저장소 루트에서 실행합니다.</p>
+<pre class="code" data-language="bash" tabindex="0"><code>docker compose -f deploy/docker/compose.yaml up -d --build --wait
+curl -i "http://127.0.0.1:8000/answer?topic=refunds"
+curl -i -X POST http://127.0.0.1:8000/refunds/A-100
+curl -i -X POST http://127.0.0.1:8000/refunds/A-100</code></pre>
+<p>답은 상태 200으로 출고됩니다. 첫 환불은 200, 두 번째는 409 <code>effect_id_conflict</code>입니다. PostgreSQL에 효과 <code>refund-A-100</code>이 이미 있기 때문이며 <code>docker compose restart agent-api</code> 뒤에도 같습니다. <code>topic=weather</code>는 <code>answer.present</code>가 실패해 422를 돌려줍니다.</p>
+<table><thead><tr><th scope="col">서비스</th><th scope="col">역할</th><th scope="col">호스트 포트</th></tr></thead><tbody>
+<tr><th scope="row"><code>agent-api</code></th><td><code>install</code>과 <code>release_response</code>를 쓰는 FastAPI. 응답마다 <code>X-Run-Id</code>가 붙습니다</td><td><code>127.0.0.1:8000</code></td></tr>
+<tr><th scope="row"><code>viewer</code></th><td><code>motif-agent manifest</code>와 <code>motif-viewer page</code>로 만든 정적 페이지. 실행 엔드포인트가 없습니다</td><td><code>127.0.0.1:8080</code></td></tr>
+<tr><th scope="row"><code>collector</code>, <code>jaeger</code></th><td>OTLP/HTTP로 받아 Jaeger UI로 보여 줍니다</td><td><code>127.0.0.1:16686</code></td></tr>
+<tr><th scope="row"><code>postgres</code>, <code>schema</code></th><td>효과 저널. <code>schema</code>가 앱보다 먼저 <code>create_schema</code>를 한 번 실행합니다</td><td>없음</td></tr>
+</tbody></table>
+<p>실행 하나는 <code>docker compose -f deploy/docker/compose.yaml exec agent-api motif-agent trace --audit /data/audit.jsonl --run &lt;X-Run-Id&gt; --format tree</code>로 감사 로그에서 읽습니다. 모두 지우려면 <code>docker compose -f deploy/docker/compose.yaml down -v</code>를 실행합니다.</p>
+
+<h2 id="observe">트레이스와 감사를 분리하기</h2>
+<p>데모는 <code>BatchSpanProcessor(OTLPSpanExporter())</code>를 단 <code>TracerProvider(resource=Resource.create())</code>를 <code>trace=</code>로 넘깁니다. exporter와 resource가 <code>OTEL_EXPORTER_OTLP_ENDPOINT</code>와 <code>OTEL_SERVICE_NAME</code>을 읽으므로 다른 백엔드로 옮길 때는 이 변수만 바꿉니다. exporter 패키지 <code>opentelemetry-exporter-otlp-proto-http</code>는 어떤 extra에도 없으며 데모 이미지가 따로 설치합니다.</p>
+<p>런타임의 <code>OtelBridge</code>는 <code>capture_bodies=True</code>가 아니면 인자, 본문, 반환값을 담지 않습니다. Collector가 멈춰도 요청은 성공하고 감사도 기록되며, 그 스팬만 사라집니다. 개발 posture에서는 감사 쓰기가 실패해도 실행이 멈추지 않습니다. SECURE posture에서는 감사가 fail-closed여서 쓰기가 실패하면 <code>audit_unavailable</code>로 출고를 보류합니다.</p>
+
+<h2 id="limits">데모가 하지 않는 것 알기</h2>
+<ul>
+<li><code>MOTIF_ENV=development</code>로 실행합니다. 서명된 정책과 영수증 키가 없고 모든 요청이 기본 주체로 실행됩니다. 서비스로 쓰려면 <a href="#production">운영 런타임 구성하기</a>처럼 앱을 만들고 <code>install</code>에 <code>principal=</code>을 넘깁니다.</li>
+<li>인증과 TLS가 없고 모든 포트는 <code>127.0.0.1</code>에만 열립니다.</li>
+<li>PostgreSQL 감사 싱크가 없습니다. 감사 볼륨 하나에 앱 복제본 하나를 두거나, 여러 복제본이 함께 쓸 수 있는 감사 싱크를 씁니다.</li>
+<li><code>motif-agent dev</code>는 페이지에서 에이전트를 실행할 수 있어서 루프백이 아닌 <code>--host</code>를 거부합니다. 데모처럼 <code>motif-viewer page</code>의 정적 페이지를 대신 엽니다.</li>
+</ul>

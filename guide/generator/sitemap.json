@@ -122,6 +122,13 @@
           "source": "guide/content/{lang}/production.html"
         },
         {
+          "id": "deploy",
+          "en": "Deploy with Docker Compose",
+          "ko": "Docker Compose로 배포하기",
+          "icon": "layers",
+          "source": "guide/content/{lang}/deploy.html"
+        },
+        {
           "id": "troubleshooting",
           "en": "Troubleshoot a run",
           "ko": "실행 문제 해결하기",

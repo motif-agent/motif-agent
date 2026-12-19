@@ -1,0 +1,84 @@
+name: agent-demo
+
+x-agent: &agent
+  build:
+    context: ../..
+    dockerfile: deploy/docker/Dockerfile
+  image: agent-demo:local
+  environment:
+    DATABASE_URL: postgresql://agent:${POSTGRES_PASSWORD:-agent-demo}@postgres:5432/agent
+    MOTIF_ENV: development
+    OTEL_SERVICE_NAME: support-agent
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agent-demo}
+      POSTGRES_DB: agent
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent -d agent"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  schema:
+    <<: *agent
+    command:
+      - python
+      - -c
+      - "import os; from motif.agent.ext.storage.postgres import create_schema; create_schema(os.environ['DATABASE_URL'])"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  agent-api:
+    <<: *agent
+    volumes:
+      - audit-data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      schema:
+        condition: service_completed_successfully
+      collector:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  viewer:
+    <<: *agent
+    command:
+      - sh
+      - -c
+      - >-
+        motif-agent manifest --app service:agent_app -o /tmp/manifest.json
+        && motif-viewer page -o /site --manifest /tmp/manifest.json
+        && exec python -m http.server 8080 --bind 0.0.0.0 --directory /site
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  collector:
+    image: otel/opentelemetry-collector:0.167.0
+    command: ["--config=/etc/otelcol/collector.yaml"]
+    volumes:
+      - ./collector.yaml:/etc/otelcol/collector.yaml:ro
+    depends_on:
+      - jaeger
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:16686:16686"
+
+volumes:
+  postgres-data:
+  audit-data:

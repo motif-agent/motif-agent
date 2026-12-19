@@ -1209,9 +1209,14 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">if</span> __name__ == <span class="syntax-string">&quot;__main__&quot;</span>:</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>asyncio.run(main())</span></code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> anthropic_agent.py</code></pre>
-<pre class="code" data-language="txt" tabindex="0"><code>trace: motif-agent trace --audit .motif/audit.jsonl --run &lt;run id&gt;
+<pre class="code" data-language="txt" tabindex="0"><code>[motif] development posture: not a production protection level
+[motif] run &lt;run id&gt;
+decision: release
+reason: ok
+value: &quot;A refund policy explains when and how customers can get their money back.&quot;
+trace: motif-agent trace --audit .motif/audit.jsonl --run &lt;run id&gt;
 <span class="syntax-success">release</span> A refund policy explains when and how customers can get their money back.</code></pre>
-<p>모델의 답변 문장은 실행할 때마다 다릅니다. 첫 줄은 이 실행의 추적을 보여 주는 명령입니다.</p>
+<p>모델의 답변 문장은 실행할 때마다 다릅니다. 첫 줄은 표준 오류로 나오는 개발 자세 안내입니다. <code>[motif] run</code>부터 <code>trace:</code>까지는 <code>App.development</code>가 출력하는 실행 요약이고, 마지막 <code>trace:</code> 줄이 이 실행의 추적을 보여 주는 명령입니다. 맨 끝 줄은 스크립트의 <code>print</code>입니다. 그 줄만 보려면 <code>App.development</code>에 <code>banner=False, summary=False</code>를 넘깁니다.</p>
 <table><thead><tr><th scope="col">코드</th><th scope="col">동작</th></tr></thead><tbody>
 <tr><th scope="row"><code>app.provider("anthropic", origins=[…], kind="model")</code></th><td>provider와 그 provider가 접근할 수 있는 유일한 업스트림 출처를 등록합니다. <code>kind="model"</code>이면 감사 로그에 모델 호출로 기록됩니다.</td></tr>
 <tr><th scope="row"><code>anthropic_client(ctx)</code></th><td>HTTP 요청이 실행의 중재 전송 계층을 거치는 <code>AsyncAnthropic</code> 클라이언트를 돌려줍니다. 에이전트 안에서 현재 <code>ctx</code>로 만드세요.</td></tr>
@@ -1306,9 +1311,14 @@ export ANTHROPIC_API_KEY=...</code></pre>
 <span class="syntax-line" style="--syntax-indent:0"><span class="syntax-keyword">if</span> __name__ == <span class="syntax-string">&quot;__main__&quot;</span>:</span>
 <span class="syntax-line" style="--syntax-indent:4"><span class="syntax-indent">    </span>asyncio.run(main())</span></code></pre></div>
 <pre class="code" data-language="bash" tabindex="0"><code><span class="syntax-command">python</span> anthropic_agent.py</code></pre>
-<pre class="code" data-language="txt" tabindex="0"><code>trace: motif-agent trace --audit .motif/audit.jsonl --run &lt;run id&gt;
+<pre class="code" data-language="txt" tabindex="0"><code>[motif] development posture: not a production protection level
+[motif] run &lt;run id&gt;
+decision: release
+reason: ok
+value: &quot;A refund policy explains when and how customers can get their money back.&quot;
+trace: motif-agent trace --audit .motif/audit.jsonl --run &lt;run id&gt;
 <span class="syntax-success">release</span> A refund policy explains when and how customers can get their money back.</code></pre>
-<p>The model’s wording differs between runs. The first line is the command that shows this run’s trace.</p>
+<p>The model’s wording differs between runs. The first line is the development posture banner on standard error. The lines from <code>[motif] run</code> to <code>trace:</code> are the run summary <code>App.development</code> prints, ending with the command that shows this run’s trace; the last line is the script’s own <code>print</code>. Pass <code>banner=False, summary=False</code> to <code>App.development</code> to print only that line.</p>
 <table><thead><tr><th scope="col">Code</th><th scope="col">What happens</th></tr></thead><tbody>
 <tr><th scope="row"><code>app.provider("anthropic", origins=[…], kind="model")</code></th><td>Registers the provider and the only upstream origin it may reach. <code>kind="model"</code> records its calls as model calls in the audit log.</td></tr>
 <tr><th scope="row"><code>anthropic_client(ctx)</code></th><td>Returns an <code>AsyncAnthropic</code> client whose HTTP requests go through the run’s mediated transport. Build it inside the agent, from the current <code>ctx</code>.</td></tr>
@@ -2000,7 +2010,7 @@ withheld</code></pre>
 </template></section>
 <section class="view" id="v-integration" data-nav="integration"><article class="doc notranslate"></article><template data-language="ko"><h1>애플리케이션에 Motif 적용하기</h1><p class="lead">제어할 동작에 맞춰 Motif를 적용할 범위를 선택하세요.</p>
 <h2 id="v-integration-choose">API 고르기</h2>
-<p><code>App</code>으로 시작하세요. 가이드의 예제는 <code>App</code>을 쓰며, 모델, 도구, 검사, 에이전트를 한곳에서 등록합니다. 코드가 이미 만든 결과만 검사하려면 <code>OutputGate</code>를 쓰세요. 요청 수명 주기를 이미 관리하는 프레임워크 안처럼 실행을 직접 열어야 할 때만 <code>Runtime</code>을 직접 쓰세요. 앱에서는 <code>app.runtime</code>으로 같은 객체를 얻을 수 있습니다.</p>
+<p><code>App</code>으로 시작하세요. 가이드의 예제는 <code>App</code>을 쓰며, 모델, 도구, 검사, 에이전트를 한곳에서 등록합니다. 코드가 이미 만든 결과만 검사하려면 <code>OutputGate</code>를 쓰세요. 요청 수명 주기를 이미 관리하는 프레임워크 안처럼 실행을 직접 열어야 할 때만 <code>Runtime</code>을 직접 쓰세요(<a href="https://github.com/motif-agent/motif-agent/blob/main/examples/06_runtime_without_app.py"><code>06_runtime_without_app.py</code></a>). 앱에서는 <code>app.runtime</code>으로 같은 객체를 얻을 수 있습니다.</p>
 <table><thead><tr><th scope="col">API</th><th scope="col">선택 기준</th><th scope="col">결과</th></tr></thead><tbody>
 <tr><th scope="row"><code>OutputGate.check / acheck</code></th><td>기존 코드가 후보 결과를 이미 생성합니다.</td><td><code>GateResult</code></td></tr>
 <tr><th scope="row"><code>App.run / arun</code></th><td>에이전트, 경로, 검사를 함께 등록합니다.</td><td>에이전트의 반환값</td></tr>
@@ -2150,7 +2160,7 @@ withheld</code></pre>
 <p><code>motif.agent.sdk.testing.Scripted</code>로 모델을 바꾸고, 허용된 호출, 어댑터 실행 전에 거부되는 호출, 유효하지 않은 후보를 보류하는 송출을 각각 테스트하세요. 완성된 pytest 예제와 CI용 <code>motif-agent run --fail-on-block</code> 명령은 <a href="#testing">에이전트 테스트와 CI</a>에 있습니다.</p>
 </template><template data-language="en"><h1>Integrate Motif into an application</h1><p class="lead">Choose the smallest boundary that covers the behavior you want to control.</p>
 <h2 id="v-integration-choose">Choose an API</h2>
-<p>Start with <code>App</code>: the guide’s examples use it, and it registers models, tools, checks and agents in one place. Use <code>OutputGate</code> when you only want to check results your code already produces. Use <code>Runtime</code> directly only when you need to open runs yourself, for example inside a framework that already owns the request lifecycle; <code>app.runtime</code> gives you the same object from an app.</p>
+<p>Start with <code>App</code>: the guide’s examples use it, and it registers models, tools, checks and agents in one place. Use <code>OutputGate</code> when you only want to check results your code already produces. Use <code>Runtime</code> directly only when you need to open runs yourself, for example inside a framework that already owns the request lifecycle (<a href="https://github.com/motif-agent/motif-agent/blob/main/examples/06_runtime_without_app.py"><code>06_runtime_without_app.py</code></a>); <code>app.runtime</code> gives you the same object from an app.</p>
 <table><thead><tr><th scope="col">API</th><th scope="col">Choose when</th><th scope="col">Result</th></tr></thead><tbody>
 <tr><th scope="row"><code>OutputGate.check / acheck</code></th><td>Existing code already returns a candidate.</td><td><code>GateResult</code></td></tr>
 <tr><th scope="row"><code>App.run / arun</code></th><td>Register agents, routes and checks together.</td><td>Agent return value</td></tr>

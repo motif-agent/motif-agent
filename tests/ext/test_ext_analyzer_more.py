@@ -297,6 +297,24 @@ def test_facts_of_analyses_the_definition_that_runs_when_a_name_is_redefined(
         facts(source, "my_agent")
 
 
+def test_facts_of_finds_an_agent_defined_inside_an_app_factory(tmp_path: Path) -> None:
+    module = load_module(
+        tmp_path,
+        "factory_agent_mod",
+        """
+        def agent_app():
+            async def answer(ctx, text):
+                await ctx.verify("answer.present")
+                return await ctx.release({"answer": text})
+
+            return answer
+        """,
+    )
+    result = facts_of(module.agent_app())
+    assert [f.kind for f in result.facts] == [FactKind.VERIFY, FactKind.RELEASE]
+    assert result.location.line == 3
+
+
 def test_facts_of_refuses_an_agent_whose_definition_is_not_in_the_source(
     tmp_path: Path,
 ) -> None:

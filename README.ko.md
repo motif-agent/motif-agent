@@ -91,7 +91,7 @@ block None
 
 기존 출력은 `OutputGate`로 검증하세요. 권한 확인이 필요한 호출은 실행 컨텍스트나 SDK 브리지로 연결할 수 있습니다. 직접 SDK를 호출하는 경로와 결과 전달은 앱이 담당합니다. [통합 가이드](https://motif-agent.github.io/motif-agent/#integration) · [런타임 경계](https://motif-agent.github.io/motif-agent/#architecture) · [운영 설정](https://motif-agent.github.io/motif-agent/#production)
 
-API 키나 외부 서비스 없이 실행되는 예제 다섯 개가 있습니다: 첫 실행, 기존 서비스의 답 검사, 출처가 뒷받침하지 않는 답 보류, 에이전트가 부를 수 있는 도구 제한, 결과를 모르는 결제의 복구. 연동별로 무엇을 중재하는지는 [지원하는 프레임워크](https://motif-agent.github.io/motif-agent/#integration/frameworks)에 있습니다. [examples/](https://github.com/motif-agent/motif-agent/blob/main/examples/README.ko.md)를 보세요.
+API 키나 외부 서비스 없이 실행되는 예제 여섯 개가 있습니다: 첫 실행, 기존 에이전트의 답 검사, 출처가 뒷받침하지 않는 답 보류, 에이전트가 부를 수 있는 도구 제한, 결과를 모르는 결제의 복구, 이미 있는 요청 처리 코드 안에서 `App` 없이 `Runtime`으로 하는 중재. 연동별로 무엇을 중재하는지는 [지원하는 프레임워크](https://motif-agent.github.io/motif-agent/#integration/frameworks)에 있습니다. [examples/](https://github.com/motif-agent/motif-agent/blob/main/examples/README.ko.md)를 보세요.
 
 ## 문서
 

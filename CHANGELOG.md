@@ -415,7 +415,7 @@
 - `motif-viewer`는 `ext/viewer.py` 한 곳에서만 import합니다. 다른 모듈은 그 모듈에서 이름을 가져오고, 설치 안내 문구는 `install_hint`로 통일했습니다.
 - `examples/`에 혼자 실행되는 예제 여섯 개(첫 실행, 기존 에이전트 답 검증, 근거 없는 답 보류, 도구 실행 통제, 불확실한 결제 복구, `App` 없이 `Runtime`으로 중재)와 영어·한국어 안내를 두었습니다. `tests/project/test_project_examples.py`가 예제를 실행해 안내의 출력과 비교합니다. 기존 답 검증 예제는 출처를 증거로 넘겨 공개·차단·판단 불가 보류를 보여 주고, 게이트가 전달 전의 일은 통제하지 않는다는 것도 출력합니다.
 - `tests/sdk/test_sdk_lost_response.py`는 결제가 반영된 뒤 응답이 끊긴 경우를 재현합니다. 단순 재시도는 두 번 결제하고, 같은 `effect_id`는 한 번만 실행한 뒤 `unknown`으로 남겨 운영자 확인을 기다리며, `idempotent_key` 재시도는 제공자가 같은 키를 걸러 낼 때만 한 번 결제합니다. 저널만으로는 임의의 제공자 호출을 정확히 한 번 실행할 수 없다는 한계를 시험으로 고정합니다.
-- `examples/browser/`에 브라우저 예제 두 개(항공 지연 보상, 연말정산 공제 찾기)를 두었습니다. 방문자 자신의 Claude 계정이나 규칙 엔진이 답하고 송출 게이트가 규정 데이터로 다시 계산합니다. `scripts/build_browser_examples.py`가 이 릴리스의 Motif 소스, manifest, 뷰어로 페이지 파일을 만들고, `tests/project/test_project_browser_examples.py`가 두 앱과 시연 스위치를 확인합니다.
+- `examples/browser/`에 브라우저 예제 두 개(항공 지연 보상, 연말정산 공제 찾기)를 두었습니다. 방문자 자신의 Claude 계정이나 규칙 엔진이 답하고 송출 게이트가 규정 데이터로 다시 계산합니다. `scripts/build_browser_examples.py`가 이 릴리스의 Motif 소스, manifest, 뷰어로 페이지 파일을 만들고, `tests/project/test_project_browser_examples.py`가 두 앱과 시연 스위치를 확인합니다. 예제마다 한국어·영어 README가 있어 실행 페이지 링크와 검사 항목, 시연 결과를 적었고, 각 페이지에서 GitHub의 예제 코드로 갈 수 있습니다. 예제는 wheel에 들어가지 않습니다.
 - 공개 API 등급(Public, Extension, Experimental, Internal, Deprecated), 0.x 버전 규칙, 지원 중단 절차, 1.0 조건을 `docs/api-stability.md`·`docs/api-stability.ko.md`에 적었습니다.
 - 연동별 extra 버전 범위, 진입점, 중재하는 것과 하지 않는 것을 `docs/integrations.md`·`docs/integrations.ko.md`에 표로 적었습니다.
 - `make setup`, `make test-core`, `make test-sdk`, `make test-pack PACK=<팩>`, `make test-docs`를 더했습니다.

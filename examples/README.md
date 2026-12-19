@@ -86,10 +86,12 @@ req-3 after close: refused
 
 Two pages under [browser/](browser/) run Motif in the browser with Pyodide. A visitor picks who answers: Claude on the visitor's own Claude account, or a rule engine that needs no account. Either way, the release gate recomputes the answer from the rule data and shows only what passes. Demo switches damage the answer on purpose to show the gate blocking it.
 
-| Page | What it checks |
-|---|---|
-| [flight_claim](browser/flight_claim/) | EU261 and UK261 compensation for a delayed, cancelled or overbooked flight: the regulation quote, the recomputed amount, and a claim letter that must state the released amount |
-| [yearend](browser/yearend/) | Korean year-end tax deductions (rent, medical, pension, dependents) for tax year 2025: each finding's statute quote, its recomputed amount, and no resident registration number in what is shown |
+| Page | Try it | What it checks |
+|---|---|---|
+| [flight_claim](browser/flight_claim/README.md) | [Flight delay compensation](https://claude.ai/artifact/ReFBBVJLxV1iggpmSYH5mZ) (English) | EU261 and UK261 compensation for a delayed, cancelled or overbooked flight: the regulation quote, the recomputed amount, and a claim letter that must state the released amount |
+| [yearend](browser/yearend/README.md) | [연말정산 공제 찾기](https://claude.ai/artifact/LvgHQ8N1pLjkkb7oHTVwZr) (Korean) | Korean year-end tax deductions (rent, medical, pension, dependents) for tax year 2025: each finding's statute quote, its recomputed amount, and no resident registration number in what is shown |
+
+Each example's README describes its checks, demo switches, expected results and files. Each page links back to its code here.
 
 `python scripts/build_browser_examples.py` writes each page's files for this release into `dist/browser/<page>/`: the page, the app code, the rule data, the manifest, the agent viewer and the Motif source. Pyodide 0.27.7 is served next to them under `pyodide/` and is not built. `tests/project/test_project_browser_examples.py` runs both apps on the rule engine, including every demo switch.
 

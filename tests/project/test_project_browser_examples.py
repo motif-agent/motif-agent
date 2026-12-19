@@ -11,6 +11,7 @@ import build_browser_examples
 
 ROOT = Path(__file__).resolve().parents[2]
 BROWSER = ROOT / "examples" / "browser"
+GUIDES = ("README.md", "README.ko.md")
 FETCHED = re.compile(r"""["'`]([\w/.-]+\.(?:json|js|html))["'`]""")
 
 
@@ -137,3 +138,14 @@ def test_a_built_manifest_points_at_real_files_and_names_the_release(name: str) 
     assert manifest["policy"]["required_dimensions"]
     for node in manifest["nodes"]:
         assert (ROOT / node["location"]["file"]).is_file()
+
+
+@pytest.mark.parametrize("name", sorted(build_browser_examples.APP_MODULES))
+def test_a_page_links_to_its_code_and_has_a_readme_in_both_languages(name: str) -> None:
+    page = (BROWSER / name / "index.html").read_text(encoding="utf-8")
+    assert f"github.com/motif-agent/motif-agent/tree/main/examples/browser/{name}" in page
+    readmes = [(BROWSER / name / readme).read_text(encoding="utf-8") for readme in GUIDES]
+    links = {
+        link for text in readmes for link in re.findall(r"https://claude\.ai/artifact/\w+", text)
+    }
+    assert len(links) == 1

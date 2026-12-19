@@ -1763,7 +1763,7 @@ withheld</code></pre>
 <tr><th scope="row"><code>allowed_permissions</code></th><td>정책이 허용하는 권한. <code>None</code>은 제한하지 않습니다.</td><td>값을 정한 층들의 교집합.</td></tr>
 <tr><th scope="row"><code>forbidden_permissions</code></th><td>허용되어도 거부하는 권한.</td><td>합집합. 금지가 허용보다 앞섭니다.</td></tr>
 <tr><th scope="row"><code>required_dimensions</code></th><td>공개되는 모든 값에 필요한 차원.</td><td>합집합.</td></tr>
-<tr><th scope="row"><code>requirements</code></th><td>차원을 어떻게 검사해야 하는지: 방식, 생성 모델과의 독립성, 최대 나이. <code>AllOf</code>와 <code>AnyOf</code>로 묶습니다.</td><td>합집합.</td></tr>
+<tr><th scope="row"><code>requirements</code></th><td>차원을 어떻게 검사해야 하는지: 방식, 생성 모델과의 독립성, 최대 나이. <code>Requirement</code>, <code>AllOf</code>, <code>AnyOf</code>는 <code>motif.agent.sdk</code>에서 가져오며, <code>AllOf</code>와 <code>AnyOf</code>로 묶습니다.</td><td>합집합.</td></tr>
 <tr><th scope="row"><code>revisable_dimensions</code></th><td>실패하면 막는 대신 수정을 요청하는 차원. <code>None</code>은 의견이 없습니다.</td><td>값을 정한 층들의 교집합: 의견이 있는 층이 모두 동의해야 합니다.</td></tr>
 <tr><th scope="row"><code>human_review_dimensions</code></th><td>판정되지 않으면 사람에게 보내는 차원.</td><td>합집합.</td></tr>
 </tbody></table>
@@ -1832,7 +1832,7 @@ withheld</code></pre>
 <tr><th scope="row"><code>allowed_permissions</code></th><td>Permissions the policy allows. <code>None</code> sets no limit.</td><td>Intersection of the layers that set it.</td></tr>
 <tr><th scope="row"><code>forbidden_permissions</code></th><td>Permissions refused even when allowed.</td><td>Union. Forbidden wins over allowed.</td></tr>
 <tr><th scope="row"><code>required_dimensions</code></th><td>Dimensions every released value needs.</td><td>Union.</td></tr>
-<tr><th scope="row"><code>requirements</code></th><td>How a dimension must be checked: methods, independence from the generator, maximum age. <code>AllOf</code> and <code>AnyOf</code> group them.</td><td>Union.</td></tr>
+<tr><th scope="row"><code>requirements</code></th><td>How a dimension must be checked: methods, independence from the generator, maximum age. <code>Requirement</code>, <code>AllOf</code> and <code>AnyOf</code> come from <code>motif.agent.sdk</code>; <code>AllOf</code> and <code>AnyOf</code> group them.</td><td>Union.</td></tr>
 <tr><th scope="row"><code>revisable_dimensions</code></th><td>Dimensions whose failure asks for a revision instead of a block. <code>None</code> sets no opinion.</td><td>Intersection of the layers that set it: every opinionated layer must agree.</td></tr>
 <tr><th scope="row"><code>human_review_dimensions</code></th><td>Dimensions that send an undecided result to a person.</td><td>Union.</td></tr>
 </tbody></table>
@@ -5597,7 +5597,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <tr><th scope="row"><code>security</code>, <code>policy_layers</code></th><td>security를 생략하면 SECURE 모드의 <code>SecurityConfig()</code>를 사용하므로 Holder와 주체 디렉터리가 필요합니다. 로컬에서 직접 구성할 때는 <code>SecurityConfig.development()</code>와 정적 계층을 사용하세요. Holder와 정적 계층을 함께 지정하면 <code>SecurityConfigurationError</code>가 발생합니다.</td></tr>
 <tr><th scope="row"><code>adapters</code>, <code>recovery</code>, <code>rules</code></th><td>경로 튜플에 어댑터 또는 복구 모드를 매핑합니다. 권한 판정 단계에 사용자 정의 규칙을 추가할 수 있습니다.</td></tr>
 <tr><th scope="row"><code>fidelity</code>, <code>faults</code>, <code>clock</code>, <code>audit_clock</code></th><td>일반적인 프로세스 내 개발에는 <code>"fast"</code>를, 개발 중 원격 오류 시뮬레이션에는 <code>"remote"</code>를 사용합니다. 테스트에서 시각을 제어하려면 Clock을 지정하세요.</td></tr>
-<tr><th scope="row"><code>destinations</code>, <code>declassifiers</code>, <code>source_labels</code></th><td>정보 흐름을 강제할 때 관리 데이터의 목적지, 등급 해제, 출처 라벨을 구성합니다.</td></tr>
+<tr><th scope="row"><code>destinations</code>, <code>declassifiers</code>, <code>source_labels</code></th><td>정보 흐름을 강제할 때 관리 데이터의 목적지, 등급 해제, 출처 라벨을 구성합니다. <code>Destination</code>, <code>Declassifier</code>, <code>SecurityLabel</code>, <code>ClassificationLevel</code>은 <code>motif.agent.sdk</code>에서 가져옵니다.</td></tr>
 <tr><th scope="row"><code>audit</code>, <code>observers</code>, <code>result_observers</code>, <code>trace_link</code></th><td>감사 기록과 관찰 콜백 또는 트레이스 연계를 구성합니다. SECURE에서는 감사 실패 시 동작이 차단됩니다.</td></tr>
 <tr><th scope="row"><code>agents</code>, <code>registered</code></th><td>실행을 열기 전에 SDK 선언과 등록 도구 래퍼를 전달합니다.</td></tr>
 <tr><th scope="row"><code>journal</code>, <code>diagnostic_records</code>, <code>run_sequence</code></th><td>효과 저널, 검증기 진단 저장소 또는 실행 신원 할당용 시퀀스를 제공합니다.</td></tr>
@@ -5732,7 +5732,7 @@ shipping = &quot;shipping_pack:pack&quot;</code></pre>
 <tr><th scope="row"><code>security</code>, <code>policy_layers</code></th><td>Omitting security uses <code>SecurityConfig()</code> with SECURE posture, which needs a holder and principal directory. Use <code>SecurityConfig.development()</code> with static layers for explicit local assembly. Supplying static layers with a holder raises <code>SecurityConfigurationError</code>.</td></tr>
 <tr><th scope="row"><code>adapters</code>, <code>recovery</code>, <code>rules</code></th><td>Map exact route tuples to adapters or recovery modes. Add custom rules to the authorization path.</td></tr>
 <tr><th scope="row"><code>fidelity</code>, <code>faults</code>, <code>clock</code>, <code>audit_clock</code></th><td>Use <code>"fast"</code> for normal in-process development or <code>"remote"</code> for development fault simulation. Use clocks for controlled time in tests.</td></tr>
-<tr><th scope="row"><code>destinations</code>, <code>declassifiers</code>, <code>source_labels</code></th><td>Configure information-flow destinations, declassification and labels for managed sources when enforcing data flow.</td></tr>
+<tr><th scope="row"><code>destinations</code>, <code>declassifiers</code>, <code>source_labels</code></th><td>Configure information-flow destinations, declassification and labels for managed sources when enforcing data flow. <code>Destination</code>, <code>Declassifier</code>, <code>SecurityLabel</code> and <code>ClassificationLevel</code> come from <code>motif.agent.sdk</code>.</td></tr>
 <tr><th scope="row"><code>audit</code>, <code>observers</code>, <code>result_observers</code>, <code>trace_link</code></th><td>Attach durable event output, callbacks or trace correlation. Use a fail-closed audit sink in SECURE.</td></tr>
 <tr><th scope="row"><code>agents</code>, <code>registered</code></th><td>Pass SDK declarations and registered tool wrappers before any runs open.</td></tr>
 <tr><th scope="row"><code>journal</code>, <code>diagnostic_records</code>, <code>run_sequence</code></th><td>Supply an effect journal, a store for verifier diagnostics, or a sequence for run identity allocation.</td></tr>

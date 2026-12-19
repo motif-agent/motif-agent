@@ -25,7 +25,7 @@ Needs Docker with Compose v2. Run from the repository root:
 
 ```bash
 git clone https://github.com/motif-agent/motif-agent.git
-cd tystio-agent
+cd motif-agent
 docker compose -f deploy/docker/compose.yaml up -d --build --wait
 ```
 

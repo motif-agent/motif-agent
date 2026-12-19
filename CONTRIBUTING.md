@@ -10,7 +10,7 @@ You need Python 3.12 or later, [uv](https://docs.astral.sh/uv/) and `make`. CI r
 
 ```bash
 git clone https://github.com/motif-agent/motif-agent.git
-cd tystio-agent
+cd motif-agent
 make setup
 make quality
 ```

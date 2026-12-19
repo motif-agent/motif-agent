@@ -25,7 +25,7 @@ Compose v2가 있는 Docker가 필요합니다. 저장소 루트에서 실행합
 
 ```bash
 git clone https://github.com/motif-agent/motif-agent.git
-cd tystio-agent
+cd motif-agent
 docker compose -f deploy/docker/compose.yaml up -d --build --wait
 ```
 

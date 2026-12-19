@@ -72,6 +72,7 @@ details.cites>summary{cursor:pointer;font-weight:600;font-size:14px;min-height:4
 .letter{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;position:relative}
 .letter pre{white-space:pre-wrap;font:15px/1.6 Inter,sans-serif;margin:12px 0 0;background:var(--field);padding:14px;border-radius:10px}
 .empty{color:var(--muted);border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center}
+.source{display:inline-block;margin:10px 0 0 10px;color:#fff;font-size:13px;vertical-align:middle}
 .devlink{font-size:14px;color:var(--muted);margin:0}.devlink a{color:var(--cobalt)}
 .engine{font-size:13px;color:var(--muted);margin:8px 0 0}.engine b{color:var(--ink)}
 .work{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
@@ -97,6 +98,7 @@ footer a{color:inherit}
   <h1>Was your flight late? See what the airline owes you</h1>
   <p>A Claude agent checks EU261 and UK261 with airport tools and writes your claim letter. Motif recomputes every answer and blocks one that does not check out.</p>
   <div class="status" id="status" role="status"><span class="dot"></span><span id="statusText">Loading Python…</span></div>
+  <a class="source" href="https://github.com/motif-agent/motif-agent/tree/main/examples/browser/flight_claim">View the code on GitHub</a>
 </header>
 <nav class="tabs" role="tablist" aria-label="Views">
   <button role="tab" data-tab="check" aria-controls="tab-check">Check</button>
@@ -178,7 +180,7 @@ footer a{color:inherit}
 
 <footer>
   The Claude agent uses your own Claude account; the first check asks your permission. A prototype, not legal advice. The airline does not have to pay if it proves extraordinary circumstances, and you can only claim once per flight. Regulation text is quoted from <a href="https://www.legislation.gov.uk/eur/2004/261/contents">legislation.gov.uk</a>; the EU rule on long delays (Sturgeon) is summarised. EEA countries and Switzerland are treated as EU. Airports: <a href="https://ourairports.com/data/">OurAirports</a>.
-  <br>Built with <a href="https://github.com/motif-agent/motif-agent">Motif</a> · Python in your browser with Pyodide
+  <br>Built with <a href="https://github.com/motif-agent/motif-agent">Motif</a> · <a href="https://github.com/motif-agent/motif-agent/tree/main/examples/browser/flight_claim">Code for this example</a> · Python in your browser with Pyodide
 </footer>
 <script src="pyodide/pyodide.js"></script>
 <script src="pyodide/stdlib_zip.js"></script>
@@ -380,7 +382,7 @@ function render(out, trip) {
             : `<p class="why">${l.diagnostics.map(why).filter(Boolean).join("<br>") || "The letter does not state the verified amount."}</p><p class="hint">The letter was held back because it did not match the verified claim.</p>`}
     </article>`;
   }
-  html += `<p class="devlink">See how this was decided: <a href="#logs">run log</a> · <a href="#agent">agent structure</a></p>`;
+  html += `<p class="devlink">See how this was decided: <a href="#logs">run log</a> · <a href="#agent">agent structure</a> · <a href="https://github.com/motif-agent/motif-agent/tree/main/examples/browser/flight_claim">code</a></p>`;
   $("out").innerHTML = html;
   const copy = $("copy");
   if (copy) copy.onclick = () => navigator.clipboard.writeText($("letterText").textContent).then(() => $("copied").textContent = "Copied", () => $("copied").textContent = "Copy was blocked; select the text instead");
